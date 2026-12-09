@@ -1,5 +1,41 @@
-# MediSentry (HC-04)
+# MediSentry — HC-04
 
-The Medication Safety Second Pair of Eyes — ZENITH '26.
+Medication safety engine for ZENITH '26 · Quantum Quotients.
 
-See [docs/architecture.md](docs/architecture.md) for the locked v2.1 architecture.
+## Quick start
+
+```bash
+# Run evaluation scoreboard (from repo root)
+backend\.venv\Scripts\python.exe -m evaluation.runner
+
+# Run tests (from backend/)
+cd backend
+.venv\Scripts\python.exe -m pytest -q
+
+# Run API server (from backend/)
+cd backend
+.venv\Scripts\python.exe -m uvicorn app.main:app --reload
+# -> http://localhost:8000/docs
+```
+
+## What works right now
+
+- Medication resolver (exact generic, exact brand, fuzzy, phonetic, strength-stripping normalizer)
+- Deterministic safety engine (interactions, renal, contraindications, duplicates & conflicting strengths)
+- Alert prioritizer (de-dupe, budget, hard rule: serious alerts never hidden)
+- Deterministic explainer (pure Python default; Groq optional via `GROQ_ENABLED=true`)
+- End-to-end assessment pipeline & FastAPI preview endpoint
+- Evaluation harness with scoreboard (`evaluation/metrics.json`)
+- Clinical safety test matrix + resolver unit tests
+
+## Adapter seam
+
+When the real HC-04 reference files arrive:
+- Update `backend/app/domain/reference.py` loaders to match their columns
+- Drop the files into `backend/data/reference/`
+- Nothing in `backend/app/engine/` changes
+
+## Groq boundary
+
+Groq lives ONLY in `backend/app/intelligence/groq_client.py` for optional explainer prose formatting (off by default).
+Set `GROQ_ENABLED=true` and `GROQ_API_KEY=...` to enable. If Groq fails or drops facts, the deterministic template is used.

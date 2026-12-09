@@ -1,0 +1,17 @@
+{
+  "age": 68,
+  "weight_kg": 72,
+  "egfr": 32,
+  "pregnant": false,
+  "diagnoses": ["hypertension", "type 2 diabetes", "atrial fibrillation"],
+  "medications": [
+    {"original_name": "Warf", "strength": "5mg", "status": "active", "source": "clinician"},
+    {"original_name": "Brufen 400mg", "status": "active", "source": "patient"},
+    {"original_name": "Metfornin 500mg", "status": "active", "source": "patient"},
+    {"original_name": "Zestril", "status": "active", "source": "clinician"},
+    {"original_name": "Aldactone", "status": "active", "source": "clinician"},
+    {"original_name": "Digoxin", "status": "active", "source": "clinician"},
+    {"original_name": "Glucophage", "status": "active", "source": "patient"},
+    {"original_name": "Unknown-Pill", "status": "unknown", "source": "patient"}
+  ]
+}

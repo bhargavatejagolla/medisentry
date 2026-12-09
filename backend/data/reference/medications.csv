@@ -1,0 +1,16 @@
+med_id,generic_name,drug_class,brands,renal_adjustment_flag,pregnancy_category
+MED001,Metformin,Biguanide,Glucophage;Glycomet,true,B
+MED002,Warfarin,Anticoagulant,Coumadin;Warf,false,D
+MED003,Ibuprofen,NSAID,Brufen;Advil,true,D
+MED004,Aspirin,Antiplatelet,Disprin;Ecosprin,false,D
+MED005,Lisinopril,ACE inhibitor,Zestril;Prinivil,true,D
+MED006,Atorvastatin,Statin,Lipitor;Atorva,false,X
+MED007,Amoxicillin,Penicillin,Amoxil;Mox,false,B
+MED008,Omeprazole,PPI,Prilosec;Omez,false,C
+MED009,Paracetamol,Analgesic,Acetaminophen;Calpol;Dolo,false,B
+MED010,Ciprofloxacin,Fluoroquinolone,Cipro;Ciplit,true,C
+MED011,Methotrexate,DMARD,Rheumatrex;Folex,true,X
+MED012,Sertraline,SSRI,Zoloft;Serta,false,C
+MED013,Tramadol,Opioid analgesic,Ultram;Tramal,true,C
+MED014,Digoxin,Cardiac glycoside,Lanoxin,true,C
+MED015,Spironolactone,Potassium-sparing diuretic,Aldactone,true,C

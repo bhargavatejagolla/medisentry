@@ -1,0 +1,4 @@
+rule_id,med_id,egfr_threshold,severity,suggested_action
+REN001,MED001,30,moderate,"Reduce metformin dose or discontinue per protocol at eGFR < 30."
+REN002,MED011,60,high,"Methotrexate is contraindicated at reduced eGFR. Avoid or consult specialist."
+REN003,MED014,50,moderate,"Reduce digoxin dose and monitor levels at eGFR < 50."

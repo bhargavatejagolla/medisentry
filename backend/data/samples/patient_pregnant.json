@@ -1,0 +1,11 @@
+{
+  "age": 29,
+  "weight_kg": 60,
+  "egfr": 110,
+  "pregnant": true,
+  "diagnoses": [],
+  "medications": [
+    {"original_name": "Warfarin", "status": "active", "source": "clinician"},
+    {"original_name": "Lipitor", "status": "active", "source": "patient"}
+  ]
+}

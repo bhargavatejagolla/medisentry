@@ -1,0 +1,5 @@
+rule_id,med_id,condition,severity,suggested_action
+CON001,MED002,pregnancy,high,"Warfarin is teratogenic. Use alternative anticoagulation."
+CON002,MED005,pregnancy,high,"ACE inhibitors contraindicated in pregnancy."
+CON003,MED011,pregnancy,high,"Methotrexate is teratogenic and abortifacient."
+CON004,MED006,pregnancy,moderate,"Statins generally not recommended in pregnancy."

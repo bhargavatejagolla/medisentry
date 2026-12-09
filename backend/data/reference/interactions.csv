@@ -1,0 +1,9 @@
+rule_id,med_a_id,med_b_id,severity,description,suggested_action
+INT001,MED002,MED003,high,NSAIDs increase bleeding risk with warfarin,"Avoid NSAID combination. Consider acetaminophen for analgesia."
+INT002,MED002,MED004,high,Additive bleeding risk with antiplatelet therapy,"Review indication for combined therapy; monitor for bleeding."
+INT003,MED005,MED015,moderate,Risk of hyperkalemia with ACE inhibitor + potassium-sparing diuretic,"Monitor potassium and renal function."
+INT004,MED002,MED012,moderate,SSRIs increase bleeding risk with warfarin,"Monitor INR and signs of bleeding."
+INT005,MED010,MED013,moderate,Fluoroquinolone + tramadol increases seizure risk,"Consider alternative analgesia."
+INT006,MED003,MED005,moderate,NSAID reduces antihypertensive effect and may impair renal function,"Consider alternative analgesia."
+INT007,MED011,MED003,high,Methotrexate + NSAID increases methotrexate toxicity,"Avoid combination; monitor blood counts."
+INT008,MED014,MED015,high,Additive cardiac glycoside effect and hyperkalemia risk,"Monitor digoxin level and potassium."

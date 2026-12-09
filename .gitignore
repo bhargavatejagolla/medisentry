@@ -12,3 +12,4 @@ build/
 .ruff_cache/
 pgdata/
 evaluation/metrics.json
+*.egg-info/
