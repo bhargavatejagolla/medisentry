@@ -13,3 +13,4 @@ build/
 pgdata/
 evaluation/metrics.json
 *.egg-info/
+*.db

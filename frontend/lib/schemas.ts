@@ -1,0 +1,131 @@
+import { z } from "zod";
+
+export const SeveritySchema = z.enum([
+  "high",
+  "moderate",
+  "low",
+  "review_recommended",
+  "info",
+]);
+
+export const IssueTypeSchema = z.enum([
+  "interaction",
+  "duplicate",
+  "renal",
+  "contraindication",
+  "polypharmacy",
+]);
+
+export const MedStatusSchema = z.enum([
+  "active",
+  "discontinued",
+  "historical",
+  "unknown",
+]);
+
+export const MedSourceSchema = z.enum([
+  "patient",
+  "clinician",
+  "upload",
+  "import",
+]);
+
+export const PatientMedicationInputSchema = z.object({
+  original_name: z.string(),
+  strength: z.string().optional().nullable(),
+  dose: z.string().optional().nullable(),
+  route: z.string().optional().nullable(),
+  frequency: z.string().optional().nullable(),
+  status: MedStatusSchema.default("unknown"),
+  source: MedSourceSchema.default("patient"),
+  verified: z.boolean().default(false),
+});
+
+export const PatientCreateSchema = z.object({
+  age: z.number().optional().nullable(),
+  weight_kg: z.number().optional().nullable(),
+  egfr: z.number().optional().nullable(),
+  pregnant: z.boolean().default(false),
+  diagnoses: z.array(z.string()).default([]),
+  medications: z.array(PatientMedicationInputSchema).default([]),
+});
+
+export const PatientMedicationSchema = z.object({
+  id: z.string(),
+  original_name: z.string(),
+  strength: z.string().nullable(),
+  status: z.string(),
+  source: z.string(),
+  verified: z.boolean(),
+  resolved_med_id: z.string().nullable(),
+  resolution_confidence: z.number().nullable(),
+  resolution_method: z.string().nullable(),
+  resolution_ambiguity: z.boolean(),
+});
+
+export const PatientSchema = z.object({
+  id: z.string(),
+  age: z.number().nullable(),
+  weight_kg: z.number().nullable(),
+  egfr: z.number().nullable(),
+  pregnant: z.boolean(),
+  diagnoses: z.array(z.string()),
+  medications: z.array(PatientMedicationSchema),
+  created_at: z.string().nullable(),
+});
+
+export const AlertSchema = z.object({
+  id: z.string(),
+  issue_type: IssueTypeSchema,
+  severity: SeveritySchema,
+  rule_id: z.string(),
+  reference_version: z.string(),
+  med_ids: z.array(z.string()),
+  med_names: z.array(z.string()),
+  match_confidences: z.array(z.number()),
+  uncertainty: z.boolean(),
+  patient_context_used: z.record(z.unknown()),
+  suggested_action: z.string(),
+  limitations: z.string(),
+  score: z.number(),
+  title: z.string(),
+  reasoning: z.record(z.unknown()),
+  review_status: z.string(),
+  review_reason: z.string().nullable(),
+});
+
+export const AssessmentSummarySchema = z.object({
+  total_medications: z.number(),
+  total_alerts: z.number(),
+  high: z.number(),
+  moderate: z.number(),
+  low: z.number(),
+  review_recommended: z.number(),
+  unresolved_medications: z.number(),
+});
+
+export const AssessmentSchema = z.object({
+  id: z.string(),
+  patient_id: z.string(),
+  reference_version: z.string(),
+  summary: AssessmentSummarySchema,
+  unresolved_medications: z.array(z.unknown()),
+  created_at: z.string().nullable(),
+  alerts: z.array(AlertSchema),
+  disclaimer: z.string(),
+  no_issue_statement: z.string(),
+});
+
+export const AssessmentHistoryItemSchema = z.object({
+  id: z.string(),
+  created_at: z.string().nullable(),
+  summary: AssessmentSummarySchema,
+});
+
+export type Severity = z.infer<typeof SeveritySchema>;
+export type IssueType = z.infer<typeof IssueTypeSchema>;
+export type Patient = z.infer<typeof PatientSchema>;
+export type Alert = z.infer<typeof AlertSchema>;
+export type Assessment = z.infer<typeof AssessmentSchema>;
+export type AssessmentHistoryItem = z.infer<typeof AssessmentHistoryItemSchema>;
+export type PatientCreate = z.infer<typeof PatientCreateSchema>;
