@@ -1,0 +1,20 @@
+Metadata-Version: 2.4
+Name: medisentry-backend
+Version: 0.1.0
+Summary: MediSentry — medication safety engine (HC-04)
+Requires-Python: >=3.12
+Requires-Dist: fastapi>=0.115
+Requires-Dist: uvicorn[standard]>=0.32
+Requires-Dist: pydantic>=2.9
+Requires-Dist: pydantic-settings>=2.6
+Requires-Dist: rapidfuzz>=3.10
+Requires-Dist: jellyfish>=1.1
+Requires-Dist: pandas>=2.2
+Requires-Dist: numpy>=2.1
+Requires-Dist: httpx>=0.27
+Requires-Dist: python-jose[cryptography]>=3.3
+Requires-Dist: supabase>=2.9
+Requires-Dist: groq>=0.11
+Requires-Dist: psycopg[binary]>=3.2
+Requires-Dist: sqlalchemy>=2.0
+Requires-Dist: alembic>=1.13
