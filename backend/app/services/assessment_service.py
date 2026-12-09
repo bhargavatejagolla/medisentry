@@ -82,6 +82,9 @@ def _serialize_assessment(row: AssessmentRow) -> dict[str, Any]:
         "reference_version": row.reference_version,
         "summary": json.loads(row.summary_json),
         "unresolved_medications": json.loads(row.unresolved_json),
+        "polypharmacy_review": (
+            json.loads(row.polypharmacy_json) if row.polypharmacy_json else None
+        ),
         "created_at": row.created_at.isoformat() if row.created_at else None,
         "alerts": [_serialize_alert(a) for a in sorted_alerts],
         "disclaimer": row.disclaimer,
@@ -195,6 +198,11 @@ def run_and_persist_assessment(db: Session, patient_id: str) -> dict[str, Any] |
         summary_json=result.summary.model_dump_json(),
         unresolved_json=json.dumps(
             [u.model_dump() for u in result.unresolved_medications]
+        ),
+        polypharmacy_json=(
+            result.polypharmacy_review.model_dump_json()
+            if result.polypharmacy_review
+            else None
         ),
         disclaimer=result.disclaimer,
         no_issue_statement=result.no_issue_statement,

@@ -10,6 +10,7 @@ from ..domain.schemas import (
     Patient,
 )
 from .explainer import ProseFormatter, explain
+from .polypharmacy import review_polypharmacy
 from .prioritizer import prioritize
 from .reconciler import reconcile
 from .resolver import MedicationResolver
@@ -39,6 +40,8 @@ def run_assessment(
     alerts += check_contraindications(reference, patient, resolved)
     alerts += check_duplicates(reference, rec)
 
+    poly = review_polypharmacy(reference, patient, resolved, alerts)
+
     alerts = prioritize(alerts, patient)
     alerts = [explain(a, prose_formatter=prose_formatter) for a in alerts]
 
@@ -60,4 +63,5 @@ def run_assessment(
         alerts=alerts,
         unresolved_medications=[r for r in resolved if r.med_id is None],
         summary=summary,
+        polypharmacy_review=poly,
     )

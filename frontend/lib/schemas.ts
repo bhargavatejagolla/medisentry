@@ -104,12 +104,39 @@ export const AssessmentSummarySchema = z.object({
   unresolved_medications: z.number(),
 });
 
+export const DeprescribingCandidateSchema = z.object({
+  med_id: z.string(),
+  generic_name: z.string(),
+  category: z.enum(["duplicate_class", "renal_concern", "interaction_risk"]),
+  evidence: z.string(),
+  reference_ids: z.array(z.string()),
+});
+
+export const PolypharmacyReviewSchema = z.object({
+  is_polypharmacy: z.boolean(),
+  active_medication_count: z.number(),
+  therapeutic_class_count: z.number(),
+  age_at_risk: z.boolean(),
+  duplicate_class_groups: z.array(
+    z.object({
+      drug_class: z.string(),
+      medications: z.array(z.string()),
+    })
+  ),
+  renal_concern_count: z.number(),
+  interaction_alert_count: z.number(),
+  deprescribing_candidates: z.array(DeprescribingCandidateSchema),
+  reasoning_chain: z.array(z.string()),
+  disclaimer: z.string(),
+});
+
 export const AssessmentSchema = z.object({
   id: z.string(),
   patient_id: z.string(),
   reference_version: z.string(),
   summary: AssessmentSummarySchema,
   unresolved_medications: z.array(z.unknown()),
+  polypharmacy_review: PolypharmacyReviewSchema.nullable().optional(),
   created_at: z.string().nullable(),
   alerts: z.array(AlertSchema),
   disclaimer: z.string(),
@@ -129,3 +156,4 @@ export type Alert = z.infer<typeof AlertSchema>;
 export type Assessment = z.infer<typeof AssessmentSchema>;
 export type AssessmentHistoryItem = z.infer<typeof AssessmentHistoryItemSchema>;
 export type PatientCreate = z.infer<typeof PatientCreateSchema>;
+export type PolypharmacyReview = z.infer<typeof PolypharmacyReviewSchema>;

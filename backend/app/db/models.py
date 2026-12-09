@@ -76,6 +76,7 @@ class AssessmentRow(Base):
     reference_version: Mapped[str] = mapped_column(String(32), nullable=False)
     summary_json: Mapped[str] = mapped_column(Text, nullable=False)
     unresolved_json: Mapped[str] = mapped_column(Text, default="[]", nullable=False)
+    polypharmacy_json: Mapped[str | None] = mapped_column(Text, nullable=True)
     disclaimer: Mapped[str] = mapped_column(Text, nullable=False)
     no_issue_statement: Mapped[str] = mapped_column(Text, nullable=False)
     created_at: Mapped[datetime] = mapped_column(

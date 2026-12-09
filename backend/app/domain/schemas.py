@@ -115,6 +115,36 @@ class Alert(BaseModel):
     reasoning: dict[str, Any] = Field(default_factory=dict)
 
 
+class DeprescribingCandidate(BaseModel):
+    """A medication that merits human review for potential deprescribing.
+
+    NOT a recommendation to stop. Evidence + pointer only.
+    """
+
+    med_id: str
+    generic_name: str
+    category: str  # duplicate_class | renal_concern | interaction_risk
+    evidence: str  # human-readable reason
+    reference_ids: list[str] = Field(default_factory=list)
+
+
+class PolypharmacyReview(BaseModel):
+    is_polypharmacy: bool
+    active_medication_count: int
+    therapeutic_class_count: int
+    age_at_risk: bool  # age >= 65
+    duplicate_class_groups: list[dict[str, Any]] = Field(default_factory=list)
+    renal_concern_count: int = 0
+    interaction_alert_count: int = 0
+    deprescribing_candidates: list[DeprescribingCandidate] = Field(default_factory=list)
+    reasoning_chain: list[str] = Field(default_factory=list)
+    disclaimer: str = (
+        "This is a review prompt, not a deprescribing recommendation. "
+        "A qualified clinician decides whether any medication should be "
+        "changed, adjusted, or stopped."
+    )
+
+
 class AssessmentSummary(BaseModel):
     total_medications: int = 0
     total_alerts: int = 0
@@ -139,3 +169,4 @@ class AssessmentResponse(BaseModel):
         "The medication list may be incomplete."
     )
     summary: AssessmentSummary
+    polypharmacy_review: PolypharmacyReview | None = None

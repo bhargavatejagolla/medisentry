@@ -7,6 +7,7 @@ import { api } from "@/lib/api";
 import { AlertCard } from "@/components/alert-card";
 import { MetricCard } from "@/components/metric-card";
 import { EmptyState } from "@/components/empty-state";
+import { PolypharmacyPanel } from "@/components/polypharmacy-panel";
 
 export default function AssessmentPage() {
   const params = useParams<{ id: string }>();
@@ -83,6 +84,10 @@ export default function AssessmentPage() {
           </div>
         )}
       </div>
+
+      {a.polypharmacy_review && a.polypharmacy_review.is_polypharmacy && (
+        <PolypharmacyPanel review={a.polypharmacy_review} />
+      )}
     </div>
   );
 }
