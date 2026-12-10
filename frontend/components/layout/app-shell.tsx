@@ -14,6 +14,8 @@ import {
   X,
 } from "lucide-react";
 import { CommandPalette } from "./command-palette";
+import { NotificationCenter } from "./notification-center";
+import { ProfileMenu } from "./profile-menu";
 import {
   getRouteMeta,
   isNavActive,
@@ -208,13 +210,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 >
                   <Search className="h-4 w-4" />
                 </Button>
-                <Badge variant="info" className="hidden sm:inline-flex">
+                <Badge variant="info" className="hidden lg:inline-flex">
                   <ShieldCheck className="h-3.5 w-3.5" />
                   Decision support only · clinician decides
                 </Badge>
-                <Badge variant="neutral" className="type-data">
-                  Prototype
-                </Badge>
+                <NotificationCenter />
+                <ProfileMenu />
               </div>
             </div>
           </header>
