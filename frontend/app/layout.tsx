@@ -4,13 +4,13 @@ import { Providers } from "./providers";
 import { Nav } from "@/components/nav";
 
 export const metadata: Metadata = {
-  title: "MediSentry",
-  description: "Medication safety engine — HC-04",
+  title: "MediSentry — Clinical Medication Safety Intelligence Platform",
+  description: "Every medication. Every change. Every risk. Accounted for.",
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en">
+    <html lang="en" data-theme="dark">
       <body>
         <Providers>
           <Nav />

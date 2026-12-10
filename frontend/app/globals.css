@@ -1,26 +1,334 @@
 @import "tailwindcss";
 
-@theme {
-  --color-bg: #0b0f14;
-  --color-panel: #11161d;
-  --color-border: #1d2632;
-  --color-text: #e8eef5;
-  --color-muted: #8a9bab;
-  --color-accent: #1f6feb;
-  --color-accent-hover: #2b7cff;
+/* ==========================================================================
+   MediSentry Design System v1.0 — Single Source of Truth (Phase 1.1)
+   ========================================================================== */
+
+:root,
+[data-theme="dark"] {
+  color-scheme: dark;
+
+  /* 1. Brand primitives (deep teal / clinical cyan) */
+  --brand-950: #07151a;
+  --brand-900: #0b2026;
+  --brand-800: #10343a;
+  --brand-700: #15515a;
+  --brand-600: #16747a;
+  --brand-500: #20a6a0;
+  --brand-400: #48c7bb;
+  --brand-300: #83e0d2;
+
+  /* 2. Semantic surfaces & text */
+  --background: #081116;
+  --surface: #0d1a21;
+  --surface-raised: #12232c;
+  --surface-overlay: #172b35;
+  --surface-sunken: #061015;
+  --foreground: #e8f1f2;
+  --foreground-muted: #a3b6ba;
+  --foreground-subtle: #71878d;
+  --border: #203740;
+  --border-strong: #34515a;
+
+  /* Subtle clinical glassmorphism (overlays, headers, floating panels) */
+  --glass-surface: rgba(13, 26, 33, 0.78);
+  --glass-border: rgba(72, 199, 187, 0.16);
+  --glass-blur: 14px;
+
+  /* 3. Interactive tokens */
+  --primary: #20a6a0;
+  --primary-hover: #28bdb6;
+  --primary-active: #16747a;
+  --primary-foreground: #061015;
+  --link: #48c7bb;
+  --focus-ring: #48c7bb;
+
+  /* 4. Clinical severity semantics (matches backend Severity enum) */
+  --severity-high-fg: #ffd6da;
+  --severity-high-bg: rgba(212, 57, 75, 0.18);
+  --severity-high-border: rgba(212, 57, 75, 0.55);
+  --severity-high-dot: #ef5366;
+
+  --severity-moderate-fg: #ffe6b3;
+  --severity-moderate-bg: rgba(212, 156, 57, 0.18);
+  --severity-moderate-border: rgba(212, 156, 57, 0.55);
+  --severity-moderate-dot: #e7b14d;
+
+  --severity-low-fg: #c9dff5;
+  --severity-low-bg: rgba(45, 70, 102, 0.28);
+  --severity-low-border: rgba(77, 118, 168, 0.5);
+  --severity-low-dot: #6da0db;
+
+  --severity-review-fg: #d9ecff;
+  --severity-review-bg: rgba(32, 166, 160, 0.16);
+  --severity-review-border: rgba(72, 199, 187, 0.45);
+  --severity-review-dot: #48c7bb;
+
+  --severity-info-fg: #cbd8dc;
+  --severity-info-bg: rgba(113, 135, 141, 0.18);
+  --severity-info-border: rgba(113, 135, 141, 0.42);
+  --severity-info-dot: #8fa6ac;
+
+  /* 5. Operational medication lifecycle status (separate from severity) */
+  --status-active-fg: #b9f0df;
+  --status-active-bg: rgba(47, 125, 77, 0.2);
+  --status-active-border: rgba(72, 199, 187, 0.4);
+
+  --status-discontinued-fg: #c2cfd3;
+  --status-discontinued-bg: rgba(113, 135, 141, 0.16);
+  --status-discontinued-border: rgba(113, 135, 141, 0.35);
+
+  --status-historical-fg: #b5c7cc;
+  --status-historical-bg: rgba(52, 81, 90, 0.22);
+  --status-historical-border: rgba(52, 81, 90, 0.45);
+
+  --status-unknown-fg: #f3dfb6;
+  --status-unknown-bg: rgba(212, 156, 57, 0.14);
+  --status-unknown-border: rgba(212, 156, 57, 0.4);
+
+  /* 6. Feedback semantics */
+  --success: #2f9e66;
+  --warning: #d49c39;
+  --danger: #d4394b;
+  --info: #48c7bb;
+
+  /* 7. Foundation tokens (radii, shadows, motion) */
+  --radius-xs: 4px;
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+  --radius-xl: 18px;
+  --radius-2xl: 24px;
+  --radius-pill: 9999px;
+
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.28);
+  --shadow-md: 0 6px 18px rgba(0, 0, 0, 0.34);
+  --shadow-lg: 0 14px 36px rgba(0, 0, 0, 0.45);
+
+  --duration-fast: 120ms;
+  --duration-normal: 200ms;
+  --duration-slow: 320ms;
+  --ease-standard: cubic-bezier(0.22, 1, 0.36, 1);
+
+  /* Compatibility aliases for existing Phase 5/6.1 components */
+  --color-bg: var(--background);
+  --color-panel: var(--surface);
+  --color-border: var(--border);
+  --color-text: var(--foreground);
+  --color-muted: var(--foreground-muted);
+  --color-accent: var(--primary);
+  --color-accent-hover: var(--primary-hover);
   --color-high: #d4394b;
   --color-moderate: #d49c39;
   --color-low: #2d4666;
   --color-success: #2f7d4d;
 }
 
-html, body {
-  background: var(--color-bg);
-  color: var(--color-text);
-  font-family: -apple-system, system-ui, "Segoe UI", Roboto, sans-serif;
+[data-theme="light"] {
+  color-scheme: light;
+
+  --background: #f4f8f8;
+  --surface: #ffffff;
+  --surface-raised: #f9fcfc;
+  --surface-overlay: #ffffff;
+  --surface-sunken: #eaf1f1;
+  --foreground: #14282d;
+  --foreground-muted: #4e666c;
+  --foreground-subtle: #6f858a;
+  --border: #d8e4e5;
+  --border-strong: #b7cbcd;
+
+  --glass-surface: rgba(255, 255, 255, 0.82);
+  --glass-border: rgba(21, 81, 90, 0.14);
+  --glass-blur: 14px;
+
+  --primary: #16747a;
+  --primary-hover: #15515a;
+  --primary-active: #10343a;
+  --primary-foreground: #ffffff;
+  --link: #15515a;
+  --focus-ring: #16747a;
+
+  --severity-high-fg: #8c1726;
+  --severity-high-bg: #fdecef;
+  --severity-high-border: #efb8c0;
+  --severity-high-dot: #c92a3d;
+
+  --severity-moderate-fg: #7a4f06;
+  --severity-moderate-bg: #fef6e6;
+  --severity-moderate-border: #edd19a;
+  --severity-moderate-dot: #b87810;
+
+  --severity-low-fg: #204570;
+  --severity-low-bg: #edf4fc;
+  --severity-low-border: #bdd4ee;
+  --severity-low-dot: #3a6ea5;
+
+  --severity-review-fg: #0e4e54;
+  --severity-review-bg: #e7f6f5;
+  --severity-review-border: #aadcd8;
+  --severity-review-dot: #16747a;
+
+  --severity-info-fg: #3b4f54;
+  --severity-info-bg: #eef3f4;
+  --severity-info-border: #c9d6d9;
+  --severity-info-dot: #5f757a;
+
+  --status-active-fg: #145c38;
+  --status-active-bg: #e9f7ef;
+  --status-active-border: #a9dec0;
+
+  --status-discontinued-fg: #44575c;
+  --status-discontinued-bg: #eef2f3;
+  --status-discontinued-border: #cbd5d8;
+
+  --status-historical-fg: #3e5257;
+  --status-historical-bg: #eaf0f2;
+  --status-historical-border: #c4d2d6;
+
+  --status-unknown-fg: #7a4f06;
+  --status-unknown-bg: #fef6e6;
+  --status-unknown-border: #edd19a;
+
+  --success: #1f7a4c;
+  --warning: #b87810;
+  --danger: #c92a3d;
+  --info: #16747a;
+
+  --shadow-sm: 0 1px 2px rgba(10, 32, 38, 0.06);
+  --shadow-md: 0 6px 18px rgba(10, 32, 38, 0.08);
+  --shadow-lg: 0 14px 34px rgba(10, 32, 38, 0.12);
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-surface: var(--surface);
+  --color-surface-raised: var(--surface-raised);
+  --color-surface-overlay: var(--surface-overlay);
+  --color-surface-sunken: var(--surface-sunken);
+  --color-foreground: var(--foreground);
+  --color-foreground-muted: var(--foreground-muted);
+  --color-foreground-subtle: var(--foreground-subtle);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-border: var(--border);
+  --color-border-strong: var(--border-strong);
+}
+
+html,
+body {
+  background: var(--background);
+  color: var(--foreground);
+  font-family: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif;
   margin: 0;
   padding: 0;
   min-height: 100vh;
+  -webkit-font-smoothing: antialiased;
 }
 
-* { box-sizing: border-box; }
+* {
+  box-sizing: border-box;
+}
+
+/* Accessible keyboard focus ring */
+:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 3px;
+  box-shadow: 0 0 0 4px rgba(72, 199, 187, 0.18);
+}
+
+/* Clinical glassmorphism utility (header, overlays, floating bars) */
+.glass-panel {
+  background: var(--glass-surface);
+  border: 1px solid var(--glass-border);
+  backdrop-filter: blur(var(--glass-blur));
+  -webkit-backdrop-filter: blur(var(--glass-blur));
+}
+
+/* Typography hierarchy utilities */
+.type-display {
+  font-size: clamp(2rem, 3.2vw, 2.75rem);
+  font-weight: 650;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+}
+.type-h1 {
+  font-size: 1.875rem;
+  font-weight: 650;
+  line-height: 1.25;
+  letter-spacing: -0.015em;
+}
+.type-h2 {
+  font-size: 1.375rem;
+  font-weight: 620;
+  line-height: 1.3;
+  letter-spacing: -0.01em;
+}
+.type-h3 {
+  font-size: 1.0625rem;
+  font-weight: 620;
+  line-height: 1.35;
+}
+.type-body {
+  font-size: 0.9375rem;
+  font-weight: 400;
+  line-height: 1.55;
+}
+.type-small {
+  font-size: 0.8125rem;
+  font-weight: 400;
+  line-height: 1.45;
+}
+.type-caption {
+  font-size: 0.75rem;
+  font-weight: 400;
+  line-height: 1.4;
+}
+.type-overline {
+  font-size: 0.6875rem;
+  font-weight: 650;
+  line-height: 1.2;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.type-data {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Clinical severity badge classes */
+.severity-badge-high {
+  color: var(--severity-high-fg);
+  background: var(--severity-high-bg);
+  border: 1px solid var(--severity-high-border);
+}
+.severity-badge-moderate {
+  color: var(--severity-moderate-fg);
+  background: var(--severity-moderate-bg);
+  border: 1px solid var(--severity-moderate-border);
+}
+.severity-badge-low {
+  color: var(--severity-low-fg);
+  background: var(--severity-low-bg);
+  border: 1px solid var(--severity-low-border);
+}
+.severity-badge-review_recommended {
+  color: var(--severity-review-fg);
+  background: var(--severity-review-bg);
+  border: 1px solid var(--severity-review-border);
+}
+.severity-badge-info {
+  color: var(--severity-info-fg);
+  background: var(--severity-info-bg);
+  border: 1px solid var(--severity-info-border);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
