@@ -15,10 +15,17 @@ import {
 import {
   getRouteMeta,
   isNavActive,
-  WORKSPACE_NAV,
+  NAV_SECTIONS,
 } from "@/lib/navigation";
 import { cn } from "@/lib/utils";
-import { Badge, Button, Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui";
+import {
+  Badge,
+  Button,
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from "@/components/ui";
 
 const STORAGE_KEY = "medisentry:sidebar-collapsed";
 
@@ -27,7 +34,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
 
-  // Hydrate collapsed preference from localStorage
   useEffect(() => {
     try {
       const saved = window.localStorage.getItem(STORAGE_KEY);
@@ -49,7 +55,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     });
   };
 
-  // Close mobile drawer on route change or Escape
   useEffect(() => {
     setMobileOpen(false);
   }, [pathname]);
@@ -136,32 +141,33 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   <Menu className="h-5 w-5" />
                 </Button>
 
-                <div className="min-w-0">
-                  <nav
-                    aria-label="Breadcrumb"
-                    className="flex items-center gap-1 text-xs text-[var(--foreground-muted)]"
-                  >
-                    {meta.breadcrumbs.map((bc, idx) => (
-                      <span key={bc.label} className="flex items-center gap-1 truncate">
-                        {idx > 0 && (
-                          <ChevronRight className="h-3 w-3 shrink-0 text-[var(--foreground-subtle)]" />
-                        )}
-                        {bc.href ? (
-                          <Link
-                            href={bc.href}
-                            className="hover:text-[var(--foreground)] transition-colors"
-                          >
-                            {bc.label}
-                          </Link>
-                        ) : (
-                          <span className="truncate font-medium text-[var(--foreground)]">
-                            {bc.label}
-                          </span>
-                        )}
-                      </span>
-                    ))}
-                  </nav>
-                </div>
+                <nav
+                  aria-label="Breadcrumb"
+                  className="flex min-w-0 items-center gap-1 text-xs text-[var(--foreground-muted)]"
+                >
+                  {meta.breadcrumbs.map((bc, idx) => (
+                    <span
+                      key={`${bc.label}-${idx}`}
+                      className="flex items-center gap-1 truncate"
+                    >
+                      {idx > 0 && (
+                        <ChevronRight className="h-3 w-3 shrink-0 text-[var(--foreground-subtle)]" />
+                      )}
+                      {bc.href ? (
+                        <Link
+                          href={bc.href}
+                          className="transition-colors hover:text-[var(--foreground)]"
+                        >
+                          {bc.label}
+                        </Link>
+                      ) : (
+                        <span className="truncate font-medium text-[var(--foreground)]">
+                          {bc.label}
+                        </span>
+                      )}
+                    </span>
+                  ))}
+                </nav>
               </div>
 
               <div className="flex shrink-0 items-center gap-2.5">
@@ -254,79 +260,100 @@ function SidebarContent({
         </div>
       )}
 
-      {/* Navigation Links */}
-      <nav className="flex-1 space-y-1 overflow-y-auto px-2.5 py-3">
-        {WORKSPACE_NAV.map((item) => {
-          const Icon = item.icon;
-          const active = isNavActive(pathname, item);
-
-          if (!item.available) {
-            const disabledNode = (
-              <div
-                key={item.id}
-                aria-disabled="true"
-                className={cn(
-                  "flex items-center gap-3 rounded-[var(--radius-md)] px-2.5 py-2 text-sm text-[var(--foreground-subtle)] opacity-60 select-none cursor-not-allowed",
-                  collapsed && "justify-center px-2"
-                )}
-              >
-                <Icon className="h-4 w-4 shrink-0" />
-                {!collapsed && (
-                  <>
-                    <span className="truncate">{item.label}</span>
-                    {item.badge && (
-                      <span className="ml-auto rounded-[var(--radius-xs)] border border-[var(--border)] bg-[var(--surface-sunken)] px-1.5 py-0.5 text-[10px] font-medium">
-                        {item.badge}
-                      </span>
-                    )}
-                  </>
-                )}
+      {/* Grouped Navigation Sections */}
+      <div className="flex-1 space-y-5 overflow-y-auto px-2.5 py-3">
+        {NAV_SECTIONS.map((section) => (
+          <section key={section.id} aria-label={section.label}>
+            {!collapsed && (
+              <div className="type-overline mb-1.5 px-2.5 text-[var(--foreground-subtle)]">
+                {section.label}
               </div>
-            );
+            )}
+            <nav aria-label={section.label} className="space-y-1">
+              {section.items.map((item) => {
+                const Icon = item.icon;
+                const active = isNavActive(pathname, item);
 
-            if (collapsed) {
-              return (
-                <Tooltip key={item.id}>
-                  <TooltipTrigger asChild>{disabledNode}</TooltipTrigger>
-                  <TooltipContent side="right">
-                    {item.label} (coming soon)
-                  </TooltipContent>
-                </Tooltip>
-              );
-            }
-            return disabledNode;
-          }
+                if (!item.available) {
+                  const disabledNode = (
+                    <div
+                      key={item.id}
+                      aria-disabled="true"
+                      className={cn(
+                        "flex cursor-not-allowed select-none items-center gap-3 rounded-[var(--radius-md)] px-2.5 py-2 text-sm text-[var(--foreground-subtle)] opacity-60",
+                        collapsed && "justify-center px-2"
+                      )}
+                    >
+                      <Icon className="h-4 w-4 shrink-0" />
+                      {!collapsed && (
+                        <>
+                          <span className="truncate">{item.label}</span>
+                          {item.badge && (
+                            <span className="ml-auto rounded-[var(--radius-xs)] border border-[var(--border)] bg-[var(--surface-sunken)] px-1.5 py-0.5 text-[10px] font-medium">
+                              {item.badge}
+                            </span>
+                          )}
+                        </>
+                      )}
+                    </div>
+                  );
 
-          const linkNode = (
-            <Link
-              key={item.id}
-              href={item.href}
-              aria-current={active ? "page" : undefined}
-              className={cn(
-                "flex items-center gap-3 rounded-[var(--radius-md)] px-2.5 py-2 text-sm font-medium transition-colors duration-[var(--duration-fast)]",
-                active
-                  ? "bg-[var(--brand-800)]/70 text-[var(--brand-300)] border border-[var(--glass-border)]"
-                  : "text-[var(--foreground-muted)] hover:bg-[var(--surface-raised)] hover:text-[var(--foreground)] border border-transparent",
-                collapsed && "justify-center px-2"
-              )}
-            >
-              <Icon className="h-4 w-4 shrink-0" />
-              {!collapsed && <span className="truncate">{item.label}</span>}
-            </Link>
-          );
+                  if (collapsed) {
+                    return (
+                      <Tooltip key={item.id}>
+                        <TooltipTrigger asChild>{disabledNode}</TooltipTrigger>
+                        <TooltipContent side="right">
+                          {item.label} (Planned)
+                        </TooltipContent>
+                      </Tooltip>
+                    );
+                  }
+                  return disabledNode;
+                }
 
-          if (collapsed) {
-            return (
-              <Tooltip key={item.id}>
-                <TooltipTrigger asChild>{linkNode}</TooltipTrigger>
-                <TooltipContent side="right">{item.label}</TooltipContent>
-              </Tooltip>
-            );
-          }
+                const linkNode = (
+                  <Link
+                    key={item.id}
+                    href={item.href}
+                    aria-current={active ? "page" : undefined}
+                    className={cn(
+                      "relative flex items-center gap-3 rounded-[var(--radius-md)] px-2.5 py-2 text-sm font-medium transition-colors duration-[var(--duration-fast)]",
+                      active
+                        ? "text-[var(--brand-300)]"
+                        : "text-[var(--foreground-muted)] hover:bg-[var(--surface-raised)] hover:text-[var(--foreground)]",
+                      collapsed && "justify-center px-2"
+                    )}
+                  >
+                    {active && (
+                      <motion.span
+                        layoutId="active-nav-pill"
+                        transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
+                        className="absolute inset-0 rounded-[var(--radius-md)] border border-[var(--glass-border)] bg-[var(--brand-800)]/70"
+                        aria-hidden="true"
+                      />
+                    )}
+                    <Icon className="relative z-10 h-4 w-4 shrink-0" />
+                    {!collapsed && (
+                      <span className="relative z-10 truncate">{item.label}</span>
+                    )}
+                  </Link>
+                );
 
-          return linkNode;
-        })}
-      </nav>
+                if (collapsed) {
+                  return (
+                    <Tooltip key={item.id}>
+                      <TooltipTrigger asChild>{linkNode}</TooltipTrigger>
+                      <TooltipContent side="right">{item.label}</TooltipContent>
+                    </Tooltip>
+                  );
+                }
+
+                return linkNode;
+              })}
+            </nav>
+          </section>
+        ))}
+      </div>
 
       {/* Clinical Footer */}
       {!collapsed && (
