@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { createClient } from "@/lib/supabase/client";
+import { getActiveOrganizationId } from "@/lib/active-organization";
 import {
   AssessmentHistoryItemSchema,
   AssessmentSchema,
@@ -43,11 +44,17 @@ async function req<T>(
     throw new ApiError(401, "Your session has expired. Please sign in again.");
   }
 
+  const organizationId = getActiveOrganizationId();
+  if (!organizationId) {
+    throw new ApiError(403, "No active organization selected. Ask your organization administrator for access.");
+  }
+
   const send = (token: string) => fetch(`${BASE}${path}`, {
     ...init,
     headers: {
       "Content-Type": "application/json",
       Authorization: `Bearer ${token}`,
+      "X-Organization-ID": organizationId,
       ...(init?.headers ?? {}),
     },
     cache: "no-store",

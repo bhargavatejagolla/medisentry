@@ -6,6 +6,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
+from ..authorization.permissions import require_permission
 from ..db.session import get_db
 from ..services import assessment_service
 
@@ -17,7 +18,7 @@ class AlertReviewRequest(BaseModel):
     reason: str | None = None
 
 
-@router.post("/{alert_id}/review")
+@router.post("/{alert_id}/review", dependencies=[Depends(require_permission("alert.review"))])
 def review_alert(
     alert_id: str, payload: AlertReviewRequest, db: Session = Depends(get_db)
 ) -> dict[str, Any]:

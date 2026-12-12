@@ -16,7 +16,7 @@ import {
 
 export function ProfileMenu() {
   const router = useRouter();
-  const { user, signOut } = useAuth();
+  const { user, signOut, organizations, activeOrganizationId, setActiveOrganizationId } = useAuth();
   async function handleSignOut() {
     try {
       await signOut();
@@ -29,7 +29,23 @@ export function ProfileMenu() {
   const label = user?.user_metadata?.display_name || user?.email?.split("@")[0] || "Clinician";
   const initial = String(label).trim().charAt(0).toUpperCase() || "C";
   return (
-    <DropdownMenu>
+    <div className="flex items-center gap-2">
+      {organizations.length > 0 && (
+        <label className="hidden items-center gap-2 text-xs text-[var(--foreground-muted)] sm:flex">
+          <span>Workspace</span>
+          <select
+            aria-label="Active organization"
+            value={activeOrganizationId ?? ""}
+            onChange={(event) => setActiveOrganizationId(event.target.value)}
+            className="max-w-44 rounded-md border border-[var(--color-border)] bg-[var(--surface)] px-2 py-1.5 text-xs text-[var(--foreground)]"
+          >
+            {organizations.map((organization) => (
+              <option key={organization.id} value={organization.id}>{organization.name}</option>
+            ))}
+          </select>
+        </label>
+      )}
+      <DropdownMenu>
       <DropdownMenuTrigger asChild>
         <Button
           variant="secondary"
@@ -93,6 +109,7 @@ export function ProfileMenu() {
           Patient-level permissions are being implemented separately.
         </div>
       </DropdownMenuContent>
-    </DropdownMenu>
+      </DropdownMenu>
+    </div>
   );
 }

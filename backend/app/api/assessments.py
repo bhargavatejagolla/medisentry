@@ -5,6 +5,7 @@ from typing import Any
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 
+from ..authorization.permissions import require_permission
 from ..db.session import get_db
 from ..domain.schemas import Patient
 from ..engine.pipeline import run_assessment
@@ -14,7 +15,7 @@ from ..services import assessment_service
 router = APIRouter(prefix="/assessments", tags=["assessments"])
 
 
-@router.post("/preview")
+@router.post("/preview", dependencies=[Depends(require_permission("assessment.preview"))])
 def assess_preview(patient: Patient) -> dict[str, Any]:
     return run_assessment(
         patient,
@@ -23,7 +24,7 @@ def assess_preview(patient: Patient) -> dict[str, Any]:
     ).model_dump()
 
 
-@router.post("/patients/{patient_id}")
+@router.post("/patients/{patient_id}", dependencies=[Depends(require_permission("assessment.run"))])
 def run_patient_assessment(
     patient_id: str, db: Session = Depends(get_db)
 ) -> dict[str, Any]:
@@ -33,7 +34,7 @@ def run_patient_assessment(
     return assessment
 
 
-@router.get("/patients/{patient_id}/history")
+@router.get("/patients/{patient_id}/history", dependencies=[Depends(require_permission("assessment.read"))])
 def patient_assessment_history(
     patient_id: str, db: Session = Depends(get_db)
 ) -> list[dict[str, Any]]:
@@ -42,7 +43,7 @@ def patient_assessment_history(
     return assessment_service.get_patient_history(db, patient_id)
 
 
-@router.get("/{assessment_id}")
+@router.get("/{assessment_id}", dependencies=[Depends(require_permission("assessment.read"))])
 def get_assessment(
     assessment_id: str, db: Session = Depends(get_db)
 ) -> dict[str, Any]:

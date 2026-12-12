@@ -1,0 +1,114 @@
+from __future__ import annotations
+
+import json
+from uuid import UUID
+
+from fastapi import HTTPException, status
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from ..db.models import (
+    AuditEventRow,
+    OrganizationMembershipRow,
+    RoleRow,
+)
+from .permissions import AuthorizationContext
+
+# Organization administrators may manage day-to-day staff, but cannot grant
+# administrator privileges or change the permission catalogue.
+ASSIGNABLE_ROLE_KEYS = frozenset({"clinician", "reviewer"})
+
+
+def list_assignable_roles(db: Session) -> list[dict[str, str]]:
+    roles = db.scalars(
+        select(RoleRow).where(RoleRow.name.in_(ASSIGNABLE_ROLE_KEYS)).order_by(RoleRow.name)
+    ).all()
+    return [
+        {"key": role.name, "name": role.name.replace("_", " ").title(), "description": role.description or ""}
+        for role in roles
+    ]
+
+
+def assign_role(
+    db: Session,
+    context: AuthorizationContext,
+    target_user_id: UUID,
+    role_key: str,
+) -> None:
+    if role_key not in ASSIGNABLE_ROLE_KEYS:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="This role requires a separate privileged provisioning process",
+        )
+    target_membership = db.scalar(
+        select(OrganizationMembershipRow).where(
+            OrganizationMembershipRow.organization_id == str(context.organization_id),
+            OrganizationMembershipRow.user_id == str(target_user_id),
+            OrganizationMembershipRow.status == "active",
+        )
+    )
+    if target_membership is None:
+        raise HTTPException(status_code=404, detail="Active target membership not found")
+    role = db.scalar(select(RoleRow).where(RoleRow.name == role_key))
+    if role is None:
+        raise HTTPException(status_code=500, detail="Role catalogue is not installed")
+    if target_membership.role_id == role.id:
+        return
+    previous_role_id = target_membership.role_id
+    target_membership.role_id = role.id
+    db.add(
+        AuditEventRow(
+            organization_id=str(context.organization_id),
+            actor_user_id=str(context.user_id),
+            action="permission_change",
+            target_type="organization_membership",
+            target_id=target_membership.id,
+            details_json=json.dumps({
+                "operation": "assign",
+                "role_key": role_key,
+                "previous_role_id": str(previous_role_id),
+                "target_user_id": str(target_user_id),
+            }),
+        )
+    )
+    db.commit()
+
+
+def revoke_role(
+    db: Session,
+    context: AuthorizationContext,
+    target_user_id: UUID,
+    role_key: str,
+) -> None:
+    if role_key not in ASSIGNABLE_ROLE_KEYS:
+        raise HTTPException(status_code=403, detail="This role cannot be revoked through this endpoint")
+    target_membership = db.scalar(
+        select(OrganizationMembershipRow).where(
+            OrganizationMembershipRow.organization_id == str(context.organization_id),
+            OrganizationMembershipRow.user_id == str(target_user_id),
+            OrganizationMembershipRow.status == "active",
+        )
+    )
+    if target_membership is None:
+        raise HTTPException(status_code=404, detail="Active target membership not found")
+    role = db.scalar(select(RoleRow).where(RoleRow.name == role_key))
+    if role is None:
+        raise HTTPException(status_code=404, detail="Role not found")
+    if target_membership.role_id != role.id:
+        return
+    target_membership.status = "revoked"
+    db.add(
+        AuditEventRow(
+            organization_id=str(context.organization_id),
+            actor_user_id=str(context.user_id),
+            action="permission_change",
+            target_type="organization_membership",
+            target_id=target_membership.id,
+            details_json=json.dumps({
+                "operation": "revoke",
+                "role_key": role_key,
+                "target_user_id": str(target_user_id),
+            }),
+        )
+    )
+    db.commit()

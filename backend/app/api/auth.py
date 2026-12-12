@@ -9,7 +9,12 @@ from sqlalchemy.orm import Session
 
 from ..auth.dependencies import get_current_user
 from ..auth.schemas import AuthenticatedUser
-from ..db.models import ProfileRow
+from ..db.models import (
+    OrganizationMembershipRow,
+    OrganizationRow,
+    ProfileRow,
+    RoleRow,
+)
 from ..db.session import get_db
 
 router = APIRouter(prefix="/auth", tags=["authentication"])
@@ -57,3 +62,33 @@ def get_or_create_profile(
         "status": profile.status,
         "is_active": profile.status == "active",
     }
+
+
+@router.get("/organizations")
+def list_my_organizations(
+    user: AuthenticatedUser = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> list[dict[str, Any]]:
+    """Return only active organizations the verified user actively belongs to."""
+    profile = db.get(ProfileRow, str(user.id))
+    if profile is None or profile.status != "active":
+        return []
+    rows = db.execute(
+        select(OrganizationRow.id, OrganizationRow.name, OrganizationRow.slug, RoleRow.name)
+        .join(OrganizationMembershipRow, OrganizationMembershipRow.organization_id == OrganizationRow.id)
+        .join(RoleRow, RoleRow.id == OrganizationMembershipRow.role_id)
+        .where(
+            OrganizationMembershipRow.user_id == str(user.id),
+            OrganizationMembershipRow.status == "active",
+            OrganizationRow.status == "active",
+        )
+        .order_by(OrganizationRow.name)
+    ).all()
+    grouped: dict[str, dict[str, Any]] = {}
+    for organization_id, name, slug, role_key in rows:
+        item = grouped.setdefault(str(organization_id), {
+            "id": str(organization_id), "name": name, "slug": slug, "roles": [],
+        })
+        if role_key and role_key not in item["roles"]:
+            item["roles"].append(role_key)
+    return list(grouped.values())

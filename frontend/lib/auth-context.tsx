@@ -1,13 +1,24 @@
 "use client";
 
-import { createContext, useContext, useEffect, useMemo, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import type { AuthChangeEvent, Session, User } from "@supabase/supabase-js";
 import { createClient } from "@/lib/supabase/client";
+import { storeActiveOrganizationId } from "@/lib/active-organization";
+
+export type OrganizationMembership = {
+  id: string;
+  name: string;
+  slug: string;
+  roles: string[];
+};
 
 type AuthContextValue = {
   user: User | null;
   session: Session | null;
   loading: boolean;
+  organizations: OrganizationMembership[];
+  activeOrganizationId: string | null;
+  setActiveOrganizationId: (organizationId: string) => void;
   signOut: () => Promise<void>;
 };
 const AuthContext = createContext<AuthContextValue | null>(null);
@@ -15,6 +26,14 @@ const AuthContext = createContext<AuthContextValue | null>(null);
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [session, setSession] = useState<Session | null>(null);
   const [loading, setLoading] = useState(true);
+  const [organizations, setOrganizations] = useState<OrganizationMembership[]>([]);
+  const [activeOrganizationId, setActiveOrganizationIdState] = useState<string | null>(null);
+
+  const setActiveOrganizationId = useCallback((organizationId: string) => {
+    if (!organizations.some((organization) => organization.id === organizationId)) return;
+    storeActiveOrganizationId(organizationId);
+    setActiveOrganizationIdState(organizationId);
+  }, [organizations]);
 
   useEffect(() => {
     let active = true;
@@ -22,16 +41,32 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     try { supabase = createClient(); }
     catch { setLoading(false); return; }
 
-    const syncProfile = async (accessToken: string) => {
+    const syncIdentity = async (accessToken: string) => {
       const apiBase = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
       try {
         await fetch(`${apiBase}/auth/me`, {
           headers: { Authorization: `Bearer ${accessToken}` },
           cache: "no-store",
         });
+        const response = await fetch(`${apiBase}/auth/organizations`, {
+          headers: { Authorization: `Bearer ${accessToken}` },
+          cache: "no-store",
+        });
+        if (!response.ok) return;
+        const memberships = await response.json() as OrganizationMembership[];
+        if (!active) return;
+        setOrganizations(memberships);
+        const storedId = window.localStorage.getItem("medisentry.activeOrganizationId");
+        const selected = memberships.find((item) => item.id === storedId) ?? memberships[0] ?? null;
+        if (selected) {
+          storeActiveOrganizationId(selected.id);
+          setActiveOrganizationIdState(selected.id);
+        } else {
+          window.localStorage.removeItem("medisentry.activeOrganizationId");
+          setActiveOrganizationIdState(null);
+        }
       } catch {
-        // Authentication remains valid if the API is temporarily unavailable.
-        // The next authenticated application request can retry profile provisioning.
+        // The next authenticated request can retry if the API is temporarily unavailable.
       }
     };
 
@@ -39,7 +74,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       if (active) {
         setSession(data.session);
         setLoading(false);
-        if (data.session?.access_token) void syncProfile(data.session.access_token);
+        if (data.session?.access_token) void syncIdentity(data.session.access_token);
       }
     });
     const { data: { subscription } } = supabase.auth.onAuthStateChange(
@@ -47,7 +82,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       if (active) {
         setSession(nextSession);
         setLoading(false);
-        if (nextSession?.access_token) void syncProfile(nextSession.access_token);
+        if (nextSession?.access_token) void syncIdentity(nextSession.access_token);
+        else {
+          setOrganizations([]);
+          setActiveOrganizationIdState(null);
+          window.localStorage.removeItem("medisentry.activeOrganizationId");
+        }
       }
     });
     return () => { active = false; subscription.unsubscribe(); };
@@ -57,12 +97,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     user: session?.user ?? null,
     session,
     loading,
+    organizations,
+    activeOrganizationId,
+    setActiveOrganizationId,
     signOut: async () => {
       const supabase = createClient();
       const { error } = await supabase.auth.signOut({ scope: "local" });
       if (error) throw error;
     },
-  }), [session, loading]);
+  }), [session, loading, organizations, activeOrganizationId, setActiveOrganizationId]);
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
