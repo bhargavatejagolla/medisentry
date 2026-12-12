@@ -9,6 +9,8 @@ from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from .api import router as api_router
+from .auth.dependencies import get_current_user
+from .auth.schemas import AuthenticatedUser
 from .core.config import get_settings
 from .db.session import get_db
 from .services.assessment_service import get_reference
@@ -16,8 +18,7 @@ from .services.assessment_service import get_reference
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
-    # Schema must be migrated explicitly via Alembic (scripts/migrate_database.py),
-    # never via automatic create_all() at production startup.
+    # Schema changes are applied explicitly through Alembic before startup.
     yield
 
 
@@ -36,7 +37,7 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-app.include_router(api_router)
+app.include_router(api_router, dependencies=[Depends(get_current_user)])
 
 
 @app.get("/health")
@@ -45,7 +46,7 @@ def health() -> dict[str, str]:
 
 
 @app.get("/health/db")
-def health_db(db: Session = Depends(get_db)) -> dict[str, str]:
+def health_db(_user: AuthenticatedUser = Depends(get_current_user), db: Session = Depends(get_db)) -> dict[str, str]:
     try:
         db_name = db.execute(text("SELECT current_database()")).scalar()
         dialect = "postgresql"

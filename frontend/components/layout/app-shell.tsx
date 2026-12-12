@@ -91,6 +91,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     };
   }, [mobileOpen]);
 
+  if (pathname === "/login") return <>{children}</>;
+
   const meta = getRouteMeta(pathname);
 
   return (

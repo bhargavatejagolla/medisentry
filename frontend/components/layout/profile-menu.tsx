@@ -1,6 +1,8 @@
 "use client";
 
 import { LogOut, Settings, ShieldAlert, User } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { useAuth } from "@/lib/auth-context";
 import {
   Badge,
   Button,
@@ -13,6 +15,19 @@ import {
 } from "@/components/ui";
 
 export function ProfileMenu() {
+  const router = useRouter();
+  const { user, signOut } = useAuth();
+  async function handleSignOut() {
+    try {
+      await signOut();
+      router.replace("/login");
+      router.refresh();
+    } catch {
+      // Keep the session visible if Supabase could not complete sign-out.
+    }
+  }
+  const label = user?.user_metadata?.display_name || user?.email?.split("@")[0] || "Clinician";
+  const initial = String(label).trim().charAt(0).toUpperCase() || "C";
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
@@ -23,10 +38,10 @@ export function ProfileMenu() {
           className="h-8 gap-2 px-2.5"
         >
           <span className="flex h-5 w-5 items-center justify-center rounded-full bg-[var(--brand-700)] text-[11px] font-semibold text-white">
-            C
+            {initial}
           </span>
           <span className="hidden text-xs font-medium sm:inline">
-            Clinician
+            {label}
           </span>
         </Button>
       </DropdownMenuTrigger>
@@ -35,10 +50,10 @@ export function ProfileMenu() {
         <DropdownMenuLabel className="flex items-center justify-between normal-case tracking-normal">
           <div>
             <div className="text-xs font-semibold text-[var(--foreground)]">
-              Prototype Workspace
+              {user?.email ?? "Authenticated workspace"}
             </div>
             <div className="text-[11px] font-normal text-[var(--foreground-subtle)]">
-              Auth connects in Phase 2
+              Supabase authenticated session
             </div>
           </div>
           <Badge variant="neutral">Staging</Badge>
@@ -68,19 +83,14 @@ export function ProfileMenu() {
 
         <DropdownMenuSeparator />
 
-        <DropdownMenuItem disabled className="justify-between">
-          <span className="flex items-center gap-2">
-            <LogOut className="h-3.5 w-3.5" />
-            Sign out
-          </span>
-          <span className="text-[10px] text-[var(--foreground-subtle)]">
-            Auth pending
-          </span>
+        <DropdownMenuItem onSelect={(event) => { event.preventDefault(); void handleSignOut(); }}>
+          <LogOut className="h-3.5 w-3.5" />
+          Sign out
         </DropdownMenuItem>
 
         <div className="mt-1 flex items-center gap-1.5 rounded-[var(--radius-sm)] bg-[var(--surface-sunken)] px-2.5 py-1.5 text-[10px] text-[var(--foreground-subtle)]">
           <ShieldAlert className="h-3 w-3 shrink-0" />
-          Supabase Auth + RLS connects in Phase 2.
+          Patient-level permissions are being implemented separately.
         </div>
       </DropdownMenuContent>
     </DropdownMenu>

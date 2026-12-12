@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { createClient } from "@/lib/supabase/client";
 import {
   AssessmentHistoryItemSchema,
   AssessmentSchema,
@@ -36,13 +37,32 @@ async function req<T>(
   schema: z.ZodSchema<T>,
   init?: RequestInit
 ): Promise<T> {
+  const supabase = createClient();
+  const { data: initial, error: sessionError } = await supabase.auth.getSession();
+  if (sessionError || !initial.session?.access_token) {
+    throw new ApiError(401, "Your session has expired. Please sign in again.");
+  }
+
+  const send = (token: string) => fetch(`${BASE}${path}`, {
+    ...init,
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${token}`,
+      ...(init?.headers ?? {}),
+    },
+    cache: "no-store",
+  });
+
   let res: Response;
   try {
-    res = await fetch(`${BASE}${path}`, {
-      ...init,
-      headers: { "Content-Type": "application/json", ...(init?.headers ?? {}) },
-      cache: "no-store",
-    });
+    res = await send(initial.session.access_token);
+    if (res.status === 401) {
+      // A token can expire or be revoked between getSession() and the API request.
+      const { data: refreshed, error } = await supabase.auth.refreshSession();
+      if (!error && refreshed.session?.access_token) {
+        res = await send(refreshed.session.access_token);
+      }
+    }
   } catch {
     throw new ApiError(
       0,
@@ -63,8 +83,8 @@ async function req<T>(
           .join("; ");
       }
     } catch {
-      const text = await res.text().catch(() => "");
-      if (text) detail = text;
+      const responseText = await res.text().catch(() => "");
+      if (responseText) detail = responseText;
     }
     throw new ApiError(res.status, detail);
   }
