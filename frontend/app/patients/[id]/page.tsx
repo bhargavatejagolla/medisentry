@@ -8,6 +8,7 @@ import { queryKeys } from "@/lib/query/keys";
 import { formatDate } from "@/lib/utils";
 import { DetailSkeleton } from "@/components/feedback/page-skeleton";
 import { ErrorPanel } from "@/components/feedback/error-panel";
+import { PatientDocuments } from "@/components/patient-documents";
 import { useToast } from "@/components/feedback/toast-provider";
 import {
   Button,
@@ -156,6 +157,8 @@ export default function PatientDetailPage() {
           </TableBody>
         </Table>
       </div>
+
+      <PatientDocuments patientId={id!} />
 
       <div>
         <h2 className="type-h2 mb-2">Assessment history</h2>

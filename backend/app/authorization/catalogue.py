@@ -16,6 +16,8 @@ PERMISSIONS: dict[str, str] = {
     "audit.read": "Read organization audit history.",
     "organization.manage": "Manage organization settings.",
     "platform.manage": "Perform platform-wide privileged administration.",
+    "document.read": "Read documents attached to individually authorized patients.",
+    "document.upload": "Upload validated documents to individually authorized patients.",
 }
 
 ROLE_PERMISSIONS: dict[str, frozenset[str]] = {
@@ -23,11 +25,11 @@ ROLE_PERMISSIONS: dict[str, frozenset[str]] = {
     "clinician": frozenset({
         "patient.read", "patient.create", "patient.update",
         "assessment.preview", "assessment.run", "assessment.read",
-        "alert.read", "dashboard.read",
+        "alert.read", "dashboard.read", "document.read", "document.upload",
     }),
     "reviewer": frozenset({
         "patient.read", "assessment.read", "alert.read", "alert.review",
-        "dashboard.read", "audit.read",
+        "dashboard.read", "audit.read", "document.read",
     }),
     # Reserved for a separately controlled operator provisioning workflow.
     "platform_administrator": frozenset(PERMISSIONS),

@@ -1,14 +1,18 @@
 from __future__ import annotations
 
-from typing import Any
+from typing import Any, Literal
+from uuid import UUID
 
-from fastapi import APIRouter, Depends
-from sqlalchemy import select
+from fastapi import APIRouter, Depends, Header, HTTPException, Request
+from pydantic import BaseModel, ConfigDict
+from sqlalchemy import select, text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from ..audit.service import record_event
 from ..auth.dependencies import get_current_user
 from ..auth.schemas import AuthenticatedUser
+from ..authorization.permissions import bind_rls_identity
 from ..db.models import (
     OrganizationMembershipRow,
     OrganizationRow,
@@ -18,6 +22,11 @@ from ..db.models import (
 from ..db.session import get_db
 
 router = APIRouter(prefix="/auth", tags=["authentication"])
+
+
+class AuthAuditRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    event: Literal["login", "logout"]
 
 
 @router.get("/me")
@@ -92,3 +101,48 @@ def list_my_organizations(
         if role_key and role_key not in item["roles"]:
             item["roles"].append(role_key)
     return list(grouped.values())
+
+
+@router.post("/events", status_code=202)
+def record_auth_event(
+    payload: AuthAuditRequest,
+    request: Request,
+    user: AuthenticatedUser = Depends(get_current_user),
+    db: Session = Depends(get_db),
+    x_organization_id: UUID | None = Header(default=None, alias="X-Organization-ID"),
+) -> dict[str, str]:
+    """Record client-confirmed Supabase login/logout events; identity comes from JWT."""
+    bind_rls_identity(db, user.id)
+    profile = db.get(ProfileRow, str(user.id))
+    if profile is None or profile.status != "active":
+        raise HTTPException(status_code=403, detail="Active application profile required")
+    organization_id = None
+    if x_organization_id:
+        membership = db.scalar(
+            select(OrganizationMembershipRow).where(
+                OrganizationMembershipRow.user_id == str(user.id),
+                OrganizationMembershipRow.organization_id == str(x_organization_id),
+                OrganizationMembershipRow.status == "active",
+            )
+        )
+        if membership is None:
+            raise HTTPException(status_code=403, detail="Active organization membership required")
+        organization_id = str(x_organization_id)
+        if db.bind is not None and db.bind.dialect.name == "postgresql":
+            db.execute(
+                text("SELECT set_config('app.organization_id', :organization_id, true)"),
+                {"organization_id": organization_id},
+            )
+    record_event(
+        db,
+        action=payload.event,
+        target_type="auth_session",
+        target_id=str(user.session_id) if user.session_id else None,
+        actor_id=str(user.id),
+        organization_id=organization_id,
+        request_id=request.headers.get("x-request-id"),
+        ip_address=request.client.host if request.client else None,
+        user_agent=request.headers.get("user-agent"),
+    )
+    db.commit()
+    return {"status": "recorded"}

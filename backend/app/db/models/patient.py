@@ -278,3 +278,35 @@ class PatientConsentRow(UUIDPrimaryKeyMixin, Base):
     expires_at: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True), nullable=True
     )
+
+
+class PatientDocumentRow(UUIDPrimaryKeyMixin, CreatedAtMixin, Base):
+    __tablename__ = "patient_documents"
+    __table_args__ = (
+        UniqueConstraint("bucket_id", "object_path", name="uq_patient_documents_object"),
+        CheckConstraint("size_bytes > 0", name="ck_patient_documents_size_positive"),
+        CheckConstraint(
+            "status IN ('active', 'deleted', 'quarantined')",
+            name="ck_patient_documents_status",
+        ),
+        Index("ix_patient_documents_patient_created", "patient_id", "created_at"),
+        Index("ix_patient_documents_org_status", "organization_id", "status"),
+    )
+
+    organization_id: Mapped[str] = mapped_column(
+        GUID(), ForeignKey("organizations.id", ondelete="RESTRICT"), nullable=False
+    )
+    patient_id: Mapped[str] = mapped_column(
+        GUID(), ForeignKey("patients.id", ondelete="RESTRICT"), nullable=False
+    )
+    uploaded_by: Mapped[str] = mapped_column(
+        GUID(), ForeignKey("profiles.id", ondelete="RESTRICT"), nullable=False
+    )
+    bucket_id: Mapped[str] = mapped_column(String(100), nullable=False)
+    object_path: Mapped[str] = mapped_column(String(700), nullable=False)
+    original_filename: Mapped[str] = mapped_column(String(255), nullable=False)
+    content_type: Mapped[str] = mapped_column(String(120), nullable=False)
+    size_bytes: Mapped[int] = mapped_column(Integer, nullable=False)
+    sha256_hex: Mapped[str] = mapped_column(String(64), nullable=False)
+    status: Mapped[str] = mapped_column(String(20), default="active", server_default="active", nullable=False)
+    deleted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)

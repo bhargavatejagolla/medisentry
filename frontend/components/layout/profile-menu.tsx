@@ -3,6 +3,7 @@
 import { LogOut, Settings, ShieldAlert, User } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/lib/auth-context";
+import { recordAuthEvent } from "@/lib/audit";
 import {
   Badge,
   Button,
@@ -16,9 +17,10 @@ import {
 
 export function ProfileMenu() {
   const router = useRouter();
-  const { user, signOut, organizations, activeOrganizationId, setActiveOrganizationId } = useAuth();
+  const { user, session, signOut, organizations, activeOrganizationId, setActiveOrganizationId } = useAuth();
   async function handleSignOut() {
     try {
+      if (session) await recordAuthEvent(session, "logout", activeOrganizationId);
       await signOut();
       router.replace("/login");
       router.refresh();

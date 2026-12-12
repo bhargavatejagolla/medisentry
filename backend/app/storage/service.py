@@ -1,0 +1,190 @@
+from __future__ import annotations
+
+import hashlib
+import re
+from typing import Any
+from uuid import uuid4
+
+from fastapi import HTTPException, UploadFile, status
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from ..audit.service import record_event
+from ..authorization.patient_access import require_patient_access
+from ..authorization.permissions import AuthorizationContext
+from ..core.config import get_settings
+from ..db.models import PatientDocumentRow
+
+_ALLOWED_MIME = {"application/pdf", "image/jpeg", "image/png"}
+_MAX_FILENAME = 120
+
+
+def _storage_client() -> Any:
+    settings = get_settings()
+    if not settings.supabase_url or not settings.supabase_secret_key:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Private document storage is not configured",
+        )
+    from supabase import create_client
+    return create_client(settings.supabase_url, settings.supabase_secret_key)
+
+
+def _detect_mime(data: bytes) -> str | None:
+    if data.startswith(b"%PDF-"):
+        return "application/pdf"
+    if data.startswith(b"\xff\xd8\xff"):
+        return "image/jpeg"
+    if data.startswith(b"\x89PNG\r\n\x1a\n"):
+        return "image/png"
+    return None
+
+
+def _safe_filename(name: str) -> str:
+    base = name.replace("\\", "/").split("/")[-1].strip()
+    base = re.sub(r"[^A-Za-z0-9._-]", "_", base)[:_MAX_FILENAME]
+    if not base or base in {".", ".."}:
+        return "clinical-document"
+    return base
+
+
+def upload_patient_document(
+    db: Session,
+    context: AuthorizationContext,
+    patient_id: str,
+    file: UploadFile,
+    *,
+    request_id: str | None = None,
+    ip_address: str | None = None,
+    user_agent: str | None = None,
+) -> PatientDocumentRow:
+    require_patient_access(db, context, patient_id, "write")
+    settings = get_settings()
+    payload = file.file.read(settings.storage_max_upload_bytes + 1)
+    if not payload:
+        raise HTTPException(status_code=422, detail="Empty files are not accepted")
+    if len(payload) > settings.storage_max_upload_bytes:
+        raise HTTPException(status_code=413, detail="File exceeds the configured size limit")
+    detected = _detect_mime(payload)
+    if detected is None or detected not in _ALLOWED_MIME:
+        raise HTTPException(
+            status_code=415,
+            detail="Only valid PDF, JPEG and PNG documents are accepted",
+        )
+    extension = _safe_filename(file.filename or "").lower().rsplit(".", 1)[-1]
+    expected_extensions = {
+        "application/pdf": {"pdf"},
+        "image/jpeg": {"jpg", "jpeg"},
+        "image/png": {"png"},
+    }
+    if extension not in expected_extensions[detected]:
+        raise HTTPException(status_code=415, detail="File extension does not match its actual content")
+    if file.content_type and file.content_type not in _ALLOWED_MIME:
+        raise HTTPException(status_code=415, detail="Declared content type is not allowed")
+
+    document_id = str(uuid4())
+    bucket = "patient-documents"
+    filename = _safe_filename(file.filename or "clinical-document")
+    object_path = f"{context.organization_id}/{patient_id}/{document_id}_{filename}"
+    client = _storage_client()
+    try:
+        client.storage.from_(bucket).upload(
+            object_path,
+            payload,
+            {"content-type": detected, "upsert": "false", "cache-control": "private, max-age=0"},
+        )
+        row = PatientDocumentRow(
+            id=document_id,
+            organization_id=str(context.organization_id),
+            patient_id=patient_id,
+            uploaded_by=str(context.user_id),
+            bucket_id=bucket,
+            object_path=object_path,
+            original_filename=filename,
+            content_type=detected,
+            size_bytes=len(payload),
+            sha256_hex=hashlib.sha256(payload).hexdigest(),
+            status="active",
+        )
+        db.add(row)
+        record_event(
+            db, action="create", target_type="patient_document", target_id=document_id,
+            actor_id=str(context.user_id), organization_id=str(context.organization_id),
+            patient_id=patient_id, request_id=request_id, ip_address=ip_address,
+            user_agent=user_agent, details={"content_type": detected, "size_bytes": len(payload)},
+        )
+        db.commit()
+        db.refresh(row)
+        return row
+    except Exception:
+        db.rollback()
+        try:
+            client.storage.from_(bucket).remove([object_path])
+        except Exception:
+            # Orphan cleanup is reconciled by the storage maintenance job.
+            pass
+        raise
+
+
+def list_patient_documents(
+    db: Session, context: AuthorizationContext, patient_id: str,
+) -> list[dict[str, str | int]]:
+    require_patient_access(db, context, patient_id, "read")
+    rows = db.scalars(
+        select(PatientDocumentRow)
+        .where(
+            PatientDocumentRow.patient_id == patient_id,
+            PatientDocumentRow.organization_id == str(context.organization_id),
+            PatientDocumentRow.status == "active",
+        )
+        .order_by(PatientDocumentRow.created_at.desc())
+    ).all()
+    for row in rows:
+        record_event(
+            db, action="read", target_type="patient_document", target_id=row.id,
+            actor_id=str(context.user_id), organization_id=str(context.organization_id),
+            patient_id=patient_id, details={"operation": "metadata_list"},
+        )
+    if rows:
+        db.commit()
+    return [{
+        "id": row.id, "filename": row.original_filename,
+        "content_type": row.content_type, "size_bytes": row.size_bytes,
+        "created_at": row.created_at.isoformat() if row.created_at else "",
+    } for row in rows]
+
+
+def create_document_download_url(
+    db: Session,
+    context: AuthorizationContext,
+    document_id: str,
+    patient_id: str,
+    *,
+    request_id: str | None = None,
+    ip_address: str | None = None,
+    user_agent: str | None = None,
+) -> dict[str, str | int]:
+    row = db.scalar(select(PatientDocumentRow).where(
+        PatientDocumentRow.id == document_id,
+        PatientDocumentRow.patient_id == patient_id,
+        PatientDocumentRow.organization_id == str(context.organization_id),
+        PatientDocumentRow.status == "active",
+    ))
+    if row is None:
+        raise HTTPException(status_code=404, detail="Document not found")
+    require_patient_access(db, context, row.patient_id, "read")
+    seconds = get_settings().storage_signed_url_seconds
+    result = _storage_client().storage.from_(row.bucket_id).create_signed_url(
+        row.object_path, seconds
+    )
+    signed_url = result.get("signedURL") or result.get("signedUrl")
+    if not signed_url:
+        raise HTTPException(status_code=502, detail="Storage provider did not return a download URL")
+    record_event(
+        db, action="read", target_type="patient_document", target_id=row.id,
+        actor_id=str(context.user_id), organization_id=str(context.organization_id),
+        patient_id=row.patient_id, request_id=request_id, ip_address=ip_address,
+        user_agent=user_agent, details={"operation": "signed_download", "expires_in": seconds},
+    )
+    db.commit()
+    return {"signed_url": signed_url, "expires_in": seconds, "filename": row.original_filename}

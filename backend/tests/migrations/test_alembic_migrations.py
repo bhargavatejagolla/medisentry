@@ -30,9 +30,10 @@ def test_clean_sqlite_upgrade_and_drift_check(tmp_path: Path) -> None:
     tables = set(inspect(eng).get_table_names())
     eng.dispose()
     assert "patients" in tables
+    assert "patient_documents" in tables
     assert "audit_events" in tables
     assert "alembic_version" in tables
-    assert len(tables) == 34  # 33 ORM tables + alembic_version
+    assert len(tables) == 35  # 34 ORM tables + alembic_version
 
 
 def test_legacy_data_preservation_downgrade_and_reupgrade(tmp_path: Path) -> None:

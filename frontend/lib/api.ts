@@ -52,7 +52,7 @@ async function req<T>(
   const send = (token: string) => fetch(`${BASE}${path}`, {
     ...init,
     headers: {
-      "Content-Type": "application/json",
+      ...(typeof FormData !== "undefined" && init?.body instanceof FormData ? {} : { "Content-Type": "application/json" }),
       Authorization: `Bearer ${token}`,
       "X-Organization-ID": organizationId,
       ...(init?.headers ?? {}),
@@ -126,6 +126,26 @@ export const api = {
       `/assessments/patients/${patientId}/history`,
       z.array(AssessmentHistoryItemSchema)
     ),
+
+  listPatientDocuments: (patientId: string) =>
+    req(`/patients/${patientId}/documents`, z.array(z.object({
+      id: z.string(), filename: z.string(), content_type: z.string(),
+      size_bytes: z.number(), created_at: z.string(),
+    }))),
+
+  uploadPatientDocument: (patientId: string, file: File) => {
+    const body = new FormData();
+    body.append("file", file);
+    return req(`/patients/${patientId}/documents`, z.object({
+      id: z.string(), patient_id: z.string(), filename: z.string(),
+      content_type: z.string(), size_bytes: z.number(), created_at: z.string().nullable(),
+    }), { method: "POST", body });
+  },
+
+  getPatientDocumentDownload: (patientId: string, documentId: string) =>
+    req(`/patients/${patientId}/documents/${documentId}/download`, z.object({
+      signed_url: z.string(), expires_in: z.number(), filename: z.string(),
+    })),
 
   reviewAlert: (
     alertId: string,

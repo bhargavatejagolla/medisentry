@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Activity, ArrowRight, Eye, EyeOff, ShieldCheck } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
+import { recordAuthEvent } from "@/lib/audit";
 
 export function LoginForm() {
   const router = useRouter();
@@ -37,8 +38,9 @@ export function LoginForm() {
           router.replace("/"); router.refresh();
         }
       } else {
-        const { error: authError } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
+        const { data, error: authError } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
         if (authError) throw authError;
+        if (data.session) await recordAuthEvent(data.session, "login");
         const next = search.get("next");
         router.replace(next?.startsWith("/") ? next : "/"); router.refresh();
       }
