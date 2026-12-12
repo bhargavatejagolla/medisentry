@@ -8,20 +8,33 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session, selectinload
 
 from ..db.models import AlertRow, AssessmentRow, PatientMedicationRow, PatientRow
+from ..authorization.patient_access import patient_access_exists
+from ..authorization.permissions import AuthorizationContext
 from ..domain.enums import Severity
 
 _OPEN_STATUSES = ("open", "escalated")
 
 
-def get_dashboard_summary(db: Session) -> dict[str, Any]:
-    patients_count = db.scalar(select(func.count(PatientRow.id))) or 0
-    medications_count = db.scalar(select(func.count(PatientMedicationRow.id))) or 0
-    assessments_count = db.scalar(select(func.count(AssessmentRow.id))) or 0
+def get_dashboard_summary(db: Session, context: AuthorizationContext | None = None) -> dict[str, Any]:
+    patient_scope = select(PatientRow.id)
+    if context is not None:
+        patient_scope = patient_scope.where(
+            PatientRow.organization_id == str(context.organization_id),
+            patient_access_exists(context, PatientRow.id, "read"),
+        )
+    accessible_patient_ids = patient_scope.subquery()
+    patients_count = db.scalar(select(func.count(PatientRow.id)).where(
+        PatientRow.id.in_(select(accessible_patient_ids.c.id)))) or 0
+    medications_count = db.scalar(select(func.count(PatientMedicationRow.id)).where(
+        PatientMedicationRow.patient_id.in_(select(accessible_patient_ids.c.id)))) or 0
+    assessments_count = db.scalar(select(func.count(AssessmentRow.id)).where(
+        AssessmentRow.patient_id.in_(select(accessible_patient_ids.c.id)))) or 0
 
     unresolved_count = (
         db.scalar(
             select(func.count(PatientMedicationRow.id)).where(
-                PatientMedicationRow.resolved_med_id.is_(None)
+                PatientMedicationRow.resolved_med_id.is_(None),
+                PatientMedicationRow.patient_id.in_(select(accessible_patient_ids.c.id)),
             )
         )
         or 0
@@ -29,7 +42,8 @@ def get_dashboard_summary(db: Session) -> dict[str, Any]:
     ambiguous_count = (
         db.scalar(
             select(func.count(PatientMedicationRow.id)).where(
-                PatientMedicationRow.resolution_ambiguity.is_(True)
+                PatientMedicationRow.resolution_ambiguity.is_(True),
+                PatientMedicationRow.patient_id.in_(select(accessible_patient_ids.c.id)),
             )
         )
         or 0
@@ -38,7 +52,9 @@ def get_dashboard_summary(db: Session) -> dict[str, Any]:
     # Open alerts (excludes acknowledged & dismissed)
     open_alerts = db.scalars(
         select(AlertRow)
-        .where(AlertRow.review_status.in_(_OPEN_STATUSES))
+        .join(AssessmentRow, AssessmentRow.id == AlertRow.assessment_id)
+        .where(AlertRow.review_status.in_(_OPEN_STATUSES),
+               AssessmentRow.patient_id.in_(select(accessible_patient_ids.c.id)))
         .options(selectinload(AlertRow.assessment))
         .order_by(AlertRow.score.desc())
     ).all()
@@ -58,7 +74,10 @@ def get_dashboard_summary(db: Session) -> dict[str, Any]:
         today - timedelta(days=6), datetime.min.time(), tzinfo=UTC
     )
     recent_assessments = db.scalars(
-        select(AssessmentRow).where(AssessmentRow.created_at >= cutoff)
+        select(AssessmentRow).where(
+            AssessmentRow.created_at >= cutoff,
+            AssessmentRow.patient_id.in_(select(accessible_patient_ids.c.id)),
+        )
     ).all()
     for row in recent_assessments:
         if row.created_at is not None:
@@ -88,8 +107,9 @@ def get_dashboard_summary(db: Session) -> dict[str, Any]:
     med_queue_rows = db.scalars(
         select(PatientMedicationRow)
         .where(
-            (PatientMedicationRow.resolved_med_id.is_(None))
-            | (PatientMedicationRow.resolution_ambiguity.is_(True))
+            ((PatientMedicationRow.resolved_med_id.is_(None))
+             | (PatientMedicationRow.resolution_ambiguity.is_(True))),
+            PatientMedicationRow.patient_id.in_(select(accessible_patient_ids.c.id)),
         )
         .limit(6)
     ).all()
@@ -110,6 +130,7 @@ def get_dashboard_summary(db: Session) -> dict[str, Any]:
     recent_patient_rows = db.scalars(
         select(PatientRow)
         .options(selectinload(PatientRow.medications))
+        .where(PatientRow.id.in_(select(accessible_patient_ids.c.id)))
         .order_by(PatientRow.created_at.desc())
         .limit(6)
     ).all()

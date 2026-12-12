@@ -10,7 +10,8 @@ from uuid import UUID
 from sqlalchemy import select
 from sqlalchemy.orm import Session, selectinload
 
-from ..db.models import AlertRow, AssessmentRow, PatientMedicationRow, PatientRow
+from ..authorization.permissions import AuthorizationContext
+from ..db.models import (AlertReviewRow, AlertRow, AssessmentRow, AuditEventRow, PatientAccessRow, PatientCareTeamRow, PatientMedicationRow, PatientRow)
 from ..domain.enums import MedSource, MedStatus
 from ..domain.reference import ReferenceData, load_reference
 from ..domain.schemas import Patient, PatientMedicationInput
@@ -92,7 +93,9 @@ def _serialize_assessment(row: AssessmentRow) -> dict[str, Any]:
     }
 
 
-def create_patient(db: Session, payload: dict[str, Any]) -> dict[str, Any]:
+def create_patient(
+    db: Session, payload: dict[str, Any], context: AuthorizationContext | None = None
+) -> dict[str, Any]:
     ref = get_reference()
     resolver = MedicationResolver(ref)
 
@@ -102,9 +105,31 @@ def create_patient(db: Session, payload: dict[str, Any]) -> dict[str, Any]:
         egfr=payload.get("egfr"),
         pregnant=bool(payload.get("pregnant", False)),
         diagnoses_json=json.dumps(payload.get("diagnoses", [])),
+        organization_id=str(context.organization_id) if context is not None else None,
+        created_by=str(context.user_id) if context is not None else None,
     )
     db.add(patient_row)
     db.flush()
+    # The creator receives explicit, auditable patient access; organization membership
+    # alone never implies access to every clinical record.
+    if context is not None:
+        db.add(PatientAccessRow(
+            organization_id=str(context.organization_id),
+            patient_id=patient_row.id,
+            user_id=str(context.user_id),
+            granted_by=str(context.user_id),
+            access_level="care_lead",
+        ))
+        db.add(PatientCareTeamRow(
+            organization_id=str(context.organization_id),
+            patient_id=patient_row.id,
+            user_id=str(context.user_id),
+            role_label="clinician",
+            active=True,
+        ))
+        # Ensure the creator's access grant is visible to RLS checks for the
+        # medication rows flushed immediately after this point.
+        db.flush()
 
     for idx, med_data in enumerate(payload.get("medications", [])):
         med_input = PatientMedicationInput(**med_data)
@@ -127,36 +152,57 @@ def create_patient(db: Session, payload: dict[str, Any]) -> dict[str, Any]:
         db.add(med_row)
 
     db.commit()
+    from ..authorization.permissions import bind_rls_context
+    if context is not None:
+        bind_rls_context(db, context, "patient.create")
     db.refresh(patient_row)
-    return get_patient(db, patient_row.id) or {}
+    return get_patient(db, patient_row.id, context) or {}
 
 
-def list_patients(db: Session) -> list[dict[str, Any]]:
+def list_patients(db: Session, context: AuthorizationContext | None = None) -> list[dict[str, Any]]:
     stmt = (
         select(PatientRow)
         .options(selectinload(PatientRow.medications))
         .order_by(PatientRow.created_at.desc())
     )
+    if context is not None:
+        from ..authorization.patient_access import patient_access_exists
+        stmt = stmt.where(PatientRow.organization_id == str(context.organization_id))
+        stmt = stmt.where(patient_access_exists(context, PatientRow.id, "read"))
     rows = db.scalars(stmt).all()
     return [_serialize_patient(r) for r in rows]
 
 
-def get_patient(db: Session, patient_id: str) -> dict[str, Any] | None:
+def get_patient(db: Session, patient_id: str, context: AuthorizationContext | None = None) -> dict[str, Any] | None:
     stmt = (
         select(PatientRow)
         .where(PatientRow.id == patient_id)
         .options(selectinload(PatientRow.medications))
     )
+    if context is not None:
+        from ..authorization.patient_access import patient_access_exists
+        stmt = stmt.where(
+            PatientRow.organization_id == str(context.organization_id),
+            patient_access_exists(context, patient_id, "read"),
+        )
     row = db.scalar(stmt)
     return _serialize_patient(row) if row else None
 
 
-def run_and_persist_assessment(db: Session, patient_id: str) -> dict[str, Any] | None:
+def run_and_persist_assessment(
+    db: Session, patient_id: str, context: AuthorizationContext | None = None
+) -> dict[str, Any] | None:
     stmt = (
         select(PatientRow)
         .where(PatientRow.id == patient_id)
         .options(selectinload(PatientRow.medications))
     )
+    if context is not None:
+        from ..authorization.patient_access import patient_access_exists
+        stmt = stmt.where(
+            PatientRow.organization_id == str(context.organization_id),
+            patient_access_exists(context, patient_id, "write"),
+        )
     patient_row = db.scalar(stmt)
     if patient_row is None:
         return None
@@ -232,25 +278,40 @@ def run_and_persist_assessment(db: Session, patient_id: str) -> dict[str, Any] |
         db.add(alert_row)
 
     db.commit()
-    return get_assessment(db, assessment_row.id)
+    if context is not None:
+        from ..authorization.permissions import bind_rls_context
+        bind_rls_context(db, context, "assessment.run")
+    return get_assessment(db, assessment_row.id, context)
 
 
-def get_assessment(db: Session, assessment_id: str) -> dict[str, Any] | None:
+def get_assessment(db: Session, assessment_id: str, context: AuthorizationContext | None = None) -> dict[str, Any] | None:
     stmt = (
         select(AssessmentRow)
         .where(AssessmentRow.id == assessment_id)
         .options(selectinload(AssessmentRow.alerts))
     )
+    if context is not None:
+        from ..authorization.patient_access import patient_access_exists
+        stmt = stmt.join(PatientRow, PatientRow.id == AssessmentRow.patient_id).where(
+            PatientRow.organization_id == str(context.organization_id),
+            patient_access_exists(context, PatientRow.id, "read"),
+        )
     row = db.scalar(stmt)
     return _serialize_assessment(row) if row else None
 
 
-def get_patient_history(db: Session, patient_id: str) -> list[dict[str, Any]]:
+def get_patient_history(db: Session, patient_id: str, context: AuthorizationContext | None = None) -> list[dict[str, Any]]:
     stmt = (
         select(AssessmentRow)
         .where(AssessmentRow.patient_id == patient_id)
         .order_by(AssessmentRow.created_at.desc())
     )
+    if context is not None:
+        from ..authorization.patient_access import patient_access_exists
+        stmt = stmt.join(PatientRow, PatientRow.id == AssessmentRow.patient_id).where(
+            PatientRow.organization_id == str(context.organization_id),
+            patient_access_exists(context, patient_id, "read"),
+        )
     rows = db.scalars(stmt).all()
     return [
         {
@@ -270,9 +331,22 @@ _ACTION_STATUS = {
 
 
 def review_alert(
-    db: Session, alert_id: str, action: str, reason: str | None = None
+    db: Session,
+    alert_id: str,
+    action: str,
+    reason: str | None = None,
+    context: AuthorizationContext | None = None,
 ) -> dict[str, Any] | None:
-    row = db.get(AlertRow, alert_id)
+    stmt = select(AlertRow).where(AlertRow.id == alert_id)
+    if context is not None:
+        from ..authorization.patient_access import patient_access_exists
+        stmt = stmt.join(AssessmentRow, AssessmentRow.id == AlertRow.assessment_id).join(
+            PatientRow, PatientRow.id == AssessmentRow.patient_id
+        ).where(
+            PatientRow.organization_id == str(context.organization_id),
+            patient_access_exists(context, PatientRow.id, "read"),
+        )
+    row = db.scalar(stmt)
     if row is None:
         return None
     status = _ACTION_STATUS.get(action)
@@ -284,7 +358,27 @@ def review_alert(
     row.review_status = status
     row.review_reason = reason.strip() if reason else None
     row.reviewed_at = datetime.now(UTC)
+    if context is not None:
+        db.add(AlertReviewRow(
+            alert_id=row.id,
+            reviewer_id=str(context.user_id),
+            decision=action,
+            reason=row.review_reason,
+            occurred_at=row.reviewed_at,
+        ))
+        db.add(AuditEventRow(
+            organization_id=str(context.organization_id),
+            patient_id=db.scalar(select(AssessmentRow.patient_id).where(AssessmentRow.id == row.assessment_id)),
+            actor_user_id=str(context.user_id),
+            action="review",
+            target_type="alert",
+            target_id=row.id,
+            details_json=json.dumps({"decision": status, "reason": row.review_reason}),
+        ))
     db.commit()
+    if context is not None:
+        from ..authorization.permissions import bind_rls_context
+        bind_rls_context(db, context, "alert.review")
     db.refresh(row)
 
     return {

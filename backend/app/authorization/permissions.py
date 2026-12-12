@@ -5,7 +5,7 @@ from dataclasses import dataclass
 from uuid import UUID
 
 from fastapi import Depends, Header, HTTPException, status
-from sqlalchemy import select
+from sqlalchemy import select, text
 from sqlalchemy.orm import Session
 
 from ..auth.dependencies import get_current_user
@@ -28,6 +28,34 @@ class AuthorizationContext:
     membership_id: UUID
     permissions: frozenset[str]
     role_keys: frozenset[str]
+
+
+def bind_rls_context(db: Session, context: AuthorizationContext, permission_key: str) -> None:
+    """Bind caller identity to the current PostgreSQL transaction for RLS."""
+    if db.bind is not None and db.bind.dialect.name != "postgresql":
+        return
+    db.execute(
+        text(
+            "SELECT set_config('app.user_id', :user_id, true), "
+            "set_config('app.organization_id', :organization_id, true), "
+            "set_config('app.permission', :permission, true)"
+        ),
+        {
+            "user_id": str(context.user_id),
+            "organization_id": str(context.organization_id),
+            "permission": permission_key,
+        },
+    )
+
+
+def bind_rls_identity(db: Session, user_id: UUID) -> None:
+    """Set the authenticated subject for profile and membership bootstrap queries."""
+    if db.bind is not None and db.bind.dialect.name != "postgresql":
+        return
+    db.execute(
+        text("SELECT set_config('app.user_id', :user_id, true)"),
+        {"user_id": str(user_id)},
+    )
 
 
 def load_authorization_context(
@@ -80,6 +108,19 @@ def require_permission(permission_key: str) -> Callable[..., AuthorizationContex
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
                 detail="X-Organization-ID header is required",
+            )
+        if db.bind is not None and db.bind.dialect.name == "postgresql":
+            db.execute(
+                text(
+                    "SELECT set_config('app.user_id', :user_id, true), "
+                    "set_config('app.organization_id', :organization_id, true), "
+                    "set_config('app.permission', :permission, true)"
+                ),
+                {
+                    "user_id": str(user.id),
+                    "organization_id": str(organization_id),
+                    "permission": permission_key,
+                },
             )
         context = load_authorization_context(db, user.id, organization_id)
         if permission_key not in context.permissions:

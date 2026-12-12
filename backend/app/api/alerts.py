@@ -3,10 +3,10 @@ from __future__ import annotations
 from typing import Any, Literal
 
 from fastapi import APIRouter, Depends, HTTPException
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict
 from sqlalchemy.orm import Session
 
-from ..authorization.permissions import require_permission
+from ..authorization.permissions import AuthorizationContext, require_permission
 from ..db.session import get_db
 from ..services import assessment_service
 
@@ -14,17 +14,20 @@ router = APIRouter(prefix="/alerts", tags=["alerts"])
 
 
 class AlertReviewRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
     action: Literal["acknowledge", "escalate", "dismiss"]
     reason: str | None = None
 
 
-@router.post("/{alert_id}/review", dependencies=[Depends(require_permission("alert.review"))])
+@router.post("/{alert_id}/review")
 def review_alert(
-    alert_id: str, payload: AlertReviewRequest, db: Session = Depends(get_db)
+    alert_id: str, payload: AlertReviewRequest,
+    context: AuthorizationContext = Depends(require_permission("alert.review")),
+    db: Session = Depends(get_db),
 ) -> dict[str, Any]:
     try:
         updated = assessment_service.review_alert(
-            db, alert_id, payload.action, payload.reason
+            db, alert_id, payload.action, payload.reason, context
         )
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
