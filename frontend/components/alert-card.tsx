@@ -61,7 +61,7 @@ export function AlertCard({
         </span>
         <span className="text-sm font-medium">{alert.title}</span>
         {alert.uncertainty && (
-          <span className="rounded bg-yellow-900 px-2 py-0.5 text-[11px] text-yellow-200">
+          <span className="rounded border border-[var(--severity-moderate-border)] bg-[var(--severity-moderate-bg)] px-2 py-0.5 text-[11px] font-medium text-[var(--severity-moderate-fg)]">
             uncertain match
           </span>
         )}

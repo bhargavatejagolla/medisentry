@@ -72,7 +72,7 @@ export default function PatientDetailPage() {
       </div>
 
       {run.error && (
-        <div className="rounded border border-[var(--color-high)] bg-red-950 p-3 text-sm text-red-200">
+        <div className="rounded border border-[var(--severity-high-border)] bg-[var(--severity-high-bg)] p-3 text-sm text-[var(--severity-high-fg)]">
           {(run.error as Error).message}
         </div>
       )}
@@ -109,7 +109,7 @@ export default function PatientDetailPage() {
                       ? m.resolution_confidence.toFixed(2)
                       : "—"}
                     {m.resolution_ambiguity && (
-                      <span className="ml-2 rounded bg-yellow-900 px-1 text-[10px] text-yellow-200">
+                      <span className="ml-2 rounded border border-[var(--severity-moderate-border)] bg-[var(--severity-moderate-bg)] px-1.5 py-0.5 text-[10px] font-medium text-[var(--severity-moderate-fg)]">
                         ambiguous
                       </span>
                     )}

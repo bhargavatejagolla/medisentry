@@ -7,9 +7,12 @@ const categoryLabel: Record<string, string> = {
 };
 
 const categoryColor: Record<string, string> = {
-  duplicate_class: "bg-green-800 text-green-100",
-  renal_concern: "bg-blue-800 text-blue-100",
-  interaction_risk: "bg-red-900 text-red-100",
+  duplicate_class:
+    "border border-[var(--status-active-border)] bg-[var(--status-active-bg)] text-[var(--status-active-fg)]",
+  renal_concern:
+    "border border-[var(--severity-low-border)] bg-[var(--severity-low-bg)] text-[var(--severity-low-fg)]",
+  interaction_risk:
+    "border border-[var(--severity-high-border)] bg-[var(--severity-high-bg)] text-[var(--severity-high-fg)]",
 };
 
 export function PolypharmacyPanel({ review }: { review: PolypharmacyReview }) {

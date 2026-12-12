@@ -16,6 +16,7 @@ import {
 import { CommandPalette } from "./command-palette";
 import { NotificationCenter } from "./notification-center";
 import { ProfileMenu } from "./profile-menu";
+import { ThemeToggle } from "./theme-toggle";
 import {
   getRouteMeta,
   isNavActive,
@@ -214,6 +215,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   <ShieldCheck className="h-3.5 w-3.5" />
                   Decision support only · clinician decides
                 </Badge>
+                <ThemeToggle />
                 <NotificationCenter />
                 <ProfileMenu />
               </div>
