@@ -1,5 +1,5 @@
 from ..base import Base
-from .clinical import AlertRow, AssessmentRow, PatientMedicationRow
+from .audit import AuditEventRow
 from .identity import (
     OrganizationMembershipRow,
     OrganizationRow,
@@ -8,6 +8,20 @@ from .identity import (
     ProfileRow,
     RolePermissionRow,
     RoleRow,
+)
+from .medication import (
+    MedicationAdministrationRow,
+    MedicationCatalogueVersionRow,
+    MedicationChangeRow,
+    MedicationConceptIngredientRow,
+    MedicationConceptRow,
+    MedicationIngredientRow,
+    MedicationOrderRow,
+    MedicationProductRow,
+    MedicationReconciliationItemRow,
+    MedicationReconciliationSessionRow,
+    MedicationSourceRow,
+    PatientMedicationRow,
 )
 from .patient import (
     ClinicalObservationRow,
@@ -19,12 +33,34 @@ from .patient import (
     PatientIdentifierRow,
     PatientRow,
 )
+from .safety import (
+    AlertReviewRow,
+    AlertRow,
+    AssessmentMedicationSnapshotRow,
+    AssessmentRow,
+    ClinicalEvidenceRow,
+)
 
 __all__ = [
+    "AlertReviewRow",
     "AlertRow",
+    "AssessmentMedicationSnapshotRow",
     "AssessmentRow",
+    "AuditEventRow",
     "Base",
+    "ClinicalEvidenceRow",
     "ClinicalObservationRow",
+    "MedicationAdministrationRow",
+    "MedicationCatalogueVersionRow",
+    "MedicationChangeRow",
+    "MedicationConceptIngredientRow",
+    "MedicationConceptRow",
+    "MedicationIngredientRow",
+    "MedicationOrderRow",
+    "MedicationProductRow",
+    "MedicationReconciliationItemRow",
+    "MedicationReconciliationSessionRow",
+    "MedicationSourceRow",
     "OrganizationMembershipRow",
     "OrganizationRow",
     "PatientAccessRow",

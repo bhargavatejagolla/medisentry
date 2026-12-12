@@ -22,7 +22,8 @@ from ..base import Base
 from ..mixins import GUID, CreatedAtMixin, TimestampMixin, UUIDPrimaryKeyMixin, utcnow
 
 if TYPE_CHECKING:
-    from .clinical import AssessmentRow, PatientMedicationRow
+    from .medication import PatientMedicationRow
+    from .safety import AssessmentRow
 
 
 class PatientRow(UUIDPrimaryKeyMixin, TimestampMixin, Base):
