@@ -10,13 +10,14 @@ from sqlalchemy.orm import Session
 
 from .api import router as api_router
 from .core.config import get_settings
-from .db.session import get_db, init_db
+from .db.session import get_db
 from .services.assessment_service import get_reference
 
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
-    init_db()
+    # Schema must be migrated explicitly via Alembic (scripts/migrate_database.py),
+    # never via automatic create_all() at production startup.
     yield
 
 
