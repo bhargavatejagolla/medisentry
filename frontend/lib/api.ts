@@ -2,6 +2,7 @@ import { z } from "zod";
 import {
   AssessmentHistoryItemSchema,
   AssessmentSchema,
+  DashboardSummarySchema,
   PatientCreate,
   PatientSchema,
 } from "./schemas";
@@ -23,6 +24,9 @@ async function req<T>(path: string, schema: z.ZodSchema<T>, init?: RequestInit):
 }
 
 export const api = {
+  getDashboardSummary: () =>
+    req("/dashboard/summary", DashboardSummarySchema),
+
   listPatients: () =>
     req("/patients", z.array(PatientSchema)),
 

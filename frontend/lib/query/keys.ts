@@ -1,4 +1,7 @@
 export const queryKeys = {
+  dashboard: {
+    summary: ["dashboard", "summary"] as const,
+  },
   patients: {
     all: ["patients"] as const,
     detail: (id: string) => ["patient", id] as const,

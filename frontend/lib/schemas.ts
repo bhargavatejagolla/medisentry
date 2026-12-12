@@ -149,6 +149,62 @@ export const AssessmentHistoryItemSchema = z.object({
   summary: AssessmentSummarySchema,
 });
 
+export const DashboardCountsSchema = z.object({
+  patients: z.number(),
+  medications: z.number(),
+  assessments: z.number(),
+  open_alerts: z.number(),
+  high_open_alerts: z.number(),
+  unresolved_medications: z.number(),
+  ambiguous_medications: z.number(),
+});
+
+export const DashboardActivityPointSchema = z.object({
+  date: z.string(),
+  count: z.number(),
+});
+
+export const DashboardAlertItemSchema = z.object({
+  id: z.string(),
+  assessment_id: z.string(),
+  patient_id: z.string(),
+  title: z.string(),
+  severity: SeveritySchema,
+  issue_type: IssueTypeSchema,
+  rule_id: z.string(),
+  med_names: z.array(z.string()),
+  review_status: z.string(),
+});
+
+export const DashboardUnresolvedMedSchema = z.object({
+  id: z.string(),
+  patient_id: z.string(),
+  original_name: z.string(),
+  resolved_med_id: z.string().nullable(),
+  resolution_confidence: z.number().nullable(),
+  resolution_method: z.string().nullable(),
+  resolution_ambiguity: z.boolean(),
+});
+
+export const DashboardRecentPatientSchema = z.object({
+  id: z.string(),
+  age: z.number().nullable(),
+  egfr: z.number().nullable(),
+  pregnant: z.boolean(),
+  medication_count: z.number(),
+  created_at: z.string().nullable(),
+});
+
+export const DashboardSummarySchema = z.object({
+  counts: DashboardCountsSchema,
+  severity_distribution: z.record(z.number()),
+  assessment_activity: z.array(DashboardActivityPointSchema),
+  recent_alerts: z.array(DashboardAlertItemSchema),
+  unresolved_queue: z.array(DashboardUnresolvedMedSchema),
+  recent_patients: z.array(DashboardRecentPatientSchema),
+});
+
+export type DashboardSummary = z.infer<typeof DashboardSummarySchema>;
 export type Severity = z.infer<typeof SeveritySchema>;
 export type IssueType = z.infer<typeof IssueTypeSchema>;
 export type Patient = z.infer<typeof PatientSchema>;

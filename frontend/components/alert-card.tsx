@@ -2,6 +2,7 @@
 
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/api";
+import { queryKeys } from "@/lib/query/keys";
 import type { Alert } from "@/lib/schemas";
 import { SeverityBadge } from "./severity-badge";
 import { cn } from "@/lib/utils";
@@ -28,7 +29,8 @@ export function AlertCard({
       reason?: string;
     }) => api.reviewAlert(alert.id, payload.action, payload.reason),
     onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ["assessment", assessmentId] });
+      qc.invalidateQueries({ queryKey: queryKeys.assessments.detail(assessmentId) });
+      qc.invalidateQueries({ queryKey: queryKeys.dashboard.summary });
     },
   });
 

@@ -3,7 +3,9 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import { api } from "@/lib/api";
+import { queryKeys } from "@/lib/query/keys";
 import { SAMPLE_PATIENTS } from "@/lib/samples";
+import { Button } from "@/components/ui";
 
 export function SampleLoader() {
   const qc = useQueryClient();
@@ -16,22 +18,23 @@ export function SampleLoader() {
       }
     },
     onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ["patients"] });
+      qc.invalidateQueries({ queryKey: queryKeys.patients.all });
+      qc.invalidateQueries({ queryKey: queryKeys.dashboard.summary });
       router.refresh();
     },
   });
 
   return (
     <div>
-      <button
+      <Button
         onClick={() => load.mutate()}
         disabled={load.isPending}
-        className="rounded bg-[var(--color-accent)] px-4 py-2 text-sm font-medium text-white hover:bg-[var(--color-accent-hover)] disabled:opacity-50"
+        variant="primary"
       >
         {load.isPending ? "Loading samples…" : "Load 3 sample patients"}
-      </button>
+      </Button>
       {load.error && (
-        <div className="mt-2 text-sm text-[var(--color-high)]">
+        <div className="mt-2 text-sm text-[var(--severity-high-fg)]">
           {(load.error as Error).message}
         </div>
       )}
