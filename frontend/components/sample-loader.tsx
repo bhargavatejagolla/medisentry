@@ -6,10 +6,12 @@ import { api } from "@/lib/api";
 import { queryKeys } from "@/lib/query/keys";
 import { SAMPLE_PATIENTS } from "@/lib/samples";
 import { Button } from "@/components/ui";
+import { useToast } from "@/components/feedback/toast-provider";
 
 export function SampleLoader() {
   const qc = useQueryClient();
   const router = useRouter();
+  const { toast } = useToast();
 
   const load = useMutation({
     mutationFn: async () => {
@@ -20,7 +22,19 @@ export function SampleLoader() {
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: queryKeys.patients.all });
       qc.invalidateQueries({ queryKey: queryKeys.dashboard.summary });
+      toast({
+        tone: "success",
+        title: "Sample patients loaded",
+        description: "3 sample patient records added to the database.",
+      });
       router.refresh();
+    },
+    onError: (err) => {
+      toast({
+        tone: "error",
+        title: "Failed to load samples",
+        description: (err as Error).message,
+      });
     },
   });
 

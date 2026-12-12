@@ -3,21 +3,42 @@
 import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 import { api } from "@/lib/api";
+import { queryKeys } from "@/lib/query/keys";
 import { EmptyState } from "@/components/empty-state";
 import { SampleLoader } from "@/components/sample-loader";
+import { TableSkeleton } from "@/components/feedback/page-skeleton";
+import { ErrorPanel } from "@/components/feedback/error-panel";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui";
 
 export default function PatientsPage() {
-  const q = useQuery({ queryKey: ["patients"], queryFn: api.listPatients });
+  const q = useQuery({
+    queryKey: queryKeys.patients.all,
+    queryFn: api.listPatients,
+  });
 
-  if (q.isLoading) return <div>Loading…</div>;
-  if (q.error)
-    return <EmptyState title="Cannot reach backend" hint={(q.error as Error).message} />;
+  if (q.isLoading) return <TableSkeleton rows={4} />;
+  if (q.error) {
+    return (
+      <ErrorPanel
+        error={q.error}
+        onRetry={() => q.refetch()}
+        backHref="/"
+      />
+    );
+  }
 
   const list = q.data ?? [];
   if (list.length === 0) {
     return (
       <div className="space-y-4">
-        <h1 className="text-2xl font-semibold">Patients</h1>
+        <h1 className="type-h1">Patients</h1>
         <EmptyState title="No patients yet" hint="Load samples to begin.">
           <SampleLoader />
         </EmptyState>
@@ -27,45 +48,47 @@ export default function PatientsPage() {
 
   return (
     <div className="space-y-4">
-      <h1 className="text-2xl font-semibold">Patients</h1>
-      <div className="overflow-hidden rounded-xl border border-[var(--color-border)]">
-        <table className="w-full text-sm">
-          <thead className="bg-[var(--color-panel)] text-left text-xs uppercase tracking-wide text-[var(--color-muted)]">
-            <tr>
-              <th className="px-4 py-2">Age</th>
-              <th className="px-4 py-2">eGFR</th>
-              <th className="px-4 py-2">Pregnant</th>
-              <th className="px-4 py-2">Medications</th>
-              <th className="px-4 py-2">Diagnoses</th>
-              <th className="px-4 py-2"></th>
-            </tr>
-          </thead>
-          <tbody>
-            {list.map((p) => (
-              <tr
-                key={p.id}
-                className="border-t border-[var(--color-border)] hover:bg-[var(--color-panel)]"
-              >
-                <td className="px-4 py-2">{p.age ?? "—"}</td>
-                <td className="px-4 py-2">{p.egfr ?? "—"}</td>
-                <td className="px-4 py-2">{p.pregnant ? "Yes" : "No"}</td>
-                <td className="px-4 py-2">{p.medications.length}</td>
-                <td className="px-4 py-2 text-[var(--color-muted)]">
-                  {p.diagnoses.join(", ") || "—"}
-                </td>
-                <td className="px-4 py-2 text-right">
-                  <Link
-                    href={`/patients/${p.id}`}
-                    className="text-[var(--color-accent)] hover:underline"
-                  >
-                    Open →
-                  </Link>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+      <div>
+        <p className="type-overline text-[var(--primary)]">Patient Registry</p>
+        <h1 className="type-h1 mt-1">Patients</h1>
       </div>
+      <Table>
+        <TableHeader>
+          <TableRow>
+            <TableHead>Record</TableHead>
+            <TableHead>Age</TableHead>
+            <TableHead>eGFR</TableHead>
+            <TableHead>Pregnant</TableHead>
+            <TableHead>Medications</TableHead>
+            <TableHead>Diagnoses</TableHead>
+            <TableHead className="text-right">Action</TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {list.map((p) => (
+            <TableRow key={p.id}>
+              <TableCell className="type-data text-xs text-[var(--foreground-muted)]">
+                {p.id.slice(0, 8)}
+              </TableCell>
+              <TableCell className="type-data">{p.age ?? "—"}</TableCell>
+              <TableCell className="type-data">{p.egfr ?? "—"}</TableCell>
+              <TableCell>{p.pregnant ? "Yes" : "No"}</TableCell>
+              <TableCell className="type-data">{p.medications.length}</TableCell>
+              <TableCell className="text-[var(--foreground-muted)]">
+                {p.diagnoses.join(", ") || "—"}
+              </TableCell>
+              <TableCell className="text-right">
+                <Link
+                  href={`/patients/${p.id}`}
+                  className="font-medium text-[var(--link)] hover:underline"
+                >
+                  Open →
+                </Link>
+              </TableCell>
+            </TableRow>
+          ))}
+        </TableBody>
+      </Table>
     </div>
   );
 }

@@ -1,10 +1,23 @@
 "use client";
 
+import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/api";
 import { queryKeys } from "@/lib/query/keys";
 import type { Alert } from "@/lib/schemas";
 import { SeverityBadge } from "./severity-badge";
+import { useToast } from "@/components/feedback/toast-provider";
+import {
+  Button,
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  Input,
+  Label,
+} from "@/components/ui";
 import { cn } from "@/lib/utils";
 
 const issueBadgeClass: Record<string, string> = {
@@ -23,14 +36,34 @@ export function AlertCard({
   assessmentId: string;
 }) {
   const qc = useQueryClient();
+  const { toast } = useToast();
+  const [dismissOpen, setDismissOpen] = useState(false);
+  const [reason, setReason] = useState("");
+  const [reasonError, setReasonError] = useState("");
+
   const review = useMutation({
     mutationFn: (payload: {
       action: "acknowledge" | "escalate" | "dismiss";
       reason?: string;
     }) => api.reviewAlert(alert.id, payload.action, payload.reason),
-    onSuccess: () => {
+    onSuccess: (res) => {
       qc.invalidateQueries({ queryKey: queryKeys.assessments.detail(assessmentId) });
       qc.invalidateQueries({ queryKey: queryKeys.dashboard.summary });
+      setDismissOpen(false);
+      setReason("");
+      setReasonError("");
+      toast({
+        tone: "success",
+        title: `Alert ${res.review_status}`,
+        description: `${alert.med_names.join(" + ")} (${alert.rule_id})`,
+      });
+    },
+    onError: (err) => {
+      toast({
+        tone: "error",
+        title: "Failed to record review",
+        description: (err as Error).message,
+      });
     },
   });
 
@@ -43,12 +76,22 @@ export function AlertCard({
 
   const reviewed = alert.review_status !== "open";
 
+  const submitDismiss = () => {
+    const trimmed = reason.trim();
+    if (!trimmed) {
+      setReasonError("A clinical rationale is required to dismiss an alert.");
+      return;
+    }
+    setReasonError("");
+    review.mutate({ action: "dismiss", reason: trimmed });
+  };
+
   return (
     <div
       className={cn(
-        "mb-3 rounded-xl border bg-[var(--color-panel)] p-4",
+        "mb-3 rounded-[var(--radius-lg)] border bg-[var(--surface)] p-4 shadow-[var(--shadow-sm)]",
         severityBorder,
-        reviewed && "opacity-70"
+        reviewed && "opacity-75"
       )}
     >
       <div className="mb-2 flex flex-wrap items-center gap-2">
@@ -68,68 +111,115 @@ export function AlertCard({
           </span>
         )}
         {reviewed && (
-          <span className="ml-auto rounded bg-[var(--color-success)] px-2 py-0.5 text-[11px] text-white">
+          <span className="ml-auto rounded-[var(--radius-pill)] border border-[var(--status-active-border)] bg-[var(--status-active-bg)] px-2.5 py-0.5 text-[11px] font-medium text-[var(--status-active-fg)]">
             {alert.review_status}
           </span>
         )}
       </div>
-      <div className="space-y-1 text-sm text-[var(--color-muted)]">
+      <div className="space-y-1 text-sm text-[var(--foreground-muted)]">
         <div>
-          <b className="text-[var(--color-text)]">Drugs:</b>{" "}
+          <b className="text-[var(--foreground)]">Drugs:</b>{" "}
           {alert.med_names.join(" + ")}
         </div>
         <div>
-          <b className="text-[var(--color-text)]">Rule:</b> {alert.rule_id} ·
+          <b className="text-[var(--foreground)]">Rule:</b> {alert.rule_id} ·
           reference {alert.reference_version}
         </div>
         <div>
-          <b className="text-[var(--color-text)]">Suggested action:</b>{" "}
+          <b className="text-[var(--foreground)]">Suggested action:</b>{" "}
           {alert.suggested_action}
         </div>
         <div>
-          <b className="text-[var(--color-text)]">Confidence:</b>{" "}
-          {alert.match_confidences.map((c) => c.toFixed(2)).join(", ")}
+          <b className="text-[var(--foreground)]">Confidence:</b>{" "}
+          <span className="type-data">
+            {alert.match_confidences.map((c) => c.toFixed(2)).join(", ")}
+          </span>
         </div>
         {alert.limitations && (
           <div>
-            <b className="text-[var(--color-text)]">Limitations:</b>{" "}
+            <b className="text-[var(--foreground)]">Limitations:</b>{" "}
             {alert.limitations}
           </div>
         )}
       </div>
+
       {!reviewed && (
-        <div className="mt-3 flex gap-2">
-          <button
+        <div className="mt-3 flex flex-wrap gap-2">
+          <Button
+            size="sm"
+            variant="primary"
             onClick={() => review.mutate({ action: "acknowledge" })}
             disabled={review.isPending}
-            className="rounded bg-[var(--color-accent)] px-3 py-1 text-xs font-medium text-white disabled:opacity-50"
           >
             Acknowledge
-          </button>
-          <button
+          </Button>
+          <Button
+            size="sm"
+            variant="secondary"
             onClick={() => review.mutate({ action: "escalate" })}
             disabled={review.isPending}
-            className="rounded bg-[var(--color-panel)] px-3 py-1 text-xs font-medium text-[var(--color-text)] ring-1 ring-[var(--color-border)] disabled:opacity-50"
           >
             Escalate
-          </button>
-          <button
-            onClick={() => {
-              const reason = window.prompt("Reason for dismissal (required):");
-              if (reason) review.mutate({ action: "dismiss", reason });
-            }}
+          </Button>
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={() => setDismissOpen(true)}
             disabled={review.isPending}
-            className="rounded bg-[var(--color-panel)] px-3 py-1 text-xs font-medium text-[var(--color-text)] ring-1 ring-[var(--color-border)] disabled:opacity-50"
           >
             Dismiss
-          </button>
+          </Button>
         </div>
       )}
-      {review.error && (
-        <div className="mt-2 text-xs text-[var(--color-high)]">
-          {(review.error as Error).message}
-        </div>
-      )}
+
+      <Dialog open={dismissOpen} onOpenChange={setDismissOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Dismiss safety alert</DialogTitle>
+            <DialogDescription>
+              Provide a clinical rationale for dismissing{" "}
+              <strong className="text-[var(--foreground)]">
+                {alert.med_names.join(" + ")}
+              </strong>{" "}
+              ({alert.rule_id}).
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-2">
+            <Label htmlFor={`dismiss-reason-${alert.id}`}>
+              Reason for dismissal (required)
+            </Label>
+            <Input
+              id={`dismiss-reason-${alert.id}`}
+              value={reason}
+              onChange={(e) => {
+                setReason(e.target.value);
+                if (reasonError) setReasonError("");
+              }}
+              placeholder="e.g., Patient discontinued NSAID prior to visit"
+              autoFocus
+            />
+            {reasonError && (
+              <p className="text-xs text-[var(--danger)]">{reasonError}</p>
+            )}
+          </div>
+          <DialogFooter>
+            <Button
+              variant="secondary"
+              onClick={() => setDismissOpen(false)}
+              disabled={review.isPending}
+            >
+              Cancel
+            </Button>
+            <Button
+              variant="destructive"
+              onClick={submitDismiss}
+              disabled={review.isPending}
+            >
+              {review.isPending ? "Saving…" : "Confirm dismissal"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

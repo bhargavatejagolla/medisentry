@@ -4,29 +4,34 @@ import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { api } from "@/lib/api";
+import { queryKeys } from "@/lib/query/keys";
 import { AlertCard } from "@/components/alert-card";
 import { MetricCard } from "@/components/metric-card";
-import { EmptyState } from "@/components/empty-state";
 import { PolypharmacyPanel } from "@/components/polypharmacy-panel";
+import { DetailSkeleton } from "@/components/feedback/page-skeleton";
+import { ErrorPanel } from "@/components/feedback/error-panel";
 
 export default function AssessmentPage() {
   const params = useParams<{ id: string }>();
   const id = params?.id;
 
   const q = useQuery({
-    queryKey: ["assessment", id],
+    queryKey: queryKeys.assessments.detail(id ?? ""),
     queryFn: () => api.getAssessment(id!),
     enabled: !!id,
   });
 
-  if (q.isLoading) return <div>Loading…</div>;
-  if (q.error)
+  if (q.isLoading) return <DetailSkeleton />;
+  if (q.error) {
     return (
-      <EmptyState
-        title="Cannot load assessment"
-        hint={(q.error as Error).message}
+      <ErrorPanel
+        error={q.error}
+        onRetry={() => q.refetch()}
+        backHref="/patients"
+        backLabel="Back to patients"
       />
     );
+  }
 
   const a = q.data!;
   const s = a.summary;
@@ -36,14 +41,12 @@ export default function AssessmentPage() {
       <div>
         <Link
           href={`/patients/${a.patient_id}`}
-          className="text-xs text-[var(--color-muted)] hover:text-[var(--color-text)]"
+          className="text-xs text-[var(--foreground-muted)] hover:text-[var(--foreground)]"
         >
           ← Back to patient
         </Link>
-        <h1 className="mt-1 text-2xl font-semibold">
-          Assessment {a.id.slice(0, 8)}
-        </h1>
-        <div className="text-sm text-[var(--color-muted)]">
+        <h1 className="type-h1 mt-1">Assessment {a.id.slice(0, 8)}</h1>
+        <div className="type-small text-[var(--foreground-muted)]">
           Reference {a.reference_version} · {a.alerts.length} alerts
         </div>
       </div>
@@ -64,15 +67,15 @@ export default function AssessmentPage() {
         />
       </div>
 
-      <div className="rounded border border-[var(--color-border)] bg-[var(--color-panel)] p-3 text-xs text-[var(--color-muted)]">
+      <div className="rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--surface)] p-3 text-xs text-[var(--foreground-muted)]">
         {a.disclaimer}
       </div>
 
       <div>
-        <h2 className="mb-2 text-lg font-semibold">Prioritized alerts</h2>
+        <h2 className="type-h2 mb-2">Prioritized alerts</h2>
         {a.alerts.length === 0 ? (
-          <div className="rounded-xl border border-[var(--color-border)] bg-[var(--color-panel)] p-8 text-center">
-            <div className="text-sm text-[var(--color-text)]">
+          <div className="rounded-[var(--radius-lg)] border border-[var(--border)] bg-[var(--surface)] p-8 text-center">
+            <div className="text-sm text-[var(--foreground)]">
               {a.no_issue_statement}
             </div>
           </div>

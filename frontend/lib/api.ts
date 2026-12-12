@@ -9,16 +9,66 @@ import {
 
 const BASE = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
 
-async function req<T>(path: string, schema: z.ZodSchema<T>, init?: RequestInit): Promise<T> {
-  const res = await fetch(`${BASE}${path}`, {
-    ...init,
-    headers: { "Content-Type": "application/json", ...(init?.headers ?? {}) },
-    cache: "no-store",
-  });
-  if (!res.ok) {
-    const text = await res.text().catch(() => "");
-    throw new Error(`API ${res.status}: ${text || res.statusText}`);
+export class ApiError extends Error {
+  status: number;
+  detail: string;
+  isNetworkError: boolean;
+
+  constructor(status: number, detail: string, isNetworkError = false) {
+    super(detail);
+    this.name = "ApiError";
+    this.status = status;
+    this.detail = detail;
+    this.isNetworkError = isNetworkError;
   }
+
+  get isNotFound(): boolean {
+    return this.status === 404;
+  }
+
+  get isUnauthorized(): boolean {
+    return this.status === 401 || this.status === 403;
+  }
+}
+
+async function req<T>(
+  path: string,
+  schema: z.ZodSchema<T>,
+  init?: RequestInit
+): Promise<T> {
+  let res: Response;
+  try {
+    res = await fetch(`${BASE}${path}`, {
+      ...init,
+      headers: { "Content-Type": "application/json", ...(init?.headers ?? {}) },
+      cache: "no-store",
+    });
+  } catch {
+    throw new ApiError(
+      0,
+      `Cannot connect to MediSentry backend at ${BASE}. Make sure FastAPI is running.`,
+      true
+    );
+  }
+
+  if (!res.ok) {
+    let detail = res.statusText || `Request failed (${res.status})`;
+    try {
+      const errBody = await res.json();
+      if (typeof errBody?.detail === "string") {
+        detail = errBody.detail;
+      } else if (Array.isArray(errBody?.detail)) {
+        detail = errBody.detail
+          .map((d: { msg?: string }) => d?.msg ?? JSON.stringify(d))
+          .join("; ");
+      }
+    } catch {
+      const text = await res.text().catch(() => "");
+      if (text) detail = text;
+    }
+    throw new ApiError(res.status, detail);
+  }
+
   const json = await res.json();
   return schema.parse(json);
 }
@@ -27,11 +77,9 @@ export const api = {
   getDashboardSummary: () =>
     req("/dashboard/summary", DashboardSummarySchema),
 
-  listPatients: () =>
-    req("/patients", z.array(PatientSchema)),
+  listPatients: () => req("/patients", z.array(PatientSchema)),
 
-  getPatient: (id: string) =>
-    req(`/patients/${id}`, PatientSchema),
+  getPatient: (id: string) => req(`/patients/${id}`, PatientSchema),
 
   createPatient: (payload: PatientCreate) =>
     req("/patients", PatientSchema, {
@@ -44,8 +92,7 @@ export const api = {
       method: "POST",
     }),
 
-  getAssessment: (id: string) =>
-    req(`/assessments/${id}`, AssessmentSchema),
+  getAssessment: (id: string) => req(`/assessments/${id}`, AssessmentSchema),
 
   history: (patientId: string) =>
     req(

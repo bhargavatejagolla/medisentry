@@ -5,7 +5,6 @@ import { useQuery } from "@tanstack/react-query";
 import { motion } from "framer-motion";
 import {
   Activity,
-  AlertCircle,
   ArrowRight,
   ClipboardCheck,
   FileWarning,
@@ -29,6 +28,7 @@ import {
 import { SeverityBadge } from "@/components/severity-badge";
 import { SampleLoader } from "@/components/sample-loader";
 import { EmptyState } from "@/components/empty-state";
+import { ErrorPanel } from "@/components/feedback/error-panel";
 import type { Severity } from "@/lib/schemas";
 
 const SEVERITY_ROWS: { key: Severity; label: string; dot: string }[] = [
@@ -71,19 +71,10 @@ export default function DashboardPage() {
 
   if (summary.error) {
     return (
-      <Card className="border-[var(--severity-high-border)]">
-        <CardContent className="flex flex-col items-center gap-3 p-10 text-center">
-          <AlertCircle className="h-8 w-8 text-[var(--danger)]" />
-          <div className="type-h3">Cannot reach MediSentry backend</div>
-          <p className="type-small max-w-md text-[var(--foreground-muted)]">
-            {(summary.error as Error).message}
-          </p>
-          <Button variant="secondary" size="sm" onClick={() => summary.refetch()}>
-            <RefreshCw className="h-3.5 w-3.5" />
-            Retry connection
-          </Button>
-        </CardContent>
-      </Card>
+      <ErrorPanel
+        error={summary.error}
+        onRetry={() => summary.refetch()}
+      />
     );
   }
 

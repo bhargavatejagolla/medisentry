@@ -4,23 +4,36 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { api } from "@/lib/api";
-import { EmptyState } from "@/components/empty-state";
+import { queryKeys } from "@/lib/query/keys";
 import { formatDate } from "@/lib/utils";
+import { DetailSkeleton } from "@/components/feedback/page-skeleton";
+import { ErrorPanel } from "@/components/feedback/error-panel";
+import { useToast } from "@/components/feedback/toast-provider";
+import {
+  Button,
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui";
 
 export default function PatientDetailPage() {
   const params = useParams<{ id: string }>();
   const router = useRouter();
   const qc = useQueryClient();
+  const { toast } = useToast();
   const id = params?.id;
 
   const patient = useQuery({
-    queryKey: ["patient", id],
+    queryKey: queryKeys.patients.detail(id ?? ""),
     queryFn: () => api.getPatient(id!),
     enabled: !!id,
   });
 
   const history = useQuery({
-    queryKey: ["history", id],
+    queryKey: queryKeys.assessments.history(id ?? ""),
     queryFn: () => api.history(id!),
     enabled: !!id,
   });
@@ -28,109 +41,138 @@ export default function PatientDetailPage() {
   const run = useMutation({
     mutationFn: () => api.runAssessment(id!),
     onSuccess: (a) => {
-      qc.invalidateQueries({ queryKey: ["history", id] });
+      qc.invalidateQueries({ queryKey: queryKeys.assessments.history(id!) });
+      qc.invalidateQueries({ queryKey: queryKeys.dashboard.summary });
+      toast({
+        tone: "success",
+        title: "Safety assessment complete",
+        description: `${a.summary.total_alerts} alert(s) generated.`,
+      });
       router.push(`/assessments/${a.id}`);
+    },
+    onError: (err) => {
+      toast({
+        tone: "error",
+        title: "Assessment failed",
+        description: (err as Error).message,
+      });
     },
   });
 
-  if (patient.isLoading) return <div>Loading…</div>;
-  if (patient.error)
+  if (patient.isLoading) return <DetailSkeleton />;
+  if (patient.error) {
     return (
-      <EmptyState
-        title="Cannot load patient"
-        hint={(patient.error as Error).message}
+      <ErrorPanel
+        error={patient.error}
+        onRetry={() => patient.refetch()}
+        backHref="/patients"
+        backLabel="Back to patients"
       />
     );
+  }
   const p = patient.data!;
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
           <Link
             href="/patients"
-            className="text-xs text-[var(--color-muted)] hover:text-[var(--color-text)]"
+            className="text-xs text-[var(--foreground-muted)] hover:text-[var(--foreground)]"
           >
             ← Back to patients
           </Link>
-          <h1 className="mt-1 text-2xl font-semibold">
+          <h1 className="type-h1 mt-1">
             Patient · {p.age ?? "?"}y
             {p.pregnant && " · pregnant"}
           </h1>
-          <div className="text-sm text-[var(--color-muted)]">
+          <div className="type-small text-[var(--foreground-muted)]">
             eGFR {p.egfr ?? "—"} · weight {p.weight_kg ?? "—"} kg ·{" "}
             {p.diagnoses.join(", ") || "no diagnoses on file"}
           </div>
         </div>
-        <button
+        <Button
           onClick={() => run.mutate()}
           disabled={run.isPending}
-          className="rounded bg-[var(--color-accent)] px-4 py-2 text-sm font-medium text-white hover:bg-[var(--color-accent-hover)] disabled:opacity-50"
+          variant="primary"
         >
           {run.isPending ? "Running assessment…" : "Run assessment"}
-        </button>
+        </Button>
       </div>
 
       {run.error && (
-        <div className="rounded border border-[var(--severity-high-border)] bg-[var(--severity-high-bg)] p-3 text-sm text-[var(--severity-high-fg)]">
+        <div className="rounded-[var(--radius-md)] border border-[var(--severity-high-border)] bg-[var(--severity-high-bg)] p-3 text-sm text-[var(--severity-high-fg)]">
           {(run.error as Error).message}
         </div>
       )}
 
       <div>
-        <h2 className="mb-2 text-lg font-semibold">Medications</h2>
-        <div className="overflow-hidden rounded-xl border border-[var(--color-border)]">
-          <table className="w-full text-sm">
-            <thead className="bg-[var(--color-panel)] text-left text-xs uppercase tracking-wide text-[var(--color-muted)]">
-              <tr>
-                <th className="px-4 py-2">As entered</th>
-                <th className="px-4 py-2">Resolved to</th>
-                <th className="px-4 py-2">Confidence</th>
-                <th className="px-4 py-2">Method</th>
-                <th className="px-4 py-2">Status</th>
-                <th className="px-4 py-2">Source</th>
-              </tr>
-            </thead>
-            <tbody>
-              {p.medications.map((m) => (
-                <tr key={m.id} className="border-t border-[var(--color-border)]">
-                  <td className="px-4 py-2">{m.original_name}</td>
-                  <td className="px-4 py-2">
-                    {m.resolved_med_id ? (
-                      <span className="text-[var(--color-text)]">
-                        {m.resolved_med_id}
-                      </span>
-                    ) : (
-                      <span className="text-[var(--color-high)]">unresolved</span>
-                    )}
-                  </td>
-                  <td className="px-4 py-2">
-                    {m.resolution_confidence !== null
-                      ? m.resolution_confidence.toFixed(2)
-                      : "—"}
-                    {m.resolution_ambiguity && (
-                      <span className="ml-2 rounded border border-[var(--severity-moderate-border)] bg-[var(--severity-moderate-bg)] px-1.5 py-0.5 text-[10px] font-medium text-[var(--severity-moderate-fg)]">
-                        ambiguous
-                      </span>
-                    )}
-                  </td>
-                  <td className="px-4 py-2 text-[var(--color-muted)]">
-                    {m.resolution_method ?? "—"}
-                  </td>
-                  <td className="px-4 py-2">{m.status}</td>
-                  <td className="px-4 py-2 text-[var(--color-muted)]">{m.source}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <h2 className="type-h2 mb-2">Medications</h2>
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead>As entered</TableHead>
+              <TableHead>Resolved to</TableHead>
+              <TableHead>Confidence</TableHead>
+              <TableHead>Method</TableHead>
+              <TableHead>Status</TableHead>
+              <TableHead>Source</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {p.medications.map((m) => (
+              <TableRow key={m.id}>
+                <TableCell className="font-medium">{m.original_name}</TableCell>
+                <TableCell>
+                  {m.resolved_med_id ? (
+                    <span className="type-data text-[var(--foreground)]">
+                      {m.resolved_med_id}
+                    </span>
+                  ) : (
+                    <span className="text-[var(--severity-high-fg)]">
+                      unresolved
+                    </span>
+                  )}
+                </TableCell>
+                <TableCell className="type-data">
+                  {m.resolution_confidence !== null
+                    ? m.resolution_confidence.toFixed(2)
+                    : "—"}
+                  {m.resolution_ambiguity && (
+                    <span className="ml-2 rounded border border-[var(--severity-moderate-border)] bg-[var(--severity-moderate-bg)] px-1.5 py-0.5 text-[10px] font-medium text-[var(--severity-moderate-fg)]">
+                      ambiguous
+                    </span>
+                  )}
+                </TableCell>
+                <TableCell className="text-[var(--foreground-muted)]">
+                  {m.resolution_method ?? "—"}
+                </TableCell>
+                <TableCell>{m.status}</TableCell>
+                <TableCell className="text-[var(--foreground-muted)]">
+                  {m.source}
+                </TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
       </div>
 
       <div>
-        <h2 className="mb-2 text-lg font-semibold">Assessment history</h2>
-        {history.isLoading && <div>Loading…</div>}
+        <h2 className="type-h2 mb-2">Assessment history</h2>
+        {history.isLoading && (
+          <div className="type-small text-[var(--foreground-muted)]">
+            Loading history…
+          </div>
+        )}
+        {history.error && (
+          <ErrorPanel
+            error={history.error}
+            title="Unable to load assessment history"
+            onRetry={() => history.refetch()}
+          />
+        )}
         {history.data && history.data.length === 0 && (
-          <div className="rounded-xl border border-[var(--color-border)] bg-[var(--color-panel)] p-6 text-sm text-[var(--color-muted)]">
+          <div className="rounded-[var(--radius-lg)] border border-[var(--border)] bg-[var(--surface)] p-6 text-sm text-[var(--foreground-muted)]">
             No assessments yet. Click Run assessment above.
           </div>
         )}
@@ -140,13 +182,13 @@ export default function PatientDetailPage() {
               <Link
                 key={h.id}
                 href={`/assessments/${h.id}`}
-                className="block rounded-lg border border-[var(--color-border)] bg-[var(--color-panel)] p-3 hover:border-[var(--color-accent)]"
+                className="block rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--surface)] p-3.5 transition-colors hover:border-[var(--primary)]"
               >
-                <div className="flex items-center justify-between">
-                  <div className="text-sm">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="text-sm font-medium">
                     Assessment {h.id.slice(0, 8)} · {formatDate(h.created_at)}
                   </div>
-                  <div className="text-xs text-[var(--color-muted)]">
+                  <div className="type-data text-xs text-[var(--foreground-muted)]">
                     {h.summary.high} high · {h.summary.moderate} moderate ·{" "}
                     {h.summary.review_recommended + h.summary.low} low
                   </div>
