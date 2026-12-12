@@ -6,7 +6,8 @@ from sqlalchemy import create_engine
 from sqlalchemy.orm import Session, sessionmaker
 
 from ..core.config import get_settings
-from .models import Base
+from .base import Base
+from . import models as _models  # noqa: F401 - register all ORM mappers
 
 _settings = get_settings()
 _is_sqlite = _settings.database_url.startswith("sqlite")

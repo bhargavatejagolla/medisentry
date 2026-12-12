@@ -1,51 +1,24 @@
 from __future__ import annotations
 
-from datetime import UTC, datetime
-from uuid import uuid4
+from datetime import datetime
+from typing import TYPE_CHECKING
 
-from sqlalchemy import Boolean, DateTime, Float, ForeignKey, Integer, String, Text
-from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
+from sqlalchemy import Boolean, DateTime, Float, ForeignKey, Index, String, Text
+from sqlalchemy.orm import Mapped, mapped_column, relationship
 
+from ..base import Base
+from ..mixins import GUID, CreatedAtMixin, UUIDPrimaryKeyMixin
 
-class Base(DeclarativeBase):
-    pass
-
-
-def _utcnow() -> datetime:
-    return datetime.now(UTC)
+if TYPE_CHECKING:
+    from .patient import PatientRow
 
 
-def _uuid_str() -> str:
-    return str(uuid4())
-
-
-class PatientRow(Base):
-    __tablename__ = "patients"
-
-    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_uuid_str)
-    age: Mapped[int | None] = mapped_column(Integer, nullable=True)
-    weight_kg: Mapped[float | None] = mapped_column(Float, nullable=True)
-    egfr: Mapped[float | None] = mapped_column(Float, nullable=True)
-    pregnant: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
-    diagnoses_json: Mapped[str] = mapped_column(Text, default="[]", nullable=False)
-    created_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), default=_utcnow, nullable=False
-    )
-
-    medications: Mapped[list[PatientMedicationRow]] = relationship(
-        back_populates="patient", cascade="all, delete-orphan"
-    )
-    assessments: Mapped[list[AssessmentRow]] = relationship(
-        back_populates="patient", cascade="all, delete-orphan"
-    )
-
-
-class PatientMedicationRow(Base):
+class PatientMedicationRow(UUIDPrimaryKeyMixin, Base):
     __tablename__ = "patient_medications"
+    __table_args__ = (Index("ix_patient_meds_patient_status", "patient_id", "status"),)
 
-    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_uuid_str)
     patient_id: Mapped[str] = mapped_column(
-        String(36), ForeignKey("patients.id", ondelete="CASCADE"), nullable=False
+        GUID(), ForeignKey("patients.id", ondelete="RESTRICT"), nullable=False
     )
     original_name: Mapped[str] = mapped_column(String(255), nullable=False)
     strength: Mapped[str | None] = mapped_column(String(64), nullable=True)
@@ -66,12 +39,14 @@ class PatientMedicationRow(Base):
     patient: Mapped[PatientRow] = relationship(back_populates="medications")
 
 
-class AssessmentRow(Base):
+class AssessmentRow(UUIDPrimaryKeyMixin, CreatedAtMixin, Base):
     __tablename__ = "assessments"
+    __table_args__ = (
+        Index("ix_assessments_patient_created", "patient_id", "created_at"),
+    )
 
-    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_uuid_str)
     patient_id: Mapped[str] = mapped_column(
-        String(36), ForeignKey("patients.id", ondelete="CASCADE"), nullable=False
+        GUID(), ForeignKey("patients.id", ondelete="RESTRICT"), nullable=False
     )
     reference_version: Mapped[str] = mapped_column(String(32), nullable=False)
     summary_json: Mapped[str] = mapped_column(Text, nullable=False)
@@ -79,22 +54,19 @@ class AssessmentRow(Base):
     polypharmacy_json: Mapped[str | None] = mapped_column(Text, nullable=True)
     disclaimer: Mapped[str] = mapped_column(Text, nullable=False)
     no_issue_statement: Mapped[str] = mapped_column(Text, nullable=False)
-    created_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), default=_utcnow, nullable=False
-    )
 
     patient: Mapped[PatientRow] = relationship(back_populates="assessments")
-    alerts: Mapped[list[AlertRow]] = relationship(
-        back_populates="assessment", cascade="all, delete-orphan"
+    alerts: Mapped[list[AlertRow]] = relationship(back_populates="assessment")
+
+
+class AlertRow(UUIDPrimaryKeyMixin, Base):
+    __tablename__ = "alerts"
+    __table_args__ = (
+        Index("ix_alerts_assessment_severity", "assessment_id", "severity"),
     )
 
-
-class AlertRow(Base):
-    __tablename__ = "alerts"
-
-    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_uuid_str)
     assessment_id: Mapped[str] = mapped_column(
-        String(36), ForeignKey("assessments.id", ondelete="CASCADE"), nullable=False
+        GUID(), ForeignKey("assessments.id", ondelete="RESTRICT"), nullable=False
     )
     issue_type: Mapped[str] = mapped_column(String(32), nullable=False)
     severity: Mapped[str] = mapped_column(String(32), nullable=False)
