@@ -3,12 +3,14 @@ from __future__ import annotations
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI
+from fastapi import Depends, FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
+from sqlalchemy import text
+from sqlalchemy.orm import Session
 
 from .api import router as api_router
 from .core.config import get_settings
-from .db.session import init_db
+from .db.session import get_db, init_db
 from .services.assessment_service import get_reference
 
 
@@ -39,3 +41,18 @@ app.include_router(api_router)
 @app.get("/health")
 def health() -> dict[str, str]:
     return {"status": "ok", "reference_version": get_reference().version}
+
+
+@app.get("/health/db")
+def health_db(db: Session = Depends(get_db)) -> dict[str, str]:
+    try:
+        db_name = db.execute(text("SELECT current_database()")).scalar()
+        dialect = "postgresql"
+    except Exception:
+        try:
+            db.execute(text("SELECT 1"))
+            db_name = "sqlite"
+            dialect = "sqlite"
+        except Exception as exc:
+            raise HTTPException(status_code=503, detail=f"DB unavailable: {exc}") from exc
+    return {"status": "ok", "dialect": dialect, "database": str(db_name)}
