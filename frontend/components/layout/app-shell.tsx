@@ -79,17 +79,28 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     if (!mobileOpen) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") setMobileOpen(false);
     };
     window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener("keydown", onKey);
+    };
   }, [mobileOpen]);
 
   const meta = getRouteMeta(pathname);
 
   return (
     <TooltipProvider delayDuration={200}>
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-[var(--radius-md)] focus:bg-[var(--primary)] focus:px-4 focus:py-2 focus:text-sm focus:font-medium focus:text-[var(--primary-foreground)] focus:shadow-[var(--shadow-lg)]"
+      >
+        Skip to main content
+      </a>
       <div className="flex min-h-screen bg-[var(--background)] text-[var(--foreground)]">
         {/* Desktop Sidebar */}
         <aside
@@ -124,6 +135,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 animate={{ x: 0 }}
                 exit={{ x: -280 }}
                 transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
+                role="dialog"
+                aria-modal="true"
                 aria-label="Mobile clinical navigation"
                 className="fixed inset-y-0 left-0 z-50 flex w-64 flex-col border-r border-[var(--border)] bg-[var(--surface)] shadow-[var(--shadow-lg)] lg:hidden"
               >
@@ -147,7 +160,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         <div className="flex min-w-0 flex-1 flex-col">
           {/* Glassmorphic Top Header */}
           <header className="glass-panel sticky top-0 z-30 border-b border-[var(--glass-border)]">
-            <div className="mx-auto flex h-14 max-w-7xl items-center justify-between gap-4 px-4 sm:px-6">
+            <div className="mx-auto flex h-14 max-w-[1600px] items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
               <div className="flex min-w-0 items-center gap-3">
                 <Button
                   variant="ghost"
@@ -225,7 +238,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           <CommandPalette open={searchOpen} onOpenChange={setSearchOpen} />
 
           {/* Route Content */}
-          <main className="mx-auto w-full max-w-7xl flex-1 p-4 sm:p-6">
+          <main
+            id="main-content"
+            tabIndex={-1}
+            className="mx-auto w-full max-w-[1600px] flex-1 p-4 outline-none sm:p-6 lg:p-8"
+          >
             {children}
           </main>
         </div>

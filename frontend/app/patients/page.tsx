@@ -80,6 +80,7 @@ export default function PatientsPage() {
               <TableCell className="text-right">
                 <Link
                   href={`/patients/${p.id}`}
+                  aria-label={`Open record for patient ${p.id.slice(0, 8)}`}
                   className="font-medium text-[var(--link)] hover:underline"
                 >
                   Open →
