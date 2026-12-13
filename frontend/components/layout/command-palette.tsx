@@ -49,7 +49,7 @@ export function CommandPalette({
 
   const patientsQuery = useQuery({
     queryKey: queryKeys.patients.all,
-    queryFn: api.listPatients,
+    queryFn: () => api.listPatients(),
     enabled: open,
   });
 

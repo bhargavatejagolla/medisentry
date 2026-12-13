@@ -42,6 +42,11 @@ export const PatientMedicationInputSchema = z.object({
 });
 
 export const PatientCreateSchema = z.object({
+  display_name: z.string().min(1).max(255),
+  preferred_name: z.string().max(255).optional().nullable(),
+  date_of_birth: z.string().optional().nullable(),
+  identifiers: z.array(z.object({ type: z.string(), value: z.string() })).default([]),
+  allow_possible_duplicate: z.boolean().default(false),
   age: z.number().optional().nullable(),
   weight_kg: z.number().optional().nullable(),
   egfr: z.number().optional().nullable(),
@@ -63,8 +68,26 @@ export const PatientMedicationSchema = z.object({
   resolution_ambiguity: z.boolean(),
 });
 
+export const AssessmentSummarySchema = z.object({
+  total_medications: z.number(),
+  total_alerts: z.number(),
+  high: z.number(),
+  moderate: z.number(),
+  low: z.number(),
+  review_recommended: z.number(),
+  unresolved_medications: z.number(),
+});
+
 export const PatientSchema = z.object({
   id: z.string(),
+  display_name: z.string().nullable().optional(),
+  preferred_name: z.string().nullable().optional(),
+  date_of_birth: z.string().nullable().optional(),
+  status: z.enum(["active", "archived"]).optional(),
+  archived_at: z.string().nullable().optional(),
+  organization_id: z.string().nullable().optional(),
+  created_by: z.string().nullable().optional(),
+  identifiers: z.array(z.object({ id: z.string(), type: z.string(), value: z.string() })).optional(),
   age: z.number().nullable(),
   weight_kg: z.number().nullable(),
   egfr: z.number().nullable(),
@@ -72,6 +95,18 @@ export const PatientSchema = z.object({
   diagnoses: z.array(z.string()),
   medications: z.array(PatientMedicationSchema),
   created_at: z.string().nullable(),
+  clinical_summary: z.object({
+    active_medications: z.number(), discontinued_medications: z.number(),
+    active_allergies: z.number(), active_diagnoses: z.number(), encounters: z.number(),
+    assessments: z.number(), open_alerts: z.number(), allergy_status: z.string(),
+  }).optional(),
+  clinical_context: z.object({
+    conditions: z.array(z.object({ id: z.string(), name: z.string(), status: z.string(), verification_status: z.string(), recorded_at: z.string().nullable() })).optional(),
+    allergies: z.array(z.object({ id: z.string(), substance: z.string(), reaction: z.string().nullable(), severity: z.string(), status: z.string(), verification_status: z.string() })).optional(),
+    observations: z.array(z.object({ id: z.string(), type: z.string(), value_numeric: z.number().nullable(), value_text: z.string().nullable(), unit: z.string().nullable(), observed_at: z.string() })).optional(),
+  }).optional(),
+  assessment_history: z.array(z.object({ id: z.string(), created_at: z.string().nullable(), summary: AssessmentSummarySchema, reference_version: z.string() })).optional(),
+  recent_activity: z.array(z.object({ type: z.string(), id: z.string(), occurred_at: z.string().nullable(), label: z.string() })).optional(),
 });
 
 export const AlertSchema = z.object({
@@ -92,16 +127,6 @@ export const AlertSchema = z.object({
   reasoning: z.record(z.unknown()),
   review_status: z.string(),
   review_reason: z.string().nullable(),
-});
-
-export const AssessmentSummarySchema = z.object({
-  total_medications: z.number(),
-  total_alerts: z.number(),
-  high: z.number(),
-  moderate: z.number(),
-  low: z.number(),
-  review_recommended: z.number(),
-  unresolved_medications: z.number(),
 });
 
 export const DeprescribingCandidateSchema = z.object({
@@ -211,5 +236,5 @@ export type Patient = z.infer<typeof PatientSchema>;
 export type Alert = z.infer<typeof AlertSchema>;
 export type Assessment = z.infer<typeof AssessmentSchema>;
 export type AssessmentHistoryItem = z.infer<typeof AssessmentHistoryItemSchema>;
-export type PatientCreate = z.infer<typeof PatientCreateSchema>;
+export type PatientCreate = z.input<typeof PatientCreateSchema>;
 export type PolypharmacyReview = z.infer<typeof PolypharmacyReviewSchema>;

@@ -1,17 +1,17 @@
 from __future__ import annotations
 
 import json
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from functools import lru_cache
 from pathlib import Path
 from typing import Any
 from uuid import UUID
 
-from sqlalchemy import select
+from sqlalchemy import func, or_, select, text
 from sqlalchemy.orm import Session, selectinload
 
 from ..authorization.permissions import AuthorizationContext
-from ..db.models import (AlertReviewRow, AlertRow, AssessmentRow, AuditEventRow, PatientAccessRow, PatientCareTeamRow, PatientMedicationRow, PatientRow)
+from ..db.models import (AlertReviewRow, AlertRow, AssessmentRow, AuditEventRow, ClinicalObservationRow, MedicationReconciliationSessionRow, PatientAccessRow, PatientAllergyRow, PatientCareTeamRow, PatientConditionRow, PatientEncounterRow, PatientIdentifierRow, PatientMedicationRow, PatientRow)
 from ..domain.enums import MedSource, MedStatus
 from ..domain.reference import ReferenceData, load_reference
 from ..domain.schemas import Patient, PatientMedicationInput
@@ -29,11 +29,22 @@ def get_reference() -> ReferenceData:
 def _serialize_patient(row: PatientRow) -> dict[str, Any]:
     return {
         "id": row.id,
+        "display_name": row.display_name,
+        "preferred_name": row.preferred_name,
+        "date_of_birth": row.date_of_birth.isoformat() if row.date_of_birth else None,
+        "status": "archived" if row.archived_at else "active",
+        "archived_at": row.archived_at.isoformat() if row.archived_at else None,
+        "organization_id": row.organization_id,
+        "created_by": row.created_by,
         "age": row.age,
         "weight_kg": row.weight_kg,
         "egfr": row.egfr,
         "pregnant": row.pregnant,
         "diagnoses": json.loads(row.diagnoses_json),
+        "identifiers": [
+            {"id": item.id, "type": item.identifier_type, "value": item.identifier_value}
+            for item in row.identifiers
+        ],
         "medications": [
             {
                 "id": m.id,
@@ -93,48 +104,129 @@ def _serialize_assessment(row: AssessmentRow) -> dict[str, Any]:
     }
 
 
+def _patient_age(dob: date | None) -> int | None:
+    if dob is None:
+        return None
+    today = datetime.now(UTC).date()
+    return today.year - dob.year - ((today.month, today.day) < (dob.month, dob.day))
+
+
 def create_patient(
     db: Session, payload: dict[str, Any], context: AuthorizationContext | None = None
 ) -> dict[str, Any]:
-    ref = get_reference()
-    resolver = MedicationResolver(ref)
+    from fastapi import HTTPException
+
+    if context is None:
+        organization_id = None
+        actor_id = None
+    else:
+        from ..authorization.permissions import bind_rls_context
+        bind_rls_context(db, context, "patient.create")
+        organization_id = str(context.organization_id)
+        actor_id = str(context.user_id)
+
+    display_name = str(payload.get("display_name") or "").strip()
+    if context is not None and not display_name:
+        raise HTTPException(status_code=422, detail="Patient display name is required")
+    if len(display_name) > 255:
+        raise HTTPException(status_code=422, detail="Patient display name is too long")
+
+    dob = payload.get("date_of_birth")
+    if isinstance(dob, str):
+        dob = date.fromisoformat(dob)
+    if dob and dob > datetime.now(UTC).date():
+        raise HTTPException(status_code=422, detail="Date of birth cannot be in the future")
+
+    # Exact normalized name + date of birth is a conservative duplicate signal.
+    # It never silently merges records; the clinician must review the possible match.
+    if organization_id and display_name and dob and not payload.get("allow_possible_duplicate", False):
+        if db.bind is not None and db.bind.dialect.name == "postgresql":
+            duplicate_exists = bool(db.execute(
+                text("SELECT public.medisentry_has_possible_patient_duplicate(:name, :dob)"),
+                {"name": display_name, "dob": dob},
+            ).scalar())
+        else:
+            duplicate_exists = db.scalar(
+                select(PatientRow.id).where(
+                    PatientRow.organization_id == organization_id,
+                    PatientRow.archived_at.is_(None),
+                    func.lower(PatientRow.display_name) == display_name.casefold(),
+                    PatientRow.date_of_birth == dob,
+                ).limit(1)
+            ) is not None
+        if duplicate_exists:
+            raise HTTPException(
+                status_code=409,
+                detail={"code": "possible_duplicate", "message": "A patient with the same name and date of birth may already exist in this organization. Review the match through authorized access before creating another record.", "possible_match": True},
+            )
 
     patient_row = PatientRow(
-        age=payload.get("age"),
+        display_name=display_name or None,
+        preferred_name=(str(payload.get("preferred_name")).strip() or None) if payload.get("preferred_name") else None,
+        date_of_birth=dob,
+        age=_patient_age(dob) if dob else payload.get("age"),
         weight_kg=payload.get("weight_kg"),
         egfr=payload.get("egfr"),
         pregnant=bool(payload.get("pregnant", False)),
         diagnoses_json=json.dumps(payload.get("diagnoses", [])),
-        organization_id=str(context.organization_id) if context is not None else None,
-        created_by=str(context.user_id) if context is not None else None,
+        organization_id=organization_id,
+        created_by=actor_id,
     )
     db.add(patient_row)
     db.flush()
-    # The creator receives explicit, auditable patient access; organization membership
-    # alone never implies access to every clinical record.
+
     if context is not None:
         db.add(PatientAccessRow(
-            organization_id=str(context.organization_id),
-            patient_id=patient_row.id,
-            user_id=str(context.user_id),
-            granted_by=str(context.user_id),
-            access_level="care_lead",
+            organization_id=organization_id, patient_id=patient_row.id,
+            user_id=actor_id, granted_by=actor_id, access_level="care_lead",
         ))
         db.add(PatientCareTeamRow(
-            organization_id=str(context.organization_id),
-            patient_id=patient_row.id,
-            user_id=str(context.user_id),
-            role_label="clinician",
-            active=True,
+            organization_id=organization_id, patient_id=patient_row.id,
+            user_id=actor_id, role_label="clinician", active=True,
         ))
-        # Ensure the creator's access grant is visible to RLS checks for the
-        # medication rows flushed immediately after this point.
         db.flush()
 
+    # The explicit patient grant is flushed first so PostgreSQL RLS can
+    # authorize every child clinical insert in this same transaction.
+    if organization_id is not None:
+        for diagnosis in payload.get("diagnoses", []):
+            name = str(diagnosis).strip()
+            if name:
+                db.add(PatientConditionRow(
+                    organization_id=organization_id, patient_id=patient_row.id,
+                    condition_name=name, clinical_status="active",
+                    verification_status="unconfirmed", source="clinician",
+                    recorded_by=actor_id,
+                ))
+
+    for item in payload.get("identifiers", []):
+        identifier_type = str(item.get("type", "local")).strip().lower()
+        identifier_value = str(item.get("value", "")).strip().upper()
+        if not identifier_type or len(identifier_type) > 64:
+            raise HTTPException(status_code=422, detail="Patient identifier type is invalid")
+        if not identifier_value:
+            raise HTTPException(status_code=422, detail="Patient identifier cannot be empty")
+        if organization_id:
+            existing = db.scalar(select(PatientIdentifierRow.id).where(
+                PatientIdentifierRow.organization_id == organization_id,
+                PatientIdentifierRow.identifier_type == identifier_type,
+                PatientIdentifierRow.identifier_value == identifier_value,
+            ))
+            if existing:
+                raise HTTPException(status_code=409, detail="This identifier is already assigned within the organization")
+        db.add(PatientIdentifierRow(
+            organization_id=organization_id or str(payload.get("organization_id") or ""),
+            patient_id=patient_row.id,
+            identifier_type=identifier_type,
+            identifier_value=identifier_value,
+        ))
+
+    ref = get_reference()
+    resolver = MedicationResolver(ref)
     for idx, med_data in enumerate(payload.get("medications", [])):
         med_input = PatientMedicationInput(**med_data)
         resolved = resolver.resolve(med_input, idx)
-        med_row = PatientMedicationRow(
+        db.add(PatientMedicationRow(
             patient_id=patient_row.id,
             original_name=med_input.original_name,
             strength=med_input.strength,
@@ -147,38 +239,199 @@ def create_patient(
             resolved_med_id=resolved.med_id,
             resolution_confidence=resolved.confidence,
             resolution_method=resolved.method,
+            resolution_status="ambiguous" if resolved.ambiguity else ("confirmed" if resolved.med_id else "unmatched"),
             resolution_ambiguity=resolved.ambiguity,
-        )
-        db.add(med_row)
+        ))
 
-    db.commit()
-    from ..authorization.permissions import bind_rls_context
     if context is not None:
-        bind_rls_context(db, context, "patient.create")
+        from ..audit.service import record_event
+        record_event(
+            db, action="create", target_type="patient", target_id=patient_row.id,
+            actor_id=actor_id, organization_id=organization_id, patient_id=patient_row.id,
+            details={"identity_fields": ["display_name", "date_of_birth"], "identifier_count": len(payload.get("identifiers", []))},
+        )
+    db.commit()
     db.refresh(patient_row)
+    if context is not None:
+        from ..authorization.permissions import bind_rls_context
+        bind_rls_context(db, context, "patient.read")
     return get_patient(db, patient_row.id, context) or {}
 
 
-def list_patients(db: Session, context: AuthorizationContext | None = None) -> list[dict[str, Any]]:
+def update_patient(
+    db: Session, patient_id: str, payload: dict[str, Any], context: AuthorizationContext
+) -> dict[str, Any] | None:
+    from fastapi import HTTPException
+    from ..authorization.patient_access import require_patient_access
+    from ..authorization.permissions import bind_rls_context
+    bind_rls_context(db, context, "patient.update")
+    row = require_patient_access(db, context, patient_id, "write")
+    if row.archived_at is not None:
+        raise HTTPException(status_code=409, detail="Archived patient records cannot be edited; restore the record first")
+    if "display_name" in payload:
+        name = str(payload["display_name"] or "").strip()
+        if not name:
+            raise HTTPException(status_code=422, detail="Patient display name cannot be empty")
+        row.display_name = name
+    if "preferred_name" in payload:
+        row.preferred_name = str(payload["preferred_name"] or "").strip() or None
+    if "date_of_birth" in payload:
+        dob = payload["date_of_birth"]
+        if isinstance(dob, str):
+            dob = date.fromisoformat(dob) if dob else None
+        if dob and dob > datetime.now(UTC).date():
+            raise HTTPException(status_code=422, detail="Date of birth cannot be in the future")
+        row.date_of_birth = dob
+        if dob:
+            row.age = _patient_age(dob)
+    for field in ("age", "weight_kg", "egfr", "pregnant", "allergy_status"):
+        if field in payload and not (field == "age" and "date_of_birth" in payload and row.date_of_birth):
+            setattr(row, field, payload[field])
+    from ..audit.service import record_event
+    record_event(db, action="update", target_type="patient", target_id=row.id,
+        actor_id=str(context.user_id), organization_id=str(context.organization_id),
+        patient_id=row.id, details={"updated_fields": sorted(payload.keys())})
+    db.commit()
+    bind_rls_context(db, context, "patient.read")
+    return get_patient(db, row.id, context)
+
+
+def archive_patient(db: Session, patient_id: str, context: AuthorizationContext, reason: str | None = None) -> dict[str, Any] | None:
+    from fastapi import HTTPException
+    from ..authorization.patient_access import require_patient_access
+    from ..authorization.permissions import bind_rls_context
+    bind_rls_context(db, context, "patient.update")
+    row = require_patient_access(db, context, patient_id, "manage")
+    if row.archived_at is None:
+        row.archived_at = datetime.now(UTC)
+        from ..audit.service import record_event
+        record_event(db, action="archive", target_type="patient", target_id=row.id,
+            actor_id=str(context.user_id), organization_id=str(context.organization_id),
+            patient_id=row.id, details={"reason": reason})
+        db.commit()
+    bind_rls_context(db, context, "patient.read")
+    return get_patient(db, row.id, context, include_archived=True)
+
+
+def restore_patient(db: Session, patient_id: str, context: AuthorizationContext) -> dict[str, Any] | None:
+    from ..authorization.patient_access import require_patient_access
+    from ..authorization.permissions import bind_rls_context
+    bind_rls_context(db, context, "patient.update")
+    row = require_patient_access(db, context, patient_id, "manage")
+    if row.archived_at is not None:
+        row.archived_at = None
+        from ..audit.service import record_event
+        record_event(db, action="restore", target_type="patient", target_id=row.id,
+            actor_id=str(context.user_id), organization_id=str(context.organization_id), patient_id=row.id)
+        db.commit()
+    bind_rls_context(db, context, "patient.read")
+    return get_patient(db, row.id, context)
+
+
+def get_patient_profile(db: Session, patient_id: str, context: AuthorizationContext) -> dict[str, Any] | None:
+    from ..authorization.patient_access import patient_access_exists
+    from ..authorization.permissions import bind_rls_context
+    bind_rls_context(db, context, "patient.read")
     stmt = (
         select(PatientRow)
-        .options(selectinload(PatientRow.medications))
-        .order_by(PatientRow.created_at.desc())
+        .where(PatientRow.id == patient_id,
+               PatientRow.organization_id == str(context.organization_id),
+               patient_access_exists(context, patient_id, "read"))
+        .options(
+            selectinload(PatientRow.medications),
+            selectinload(PatientRow.conditions),
+            selectinload(PatientRow.allergies),
+            selectinload(PatientRow.observations),
+            selectinload(PatientRow.identifiers),
+            selectinload(PatientRow.encounters),
+            selectinload(PatientRow.assessments).selectinload(AssessmentRow.alerts),
+        )
     )
+    row = db.scalar(stmt)
+    if row is None:
+        return None
+    active_meds = [m for m in row.medications if m.status == "active"]
+    active_allergies = [a for a in row.allergies if a.clinical_status == "active"]
+    active_conditions = [c for c in row.conditions if c.clinical_status == "active"]
+    recent_assessments = sorted(row.assessments, key=lambda a: a.created_at or datetime.min.replace(tzinfo=UTC), reverse=True)[:5]
+    recent_activity = [{"type": "patient_registered", "id": row.id, "occurred_at": row.created_at.isoformat() if row.created_at else None, "label": "Patient record registered"}]
+    for encounter in sorted(row.encounters, key=lambda e: e.started_at, reverse=True)[:5]:
+        recent_activity.append({"type": "encounter", "id": encounter.id, "occurred_at": encounter.started_at.isoformat(), "label": encounter.encounter_type})
+    for assessment in recent_assessments[:5]:
+        recent_activity.append({"type": "assessment", "id": assessment.id, "occurred_at": assessment.created_at.isoformat() if assessment.created_at else None, "label": "Medication safety assessment"})
+    recent_activity.sort(key=lambda x: x["occurred_at"] or "", reverse=True)
+    data = _serialize_patient(row)
+    data.update({
+        "clinical_summary": {
+            "active_medications": len(active_meds),
+            "discontinued_medications": sum(1 for m in row.medications if m.status == "discontinued"),
+            "active_allergies": len(active_allergies),
+            "active_diagnoses": len(active_conditions),
+            "encounters": len(row.encounters),
+            "assessments": len(row.assessments),
+            "open_alerts": sum(1 for a in row.assessments for alert in a.alerts if alert.review_status == "open"),
+            "allergy_status": row.allergy_status,
+        },
+        "clinical_context": {
+            "conditions": [{"id": c.id, "name": c.condition_name, "status": c.clinical_status, "verification_status": c.verification_status, "recorded_at": c.recorded_at.isoformat() if c.recorded_at else None} for c in sorted(row.conditions, key=lambda x: x.recorded_at or datetime.min.replace(tzinfo=UTC), reverse=True)],
+            "allergies": [{"id": a.id, "substance": a.substance, "reaction": a.reaction, "severity": a.severity, "status": a.clinical_status, "verification_status": a.verification_status} for a in active_allergies],
+            "observations": [{"id": o.id, "type": o.observation_type, "value_numeric": o.value_numeric, "value_text": o.value_text, "unit": o.unit, "observed_at": o.observed_at.isoformat()} for o in sorted(row.observations, key=lambda x: x.observed_at, reverse=True)[:10]],
+        },
+        "assessment_history": [{"id": a.id, "created_at": a.created_at.isoformat() if a.created_at else None, "summary": json.loads(a.summary_json), "reference_version": a.reference_version} for a in recent_assessments],
+        "recent_activity": recent_activity[:10],
+    })
+    return data
+
+def list_patients(
+    db: Session,
+    context: AuthorizationContext | None = None,
+    *,
+    q: str | None = None,
+    record_status: str = "active",
+    limit: int = 50,
+    offset: int = 0,
+) -> list[dict[str, Any]]:
+    stmt = (
+        select(PatientRow)
+        .options(selectinload(PatientRow.medications), selectinload(PatientRow.identifiers))
+        .order_by(PatientRow.created_at.desc())
+        .limit(limit)
+        .offset(offset)
+    )
+    if record_status == "active":
+        stmt = stmt.where(PatientRow.archived_at.is_(None))
+    elif record_status == "archived":
+        stmt = stmt.where(PatientRow.archived_at.is_not(None))
     if context is not None:
         from ..authorization.patient_access import patient_access_exists
+        from ..authorization.permissions import bind_rls_context
+        bind_rls_context(db, context, "patient.read")
         stmt = stmt.where(PatientRow.organization_id == str(context.organization_id))
         stmt = stmt.where(patient_access_exists(context, PatientRow.id, "read"))
+    if q and q.strip():
+        term = f"%{q.strip().casefold()}%"
+        identifier_match = select(PatientIdentifierRow.id).where(
+            PatientIdentifierRow.patient_id == PatientRow.id,
+            func.lower(PatientIdentifierRow.identifier_value).like(term),
+        ).exists()
+        stmt = stmt.where(or_(
+            func.lower(PatientRow.display_name).like(term),
+            func.lower(PatientRow.preferred_name).like(term),
+            PatientRow.id.like(f"{q.strip()}%"),
+            identifier_match,
+        ))
     rows = db.scalars(stmt).all()
     return [_serialize_patient(r) for r in rows]
 
 
-def get_patient(db: Session, patient_id: str, context: AuthorizationContext | None = None) -> dict[str, Any] | None:
+def get_patient(db: Session, patient_id: str, context: AuthorizationContext | None = None, include_archived: bool = False) -> dict[str, Any] | None:
     stmt = (
         select(PatientRow)
         .where(PatientRow.id == patient_id)
-        .options(selectinload(PatientRow.medications))
+        .options(selectinload(PatientRow.medications), selectinload(PatientRow.identifiers))
     )
+    if not include_archived:
+        stmt = stmt.where(PatientRow.archived_at.is_(None))
     if context is not None:
         from ..authorization.patient_access import patient_access_exists
         stmt = stmt.where(
@@ -194,7 +447,7 @@ def run_and_persist_assessment(
 ) -> dict[str, Any] | None:
     stmt = (
         select(PatientRow)
-        .where(PatientRow.id == patient_id)
+        .where(PatientRow.id == patient_id, PatientRow.archived_at.is_(None))
         .options(selectinload(PatientRow.medications))
     )
     if context is not None:

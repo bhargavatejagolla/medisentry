@@ -88,6 +88,8 @@ async function req<T>(
         detail = errBody.detail
           .map((d: { msg?: string }) => d?.msg ?? JSON.stringify(d))
           .join("; ");
+      } else if (errBody?.detail !== undefined) {
+        detail = JSON.stringify(errBody.detail);
       }
     } catch {
       const responseText = await res.text().catch(() => "");
@@ -104,9 +106,23 @@ export const api = {
   getDashboardSummary: () =>
     req("/dashboard/summary", DashboardSummarySchema),
 
-  listPatients: () => req("/patients", z.array(PatientSchema)),
+  listPatients: (q?: string, status: "active" | "archived" | "all" = "active") => {
+    const params = new URLSearchParams();
+    if (q?.trim()) params.set("q", q.trim());
+    params.set("status", status);
+    return req(`/patients?${params.toString()}`, z.array(PatientSchema));
+  },
 
   getPatient: (id: string) => req(`/patients/${id}`, PatientSchema),
+
+  updatePatient: (id: string, payload: Record<string, unknown>) =>
+    req(`/patients/${id}`, PatientSchema, { method: "PATCH", body: JSON.stringify(payload) }),
+
+  archivePatient: (id: string, reason?: string) =>
+    req(`/patients/${id}/archive`, PatientSchema, { method: "POST", body: JSON.stringify({ reason }) }),
+
+  restorePatient: (id: string) =>
+    req(`/patients/${id}/restore`, PatientSchema, { method: "POST" }),
 
   createPatient: (payload: PatientCreate) =>
     req("/patients", PatientSchema, {

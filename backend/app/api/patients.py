@@ -1,9 +1,10 @@
 from __future__ import annotations
 
-from typing import Any
+from datetime import date
+from typing import Any, Literal
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.orm import Session
 
@@ -16,13 +17,42 @@ from ..services import assessment_service
 router = APIRouter(prefix="/patients", tags=["patients"])
 
 
+class PatientIdentifierInput(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    type: str = Field(default="local", min_length=1, max_length=64)
+    value: str = Field(min_length=1, max_length=128)
+
+
 class PatientCreateRequest(BaseModel):
-    age: int | None = None
-    weight_kg: float | None = None
-    egfr: float | None = None
+    model_config = ConfigDict(extra="forbid")
+    display_name: str = Field(min_length=1, max_length=255)
+    preferred_name: str | None = Field(default=None, max_length=255)
+    date_of_birth: date | None = None
+    age: int | None = Field(default=None, ge=0, le=130)
+    weight_kg: float | None = Field(default=None, gt=0, le=500)
+    egfr: float | None = Field(default=None, ge=0, le=250)
     pregnant: bool = False
-    diagnoses: list[str] = Field(default_factory=list)
-    medications: list[PatientMedicationInput] = Field(default_factory=list)
+    diagnoses: list[str] = Field(default_factory=list, max_length=100)
+    identifiers: list[PatientIdentifierInput] = Field(default_factory=list, max_length=10)
+    medications: list[PatientMedicationInput] = Field(default_factory=list, max_length=100)
+    allow_possible_duplicate: bool = False
+
+
+class PatientUpdateRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    display_name: str | None = Field(default=None, min_length=1, max_length=255)
+    preferred_name: str | None = Field(default=None, max_length=255)
+    date_of_birth: date | None = None
+    age: int | None = Field(default=None, ge=0, le=130)
+    weight_kg: float | None = Field(default=None, gt=0, le=500)
+    egfr: float | None = Field(default=None, ge=0, le=250)
+    pregnant: bool | None = None
+    allergy_status: Literal["unknown", "no_known_allergies", "known_allergies"] | None = None
+
+
+class PatientArchiveRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    reason: str | None = Field(default=None, max_length=1000)
 
 
 class PatientAccessRequest(BaseModel):
@@ -34,10 +64,14 @@ class PatientAccessRequest(BaseModel):
 
 @router.get("")
 def list_patients(
+    q: str | None = Query(default=None, max_length=120),
+    record_status: Literal["active", "archived", "all"] = Query(default="active", alias="status"),
+    limit: int = Query(default=50, ge=1, le=100),
+    offset: int = Query(default=0, ge=0),
     context: AuthorizationContext = Depends(require_permission("patient.read")),
     db: Session = Depends(get_db),
 ) -> list[dict[str, Any]]:
-    return assessment_service.list_patients(db, context)
+    return assessment_service.list_patients(db, context, q=q, record_status=record_status, limit=limit, offset=offset)
 
 
 @router.post("", status_code=status.HTTP_201_CREATED)
@@ -57,7 +91,45 @@ def get_patient(
     context: AuthorizationContext = Depends(require_permission("patient.read")),
     db: Session = Depends(get_db),
 ) -> dict[str, Any]:
-    patient = assessment_service.get_patient(db, patient_id, context)
+    patient = assessment_service.get_patient_profile(db, patient_id, context)
+    if patient is None:
+        raise HTTPException(status_code=404, detail="Patient not found")
+    return patient
+
+
+@router.patch("/{patient_id}")
+def update_patient(
+    patient_id: str,
+    payload: PatientUpdateRequest,
+    context: AuthorizationContext = Depends(require_permission("patient.update")),
+    db: Session = Depends(get_db),
+) -> dict[str, Any]:
+    patient = assessment_service.update_patient(db, patient_id, payload.model_dump(exclude_unset=True), context)
+    if patient is None:
+        raise HTTPException(status_code=404, detail="Patient not found")
+    return patient
+
+
+@router.post("/{patient_id}/archive")
+def archive_patient(
+    patient_id: str,
+    payload: PatientArchiveRequest,
+    context: AuthorizationContext = Depends(require_permission("patient.update")),
+    db: Session = Depends(get_db),
+) -> dict[str, Any]:
+    patient = assessment_service.archive_patient(db, patient_id, context, payload.reason)
+    if patient is None:
+        raise HTTPException(status_code=404, detail="Patient not found")
+    return patient
+
+
+@router.post("/{patient_id}/restore")
+def restore_patient(
+    patient_id: str,
+    context: AuthorizationContext = Depends(require_permission("patient.update")),
+    db: Session = Depends(get_db),
+) -> dict[str, Any]:
+    patient = assessment_service.restore_patient(db, patient_id, context)
     if patient is None:
         raise HTTPException(status_code=404, detail="Patient not found")
     return patient

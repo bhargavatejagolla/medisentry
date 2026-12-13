@@ -1,11 +1,12 @@
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import date, datetime
 from typing import TYPE_CHECKING
 
 from sqlalchemy import (
     Boolean,
     CheckConstraint,
+    Date,
     DateTime,
     Float,
     ForeignKey,
@@ -34,6 +35,8 @@ class PatientRow(UUIDPrimaryKeyMixin, TimestampMixin, Base):
             name="ck_patients_allergy_status",
         ),
         Index("ix_patients_org_created", "organization_id", "created_at"),
+        Index("ix_patients_org_display_name", "organization_id", "display_name"),
+        Index("ix_patients_org_archived_created", "organization_id", "archived_at", "created_at"),
     )
 
     organization_id: Mapped[str | None] = mapped_column(
@@ -43,6 +46,9 @@ class PatientRow(UUIDPrimaryKeyMixin, TimestampMixin, Base):
         GUID(), ForeignKey("profiles.id", ondelete="SET NULL"), nullable=True
     )
 
+    display_name: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    preferred_name: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    date_of_birth: Mapped[date | None] = mapped_column(Date, nullable=True)
     age: Mapped[int | None] = mapped_column(Integer, nullable=True)
     weight_kg: Mapped[float | None] = mapped_column(Float, nullable=True)
     egfr: Mapped[float | None] = mapped_column(Float, nullable=True)
@@ -72,6 +78,7 @@ class PatientRow(UUIDPrimaryKeyMixin, TimestampMixin, Base):
     observations: Mapped[list[ClinicalObservationRow]] = relationship(
         back_populates="patient"
     )
+    encounters: Mapped[list[PatientEncounterRow]] = relationship()
 
 
 class PatientIdentifierRow(UUIDPrimaryKeyMixin, CreatedAtMixin, Base):

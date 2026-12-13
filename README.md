@@ -46,3 +46,7 @@ Phase 3 audit and domain architecture documents:
 
 - [Phase 3.0 — Existing System Audit & Gap Analysis](docs/phase-3/PHASE-3.0-EXISTING-SYSTEM-AUDIT.md)
 - [Phase 3.1 — Patient Domain Architecture & Workflow Design](docs/phase-3/PHASE-3.1-PATIENT-DOMAIN-ARCHITECTURE.md)
+
+## Current implementation
+
+- Phase 3.2–3.3: Patient registration, organization-scoped identity, patient registry, profile aggregate and clinical workspace integration. See `docs/phase-3/PHASE-3.2-3.3-PATIENT-REGISTRY-AND-WORKSPACE.md`.

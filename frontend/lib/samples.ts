@@ -2,6 +2,7 @@ import type { PatientCreate } from "./schemas";
 
 export const SAMPLE_PATIENTS: PatientCreate[] = [
   {
+    display_name: "Robert Morgan",
     age: 68,
     weight_kg: 72,
     egfr: 32,
@@ -19,6 +20,7 @@ export const SAMPLE_PATIENTS: PatientCreate[] = [
     ],
   },
   {
+    display_name: "Amelia Carter",
     age: 34,
     weight_kg: 65,
     egfr: 95,
@@ -30,6 +32,7 @@ export const SAMPLE_PATIENTS: PatientCreate[] = [
     ],
   },
   {
+    display_name: "Sofia Bennett",
     age: 29,
     weight_kg: 60,
     egfr: 110,
