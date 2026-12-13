@@ -27,8 +27,17 @@ class ReferenceData:
         # Fast lookup indexes built from medications
         self.generic_index: dict[str, str] = {}  # lower generic_name -> med_id
         self.brand_index: dict[str, str] = {}  # lower brand -> med_id
+        self.alias_index: dict[str, list[str]] = {}  # normalized verified alias -> [med_id, ...]
         self.generic_names: list[str] = []  # for fuzzy search
         self.brand_names: list[str] = []  # for fuzzy search
+
+    def register_verified_alias(self, normalized_alias: str, med_id: str) -> None:
+        key = normalized_alias.strip().lower()
+        if not key or med_id not in self.medications:
+            return
+        targets = self.alias_index.setdefault(key, [])
+        if med_id not in targets:
+            targets.append(med_id)
 
     def build_indexes(self) -> None:
         self.generic_index.clear()

@@ -207,7 +207,7 @@ def test_external_http_adapters_openfda_dailymed_and_drugsetu_live() -> None:
         dm = DailyMedAdapter(drug_name="metformin", client=client).fetch_records(limit=5)
         assert len(dm.records) == 1
         assert dm.records[0].source_record_id == "abc-123-setid"
-        assert dm.records[0].terminology_claims[0].terminology_system == "dailymed_setid"
+        assert dm.records[0].terminology_claims[0].terminology_system == "dailymed_spl_setid"
 
         # DrugSetu live lookup works and handles missing key / rate-limit gracefully
         ds_missing = DrugSetuLiveAdapter(api_key="", client=client).search("Glycomet")

@@ -209,7 +209,7 @@ class OpenFDAAdapter:
         for set_id in set_ids:
             claims.append(
                 TerminologyClaim(
-                    terminology_system="dailymed_setid",
+                    terminology_system="dailymed_spl_setid",
                     terminology_code=str(set_id),
                     target_scope="product",
                     display=product_name,

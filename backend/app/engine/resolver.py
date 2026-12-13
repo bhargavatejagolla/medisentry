@@ -85,6 +85,29 @@ class MedicationResolver:
             med_id = self.ref.brand_index[normalized]
             return self._build_exact(input_index, raw, med_id, "exact_brand")
 
+        # 2b. verified alias index (supports multi-candidate ambiguity detection)
+        alias_targets = self.ref.alias_index.get(normalized)
+        if alias_targets:
+            if len(alias_targets) == 1:
+                return self._build_exact(input_index, raw, alias_targets[0], "exact_alias")
+            return ResolvedMedication(
+                input_index=input_index,
+                original_name=raw,
+                confidence=0.80,
+                candidates=[
+                    Candidate(
+                        med_id=mid,
+                        generic_name=self.ref.medications[mid].generic_name,
+                        raw_score=100.0,
+                        confidence=0.80,
+                    )
+                    for mid in alias_targets
+                    if mid in self.ref.medications
+                ],
+                ambiguity=True,
+                method="unresolved",
+            )
+
         # 3. fuzzy across generic + brand names
         candidates = self._fuzzy_candidates(normalized)
         if not candidates:

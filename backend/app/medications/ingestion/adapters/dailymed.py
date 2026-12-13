@@ -76,7 +76,7 @@ class DailyMedAdapter:
 
             claims = (
                 TerminologyClaim(
-                    terminology_system="dailymed_setid",
+                    terminology_system="dailymed_spl_setid",
                     terminology_code=setid,
                     target_scope="product",
                     display=title[:255],

@@ -20,6 +20,17 @@ from app.db.models.medication import (
     MedicationIngredientRow,
     MedicationManufacturerRow,
     MedicationProductRow,
+    ProductIngredientStrengthRow,
+)
+from app.medications.aliases import register_alias
+from app.medications.attributes import (
+    normalize_strength,
+    parse_strength_expression,
+    record_attribute_evidence,
+    resolve_dosage_form,
+    resolve_release_characteristic,
+    resolve_route,
+    seed_attribute_terminology,
 )
 from app.medications.terminology import register_terminology_mapping, seed_terminology_systems
 
@@ -385,6 +396,7 @@ def commit_import_batch(
 
     valid_count, rejected_count, conflict_count = _classify_staging_rows(db, batch, rows, version)
     seed_terminology_systems(db)
+    df_terms, route_terms, rel_terms = seed_attribute_terminology(db)
 
     # Preload lookups to avoid N+1 queries during batch commit.
     mfg_cache: dict[str, MedicationManufacturerRow] = {
@@ -411,7 +423,7 @@ def commit_import_batch(
     updated = 0
     skipped = 0
 
-    source_sys_code = "kaggle_az" if batch.source_name == "india_az_csv" else "local_internal"
+    source_sys_code = "az_india_csv_id" if batch.source_name == "india_az_csv" else "local_internal"
 
     for row in rows:
         if row.commit_action in ("rejected", "conflict"):
@@ -517,6 +529,20 @@ def commit_import_batch(
             prod_row = existing_prod
             updated += 1
         else:
+            is_inferred = batch.source_name == "india_az_csv"
+            df_res = resolve_dosage_form(norm.get("dosage_form"), inferred=is_inferred)
+            rt_res = resolve_route(norm.get("route"), inferred=is_inferred)
+            rel_res = resolve_release_characteristic(None, product_name_tokens=product_name)
+
+            df_term = df_terms.get(df_res.code)
+            rt_term = route_terms.get(rt_res.code)
+            rel_term = rel_terms.get(rel_res.code)
+            completeness = (
+                "complete"
+                if df_term is not None and rt_term is not None and rel_res.code != "unknown" and raw_ingredients
+                else "partial"
+            )
+
             prod_row = MedicationProductRow(
                 id=str(uuid4()),
                 concept_id=concept_row.id,
@@ -525,6 +551,10 @@ def commit_import_batch(
                 manufacturer=mfg_name[:255] if mfg_name else None,
                 manufacturer_id=mfg_row.id if mfg_row else None,
                 catalogue_version_id=version.id,
+                dosage_form_id=df_term.id if df_term else None,
+                route_id=rt_term.id if rt_term else None,
+                release_characteristic_id=rel_term.id if rel_term else None,
+                attribute_completeness_status=completeness,
                 packaging_description=norm.get("packaging_description"),
                 product_status=product_status,
                 is_brand=bool(norm.get("is_brand", True)),
@@ -533,6 +563,80 @@ def commit_import_batch(
             db.flush()
             products_by_source_id[row.source_record_id] = prod_row
             created += 1
+
+            # Record Phase 4.6 structured ingredient strengths & attribute evidence
+            seen_strength_ing_ids: set[str] = set()
+            for idx_ing, item in enumerate(raw_ingredients):
+                cname = str(item.get("canonical_name") or "").strip()
+                ing_row = ing_cache.get(_norm_key(cname))
+                if ing_row is None or ing_row.id in seen_strength_ing_ids:
+                    continue
+                seen_strength_ing_ids.add(ing_row.id)
+                parsed_str = parse_strength_expression(item.get("strength_text"))
+                norm_str = normalize_strength(parsed_str)
+                db.add(
+                    ProductIngredientStrengthRow(
+                        id=str(uuid4()),
+                        product_id=prod_row.id,
+                        ingredient_id=ing_row.id,
+                        sort_order=idx_ing,
+                        raw_strength_text=parsed_str.raw_text or None,
+                        raw_strength_value=parsed_str.raw_value,
+                        raw_strength_unit=parsed_str.raw_unit,
+                        normalized_strength_value=norm_str.normalized_value,
+                        normalized_strength_unit=norm_str.normalized_unit,
+                        denominator_value=parsed_str.denominator_value,
+                        denominator_unit=parsed_str.denominator_unit,
+                        normalized_concentration_value=norm_str.normalized_concentration_value,
+                        normalized_concentration_unit=norm_str.normalized_concentration_unit,
+                        strength_basis=parsed_str.strength_basis,
+                        is_concentration=parsed_str.is_concentration,
+                        verification_status=parsed_str.verification_status,
+                        source_name=batch.source_name,
+                        source_record_id=row.source_record_id,
+                    )
+                )
+
+            if norm.get("dosage_form"):
+                record_attribute_evidence(
+                    db,
+                    product_id=prod_row.id,
+                    attribute_name="dosage_form",
+                    raw_value=str(norm.get("dosage_form")),
+                    proposed_canonical_value=df_res.code,
+                    source_name=batch.source_name,
+                    source_record_id=row.source_record_id,
+                    mapping_method=df_res.mapping_method,
+                    verification_status=df_res.verification_status,
+                )
+            if norm.get("route"):
+                record_attribute_evidence(
+                    db,
+                    product_id=prod_row.id,
+                    attribute_name="route",
+                    raw_value=str(norm.get("route")),
+                    proposed_canonical_value=rt_res.code,
+                    source_name=batch.source_name,
+                    source_record_id=row.source_record_id,
+                    mapping_method=rt_res.mapping_method,
+                    verification_status=rt_res.verification_status,
+                )
+
+            # Register Phase 4.7 source alias (provisional, never auto-verified)
+            register_alias(
+                db,
+                alias_text=product_name,
+                alias_type="source_alias",
+                target_type="product",
+                target_id=prod_row.id,
+                source_name=batch.source_name,
+                source_record_id=row.source_record_id,
+                evidence_type="source_import",
+                verification_method="source_import",
+                verification_status="provisional",
+                approval_status="pending",
+                catalogue_version_id=version.id,
+            )
 
             register_terminology_mapping(
                 db,

@@ -153,11 +153,26 @@ class MedicationProductRow(UUIDPrimaryKeyMixin, CreatedAtMixin, Base):
     catalogue_version_id: Mapped[str | None] = mapped_column(
         GUID(), ForeignKey("medication_catalogue_versions.id", ondelete="RESTRICT"), nullable=True
     )
+    dosage_form_id: Mapped[str | None] = mapped_column(
+        GUID(), ForeignKey("dosage_form_terms.id", ondelete="RESTRICT"), nullable=True
+    )
+    route_id: Mapped[str | None] = mapped_column(
+        GUID(), ForeignKey("route_terms.id", ondelete="RESTRICT"), nullable=True
+    )
+    release_characteristic_id: Mapped[str | None] = mapped_column(
+        GUID(), ForeignKey("release_characteristic_terms.id", ondelete="RESTRICT"), nullable=True
+    )
+    attribute_completeness_status: Mapped[str] = mapped_column(
+        String(24), default="unknown", server_default="unknown", nullable=False
+    )
     packaging_description: Mapped[str | None] = mapped_column(Text, nullable=True)
     product_status: Mapped[str] = mapped_column(String(24), default="active", server_default="active", nullable=False)
     is_brand: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
 
     concept: Mapped[MedicationConceptRow] = relationship(back_populates="products")
+    ingredient_strengths: Mapped[list[ProductIngredientStrengthRow]] = relationship(
+        back_populates="product"
+    )
 
 
 class MedicationManufacturerRow(UUIDPrimaryKeyMixin, CreatedAtMixin, Base):
@@ -640,3 +655,270 @@ class CatalogueStagingRecordRow(UUIDPrimaryKeyMixin, CreatedAtMixin, Base):
     )
 
     batch: Mapped[CatalogueImportBatchRow] = relationship(back_populates="records")
+
+
+class DosageFormTermRow(UUIDPrimaryKeyMixin, CreatedAtMixin, Base):
+    """Controlled dosage-form terminology (Phase 4.6)."""
+
+    __tablename__ = "dosage_form_terms"
+    __table_args__ = (
+        UniqueConstraint("code", name="uq_dosage_form_terms_code"),
+        CheckConstraint(
+            "verification_status IN ('verified', 'provisional', 'conflicting', 'rejected')",
+            name="ck_dosage_form_terms_status",
+        ),
+    )
+
+    code: Mapped[str] = mapped_column(String(64), nullable=False)
+    canonical_name: Mapped[str] = mapped_column(String(128), nullable=False)
+    parent_code: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    synonyms_json: Mapped[str] = mapped_column(Text, default="[]", server_default="[]", nullable=False)
+    source_system: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    source_code: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    verification_status: Mapped[str] = mapped_column(
+        String(24), default="verified", server_default="verified", nullable=False
+    )
+    is_active: Mapped[bool] = mapped_column(Boolean, default=True, server_default="true", nullable=False)
+
+
+class RouteTermRow(UUIDPrimaryKeyMixin, CreatedAtMixin, Base):
+    """Controlled route-of-administration terminology (Phase 4.6)."""
+
+    __tablename__ = "route_terms"
+    __table_args__ = (
+        UniqueConstraint("code", name="uq_route_terms_code"),
+        CheckConstraint(
+            "verification_status IN ('verified', 'provisional', 'conflicting', 'rejected')",
+            name="ck_route_terms_status",
+        ),
+    )
+
+    code: Mapped[str] = mapped_column(String(64), nullable=False)
+    canonical_name: Mapped[str] = mapped_column(String(128), nullable=False)
+    synonyms_json: Mapped[str] = mapped_column(Text, default="[]", server_default="[]", nullable=False)
+    source_system: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    source_code: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    verification_status: Mapped[str] = mapped_column(
+        String(24), default="verified", server_default="verified", nullable=False
+    )
+    is_active: Mapped[bool] = mapped_column(Boolean, default=True, server_default="true", nullable=False)
+
+
+class ReleaseCharacteristicTermRow(UUIDPrimaryKeyMixin, CreatedAtMixin, Base):
+    """Controlled release-mechanism terminology (Phase 4.6)."""
+
+    __tablename__ = "release_characteristic_terms"
+    __table_args__ = (UniqueConstraint("code", name="uq_release_characteristic_terms_code"),)
+
+    code: Mapped[str] = mapped_column(String(64), nullable=False)
+    canonical_name: Mapped[str] = mapped_column(String(128), nullable=False)
+    synonyms_json: Mapped[str] = mapped_column(Text, default="[]", server_default="[]", nullable=False)
+    is_active: Mapped[bool] = mapped_column(Boolean, default=True, server_default="true", nullable=False)
+
+
+class ProductIngredientStrengthRow(UUIDPrimaryKeyMixin, CreatedAtMixin, Base):
+    """Typed, ingredient-specific strength and concentration record per product (Phase 4.6)."""
+
+    __tablename__ = "product_ingredient_strengths"
+    __table_args__ = (
+        UniqueConstraint("product_id", "ingredient_id", name="uq_product_ingredient_strength_pair"),
+        CheckConstraint(
+            "verification_status IN ('verified', 'provisional', 'missing', 'conflicting', 'unsupported', 'rejected')",
+            name="ck_product_ingredient_strength_status",
+        ),
+        Index("ix_product_ingredient_strengths_product", "product_id"),
+    )
+
+    product_id: Mapped[str] = mapped_column(
+        GUID(), ForeignKey("medication_products.id", ondelete="RESTRICT"), nullable=False
+    )
+    ingredient_id: Mapped[str] = mapped_column(
+        GUID(), ForeignKey("medication_ingredients.id", ondelete="RESTRICT"), nullable=False
+    )
+    sort_order: Mapped[int] = mapped_column(Integer, default=0, server_default="0", nullable=False)
+    raw_strength_text: Mapped[str | None] = mapped_column(String(128), nullable=True)
+    raw_strength_value: Mapped[Decimal | None] = mapped_column(Numeric(14, 6), nullable=True)
+    raw_strength_unit: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    normalized_strength_value: Mapped[Decimal | None] = mapped_column(Numeric(14, 6), nullable=True)
+    normalized_strength_unit: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    denominator_value: Mapped[Decimal | None] = mapped_column(Numeric(14, 6), nullable=True)
+    denominator_unit: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    normalized_concentration_value: Mapped[Decimal | None] = mapped_column(Numeric(14, 6), nullable=True)
+    normalized_concentration_unit: Mapped[str | None] = mapped_column(String(48), nullable=True)
+    strength_basis: Mapped[str] = mapped_column(
+        String(32), default="per_unit", server_default="per_unit", nullable=False
+    )
+    is_concentration: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false", nullable=False)
+    verification_status: Mapped[str] = mapped_column(
+        String(24), default="provisional", server_default="provisional", nullable=False
+    )
+    source_name: Mapped[str | None] = mapped_column(String(128), nullable=True)
+    source_record_id: Mapped[str | None] = mapped_column(String(128), nullable=True)
+
+    product: Mapped[MedicationProductRow] = relationship(back_populates="ingredient_strengths")
+    ingredient: Mapped[MedicationIngredientRow] = relationship()
+
+
+class ProductAttributeEvidenceRow(UUIDPrimaryKeyMixin, CreatedAtMixin, Base):
+    """Source provenance and conflict tracking for product attributes (Phase 4.6)."""
+
+    __tablename__ = "product_attribute_evidence"
+    __table_args__ = (
+        CheckConstraint(
+            "verification_status IN ('verified', 'provisional', 'missing', 'conflicting', 'unsupported', 'rejected')",
+            name="ck_product_attr_evidence_status",
+        ),
+        Index("ix_product_attr_evidence_product_attr", "product_id", "attribute_name"),
+    )
+
+    product_id: Mapped[str] = mapped_column(
+        GUID(), ForeignKey("medication_products.id", ondelete="RESTRICT"), nullable=False
+    )
+    attribute_name: Mapped[str] = mapped_column(String(64), nullable=False)
+    raw_value: Mapped[str | None] = mapped_column(Text, nullable=True)
+    proposed_canonical_value: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    source_name: Mapped[str] = mapped_column(String(128), nullable=False)
+    source_record_id: Mapped[str | None] = mapped_column(String(128), nullable=True)
+    mapping_method: Mapped[str] = mapped_column(
+        String(64), default="source_asserted", server_default="source_asserted", nullable=False
+    )
+    verification_status: Mapped[str] = mapped_column(
+        String(24), default="provisional", server_default="provisional", nullable=False
+    )
+    reviewed_by: Mapped[str | None] = mapped_column(
+        GUID(), ForeignKey("profiles.id", ondelete="SET NULL"), nullable=True
+    )
+    reviewed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    notes: Mapped[str | None] = mapped_column(Text, nullable=True)
+
+
+class MedicationAliasRow(UUIDPrimaryKeyMixin, CreatedAtMixin, Base):
+    """Traceable medication alias linked to an explicit canonical identity (Phase 4.7)."""
+
+    __tablename__ = "medication_aliases"
+    __table_args__ = (
+        CheckConstraint(
+            "(CASE WHEN ingredient_id IS NOT NULL THEN 1 ELSE 0 END + CASE WHEN concept_id IS NOT NULL THEN 1 ELSE 0 END + CASE WHEN product_id IS NOT NULL THEN 1 ELSE 0 END + CASE WHEN manufacturer_id IS NOT NULL THEN 1 ELSE 0 END + CASE WHEN dosage_form_id IS NOT NULL THEN 1 ELSE 0 END) = 1",
+            name="ck_medication_alias_exactly_one_target",
+        ),
+        CheckConstraint(
+            "target_type IN ('ingredient', 'concept', 'product', 'manufacturer', 'dosage_form')",
+            name="ck_medication_alias_target_type",
+        ),
+        CheckConstraint(
+            "alias_type IN ('generic_synonym', 'brand_alias', 'spelling_variant', 'abbreviation', 'regional_name', 'manufacturer_name', 'source_alias', 'curated_misspelling', 'historical_name')",
+            name="ck_medication_alias_type",
+        ),
+        CheckConstraint(
+            "verification_status IN ('verified', 'provisional', 'suggested', 'conflicting', 'rejected', 'retired', 'expired')",
+            name="ck_medication_alias_verification_status",
+        ),
+        CheckConstraint(
+            "approval_status IN ('approved', 'pending', 'rejected', 'retired')",
+            name="ck_medication_alias_approval_status",
+        ),
+        Index("ix_medication_aliases_normalized", "normalized_alias"),
+        Index("ix_medication_aliases_product", "product_id"),
+        Index("ix_medication_aliases_ingredient", "ingredient_id"),
+        Index("ix_medication_aliases_concept", "concept_id"),
+    )
+
+    alias_text: Mapped[str] = mapped_column(String(255), nullable=False)
+    normalized_alias: Mapped[str] = mapped_column(String(255), nullable=False)
+    alias_type: Mapped[str] = mapped_column(String(32), nullable=False)
+    target_type: Mapped[str] = mapped_column(String(24), nullable=False)
+    ingredient_id: Mapped[str | None] = mapped_column(
+        GUID(), ForeignKey("medication_ingredients.id", ondelete="RESTRICT"), nullable=True
+    )
+    concept_id: Mapped[str | None] = mapped_column(
+        GUID(), ForeignKey("medication_concepts.id", ondelete="RESTRICT"), nullable=True
+    )
+    product_id: Mapped[str | None] = mapped_column(
+        GUID(), ForeignKey("medication_products.id", ondelete="RESTRICT"), nullable=True
+    )
+    manufacturer_id: Mapped[str | None] = mapped_column(
+        GUID(), ForeignKey("medication_manufacturers.id", ondelete="RESTRICT"), nullable=True
+    )
+    dosage_form_id: Mapped[str | None] = mapped_column(
+        GUID(), ForeignKey("dosage_form_terms.id", ondelete="RESTRICT"), nullable=True
+    )
+    language_code: Mapped[str] = mapped_column(String(16), default="en", server_default="en", nullable=False)
+    region_code: Mapped[str | None] = mapped_column(String(16), nullable=True)
+    source_name: Mapped[str] = mapped_column(String(128), nullable=False)
+    source_record_id: Mapped[str | None] = mapped_column(String(128), nullable=True)
+    verification_status: Mapped[str] = mapped_column(
+        String(24), default="provisional", server_default="provisional", nullable=False
+    )
+    approval_status: Mapped[str] = mapped_column(
+        String(24), default="pending", server_default="pending", nullable=False
+    )
+    confidence: Mapped[float] = mapped_column(Float, default=1.0, server_default="1.0", nullable=False)
+    valid_from: Mapped[date | None] = mapped_column(Date, nullable=True)
+    valid_until: Mapped[date | None] = mapped_column(Date, nullable=True)
+    catalogue_version_id: Mapped[str | None] = mapped_column(
+        GUID(), ForeignKey("medication_catalogue_versions.id", ondelete="RESTRICT"), nullable=True
+    )
+    reviewed_by: Mapped[str | None] = mapped_column(
+        GUID(), ForeignKey("profiles.id", ondelete="SET NULL"), nullable=True
+    )
+    reviewed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    rejection_reason: Mapped[str | None] = mapped_column(Text, nullable=True)
+
+    evidence_records: Mapped[list[MedicationAliasEvidenceRow]] = relationship(back_populates="alias")
+
+
+class MedicationAliasEvidenceRow(UUIDPrimaryKeyMixin, CreatedAtMixin, Base):
+    """Traceable supporting evidence for a medication alias (Phase 4.7)."""
+
+    __tablename__ = "medication_alias_evidence"
+    __table_args__ = (Index("ix_medication_alias_evidence_alias", "alias_id"),)
+
+    alias_id: Mapped[str] = mapped_column(
+        GUID(), ForeignKey("medication_aliases.id", ondelete="RESTRICT"), nullable=False
+    )
+    evidence_type: Mapped[str] = mapped_column(String(64), nullable=False)
+    source_name: Mapped[str] = mapped_column(String(128), nullable=False)
+    source_record_id: Mapped[str | None] = mapped_column(String(128), nullable=True)
+    source_url: Mapped[str | None] = mapped_column(String(512), nullable=True)
+    evidence_value: Mapped[str | None] = mapped_column(Text, nullable=True)
+    verification_method: Mapped[str] = mapped_column(String(64), nullable=False)
+    confidence: Mapped[float] = mapped_column(Float, default=1.0, server_default="1.0", nullable=False)
+    reviewed_by: Mapped[str | None] = mapped_column(
+        GUID(), ForeignKey("profiles.id", ondelete="SET NULL"), nullable=True
+    )
+    notes: Mapped[str | None] = mapped_column(Text, nullable=True)
+
+    alias: Mapped[MedicationAliasRow] = relationship(back_populates="evidence_records")
+
+
+class MedicationAliasSuggestionRow(UUIDPrimaryKeyMixin, CreatedAtMixin, Base):
+    """Pending fuzzy/phonetic alias suggestions awaiting clinician review (Phase 4.7)."""
+
+    __tablename__ = "medication_alias_suggestions"
+    __table_args__ = (
+        CheckConstraint(
+            "review_status IN ('pending', 'approved', 'rejected')",
+            name="ck_medication_alias_suggestions_status",
+        ),
+        Index("ix_medication_alias_suggestions_norm", "normalized_alias"),
+    )
+
+    proposed_alias: Mapped[str] = mapped_column(String(255), nullable=False)
+    normalized_alias: Mapped[str] = mapped_column(String(255), nullable=False)
+    alias_type: Mapped[str] = mapped_column(String(32), default="spelling_variant", nullable=False)
+    target_type: Mapped[str] = mapped_column(String(24), nullable=False)
+    target_id: Mapped[str] = mapped_column(GUID(), nullable=False)
+    suggestion_method: Mapped[str] = mapped_column(String(64), nullable=False)
+    confidence: Mapped[float] = mapped_column(Float, nullable=False)
+    source_name: Mapped[str] = mapped_column(String(128), nullable=False)
+    review_status: Mapped[str] = mapped_column(
+        String(24), default="pending", server_default="pending", nullable=False
+    )
+    promoted_alias_id: Mapped[str | None] = mapped_column(
+        GUID(), ForeignKey("medication_aliases.id", ondelete="SET NULL"), nullable=True
+    )
+    reviewed_by: Mapped[str | None] = mapped_column(
+        GUID(), ForeignKey("profiles.id", ondelete="SET NULL"), nullable=True
+    )
+    reviewed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    rejection_reason: Mapped[str | None] = mapped_column(Text, nullable=True)

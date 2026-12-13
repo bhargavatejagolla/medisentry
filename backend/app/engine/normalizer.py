@@ -5,6 +5,7 @@ stripping dosage forms and embedded strength tokens (e.g. 'Brufen 400mg' -> 'bru
 """
 from __future__ import annotations
 
+from dataclasses import dataclass
 import re
 
 _DOSAGE_FORM_TOKENS = {
@@ -35,10 +36,61 @@ _DOSAGE_FORM_TOKENS = {
     "mr",
 }
 
+_RELEASE_TOKENS = {"sr", "er", "xr", "cr", "mr", "dr", "ec", "ir"}
+
+_CONCENTRATION_OR_STRENGTH_PATTERN = re.compile(
+    r"\b\d+(?:\.\d+)?\s*(?:mg|ml|mcg|g|iu|%|units?)\s*(?:/\s*\d*(?:\.\d+)?\s*(?:ml|l|mg|g))?\b",
+    re.IGNORECASE,
+)
+
 _STRENGTH_PATTERN = re.compile(
     r"\b\d+(?:\.\d+)?\s*(?:mg|ml|mcg|g|iu|%|units?)\b",
     re.IGNORECASE,
 )
+
+
+@dataclass(frozen=True, slots=True)
+class StructuredMedicationParse:
+    """Dual output from the single authoritative normalizer: search key + preserved attributes."""
+
+    raw_text: str
+    normalized_name: str
+    strength_text: str | None
+    dosage_form_tokens: tuple[str, ...]
+    release_tokens: tuple[str, ...]
+
+
+def parse_medication_input(raw: str) -> StructuredMedicationParse:
+    """Parse raw medication input into a search key without discarding formulation attributes."""
+    if not raw:
+        return StructuredMedicationParse("", "", None, (), ())
+
+    conc_match = _CONCENTRATION_OR_STRENGTH_PATTERN.search(raw)
+    strength_text = " ".join(conc_match.group(0).split()).strip() if conc_match else None
+
+    cleaned = raw.strip().lower().replace("&", " and ")
+    cleaned = _CONCENTRATION_OR_STRENGTH_PATTERN.sub(" ", cleaned)
+    cleaned = re.sub(r"[^\w\s]", " ", cleaned)
+    tokens = [t for t in cleaned.split() if t]
+
+    form_tokens: list[str] = []
+    release_tokens: list[str] = []
+    kept: list[str] = []
+    for tok in tokens:
+        if tok in _RELEASE_TOKENS:
+            release_tokens.append(tok)
+        elif tok in _DOSAGE_FORM_TOKENS:
+            form_tokens.append(tok)
+        else:
+            kept.append(tok)
+
+    return StructuredMedicationParse(
+        raw_text=raw,
+        normalized_name=" ".join(kept),
+        strength_text=strength_text,
+        dosage_form_tokens=tuple(form_tokens),
+        release_tokens=tuple(release_tokens),
+    )
 
 
 def extract_strength(raw: str) -> str | None:
