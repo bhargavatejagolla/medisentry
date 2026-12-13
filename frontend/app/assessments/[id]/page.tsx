@@ -71,6 +71,62 @@ export default function AssessmentPage() {
         {a.disclaimer}
       </div>
 
+      {a.clinical_context && (
+        <div className="rounded-[var(--radius-lg)] border border-[var(--border)] bg-[var(--surface)] p-4 text-xs">
+          <div className="font-semibold text-[var(--foreground)]">
+            Patient clinical context used at assessment time
+          </div>
+          <div className="mt-2 grid grid-cols-2 gap-2 text-[var(--foreground-muted)] md:grid-cols-4">
+            <div>
+              <strong className="text-[var(--foreground)]">Age:</strong>{" "}
+              {a.clinical_context.demographics.age ?? "Unknown"}
+            </div>
+            <div>
+              <strong className="text-[var(--foreground)]">eGFR:</strong>{" "}
+              {a.clinical_context.demographics.egfr ?? "Unknown"}
+            </div>
+            <div>
+              <strong className="text-[var(--foreground)]">Pregnancy:</strong>{" "}
+              {a.clinical_context.demographics.pregnancy_status.replaceAll("_", " ")}
+            </div>
+            <div>
+              <strong className="text-[var(--foreground)]">Allergy status:</strong>{" "}
+              {a.clinical_context.allergy_status.replaceAll("_", " ")}
+            </div>
+          </div>
+          {a.clinical_context.active_diagnoses.length > 0 && (
+            <div className="mt-2 text-[var(--foreground-muted)]">
+              <strong className="text-[var(--foreground)]">Active diagnoses:</strong>{" "}
+              {a.clinical_context.active_diagnoses.join(", ")}
+            </div>
+          )}
+          {(a.clinical_context.data_quality.missing_context.length > 0 ||
+            a.clinical_context.data_quality.stale_observations.length > 0 ||
+            a.clinical_context.data_quality.contradictory_information.length > 0) && (
+            <div className="mt-3 space-y-1 rounded-[var(--radius-sm)] border border-[var(--border)] bg-[var(--surface-1)] p-2.5 text-[var(--foreground-muted)]">
+              {a.clinical_context.data_quality.missing_context.length > 0 && (
+                <div>
+                  <strong className="text-[var(--foreground)]">Missing context:</strong>{" "}
+                  {a.clinical_context.data_quality.missing_context.join(", ")}
+                </div>
+              )}
+              {a.clinical_context.data_quality.stale_observations.length > 0 && (
+                <div>
+                  <strong className="text-[var(--foreground)]">Stale observations:</strong>{" "}
+                  {a.clinical_context.data_quality.stale_observations.join("; ")}
+                </div>
+              )}
+              {a.clinical_context.data_quality.contradictory_information.length > 0 && (
+                <div>
+                  <strong className="text-[var(--foreground)]">Contradictory data:</strong>{" "}
+                  {a.clinical_context.data_quality.contradictory_information.join("; ")}
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+      )}
+
       <div>
         <h2 className="type-h2 mb-2">Prioritized alerts</h2>
         {a.alerts.length === 0 ? (

@@ -11,6 +11,7 @@ from sqlalchemy import func, or_, select, text
 from sqlalchemy.orm import Session, selectinload
 
 from ..authorization.permissions import AuthorizationContext
+from ..clinical.context import build_clinical_patient_context
 from ..clinical.duplicates import evaluate_duplicate_therapies
 from ..clinical.interactions import evaluate_ingredient_interactions, expand_patient_medications
 from ..db.models import (AlertReviewRow, AlertRow, AssessmentMedicationSnapshotRow, AssessmentRow, AuditEventRow, ClinicalEvidenceRow, ClinicalObservationRow, MedicationReconciliationSessionRow, PatientAccessRow, PatientAllergyRow, PatientCareTeamRow, PatientConditionRow, PatientEncounterRow, PatientIdentifierRow, PatientMedicationRow, PatientRow)
@@ -102,11 +103,13 @@ def _serialize_alert(row: AlertRow) -> dict[str, Any]:
 
 def _serialize_assessment(row: AssessmentRow) -> dict[str, Any]:
     sorted_alerts = sorted(row.alerts, key=lambda a: a.score, reverse=True)
+    summary_obj = json.loads(row.summary_json)
     return {
         "id": row.id,
         "patient_id": row.patient_id,
         "reference_version": row.reference_version,
-        "summary": json.loads(row.summary_json),
+        "summary": summary_obj,
+        "clinical_context": summary_obj.get("clinical_context"),
         "unresolved_medications": json.loads(row.unresolved_json),
         "polypharmacy_review": (
             json.loads(row.polypharmacy_json) if row.polypharmacy_json else None
@@ -564,7 +567,8 @@ def run_and_persist_assessment(
         )
         db.add(alert_row)
 
-    # Phase 5.1-5.3: Evaluate governed ingredient-level interactions and advanced duplicate therapies
+    # Phase 5.1-5.4: Clinical context, governed DDI, and duplicate therapy intelligence
+    clinical_ctx = build_clinical_patient_context(db, patient_row)
     expanded = expand_patient_medications(db, list(patient_row.medications))
     gov_findings = evaluate_ingredient_interactions(db, expanded)
     dup_findings = evaluate_duplicate_therapies(db, expanded, med_rows=list(patient_row.medications))
@@ -730,6 +734,23 @@ def run_and_persist_assessment(
     s_dict["moderate"] = sum(1 for a in persisted_alerts if a.severity == "moderate")
     s_dict["low"] = sum(1 for a in persisted_alerts if a.severity == "low")
     s_dict["review_recommended"] = sum(1 for a in persisted_alerts if a.uncertainty)
+    s_dict["clinical_context"] = {
+        "demographics": {
+            "age": clinical_ctx.demographics.age,
+            "weight_kg": clinical_ctx.demographics.weight_kg,
+            "egfr": clinical_ctx.demographics.egfr,
+            "pregnant": clinical_ctx.demographics.pregnant,
+            "pregnancy_status": clinical_ctx.demographics.pregnancy_status,
+        },
+        "allergy_status": clinical_ctx.allergy_status,
+        "active_diagnoses": [d.condition_name for d in clinical_ctx.active_diagnoses],
+        "data_quality": {
+            "missing_context": list(clinical_ctx.data_quality.missing_context),
+            "stale_observations": list(clinical_ctx.data_quality.stale_observations),
+            "contradictory_information": list(clinical_ctx.data_quality.contradictory_information),
+        },
+        "context_built_at": clinical_ctx.context_built_at,
+    }
     assessment_row.summary_json = json.dumps(s_dict)
 
     db.commit()

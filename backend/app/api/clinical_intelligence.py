@@ -5,9 +5,12 @@ from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from pydantic import BaseModel, ConfigDict, Field
-from sqlalchemy.orm import Session
+from sqlalchemy import select
+from sqlalchemy.orm import Session, selectinload
 
+from ..authorization.patient_access import patient_access_exists
 from ..authorization.permissions import AuthorizationContext, bind_rls_context, require_permission
+from ..clinical.context import build_clinical_patient_context
 from ..clinical.contracts import ExpandedMedication
 from ..clinical.duplicates import evaluate_duplicate_therapies
 from ..clinical.evidence import (
@@ -22,6 +25,7 @@ from ..clinical.evidence import (
 )
 from ..clinical.interactions import evaluate_ingredient_interactions, expand_patient_medications
 from ..db.models.medication import PatientMedicationRow
+from ..db.models.patient import PatientRow
 from ..db.session import get_db
 
 router = APIRouter(prefix="/clinical", tags=["clinical-intelligence"])
@@ -273,3 +277,29 @@ def evaluate_duplicates(
             "same-class therapy may still be clinically intentional. Clinician decides."
         ),
     }
+
+
+@router.get("/patients/{patient_id}/context")
+def get_patient_clinical_context(
+    patient_id: str,
+    context: AuthorizationContext = Depends(require_permission("patient.read")),
+    db: Session = Depends(get_db),
+) -> dict[str, Any]:
+    bind_rls_context(db, context, "patient.read")
+    patient = db.scalar(
+        select(PatientRow)
+        .options(
+            selectinload(PatientRow.conditions),
+            selectinload(PatientRow.allergies),
+            selectinload(PatientRow.observations),
+            selectinload(PatientRow.medications),
+        )
+        .where(
+            PatientRow.id == patient_id,
+            PatientRow.organization_id == str(context.organization_id),
+            patient_access_exists(context, PatientRow.id, "read"),
+        )
+    )
+    if patient is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Patient not found.")
+    return build_clinical_patient_context(db, patient).to_dict()

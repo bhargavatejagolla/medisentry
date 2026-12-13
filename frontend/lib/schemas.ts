@@ -166,11 +166,30 @@ export const PolypharmacyReviewSchema = z.object({
   disclaimer: z.string(),
 });
 
+export const ClinicalContextSnapshotSchema = z.object({
+  demographics: z.object({
+    age: z.number().nullable(),
+    weight_kg: z.number().nullable(),
+    egfr: z.number().nullable(),
+    pregnant: z.boolean(),
+    pregnancy_status: z.string(),
+  }),
+  allergy_status: z.string(),
+  active_diagnoses: z.array(z.string()),
+  data_quality: z.object({
+    missing_context: z.array(z.string()),
+    stale_observations: z.array(z.string()),
+    contradictory_information: z.array(z.string()),
+  }),
+  context_built_at: z.string(),
+});
+
 export const AssessmentSchema = z.object({
   id: z.string(),
   patient_id: z.string(),
   reference_version: z.string(),
   summary: AssessmentSummarySchema,
+  clinical_context: ClinicalContextSnapshotSchema.nullable().optional(),
   unresolved_medications: z.array(z.unknown()),
   polypharmacy_review: PolypharmacyReviewSchema.nullable().optional(),
   created_at: z.string().nullable(),
