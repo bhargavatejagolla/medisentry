@@ -2,7 +2,9 @@ import { z } from "zod";
 import { createClient } from "@/lib/supabase/client";
 import { getActiveOrganizationId } from "@/lib/active-organization";
 import {
+  AlertReviewHistoryItemSchema,
   AliasSuggestionSchema,
+  AssessmentComparisonSchema,
   AssessmentHistoryItemSchema,
   AssessmentSchema,
   CatalogueResolutionResponseSchema,
@@ -236,21 +238,32 @@ export const api = {
 
   reviewAlert: (
     alertId: string,
-    action: "acknowledge" | "escalate" | "dismiss",
-    reason?: string
+    action: "acknowledge" | "escalate" | "dismiss" | "resolve" | "reopen",
+    reason?: string,
+    note?: string
   ) =>
     req(
       `/alerts/${alertId}/review`,
       z.object({
         id: z.string(),
+        previous_status: z.string().optional(),
         review_status: z.string(),
         review_reason: z.string().nullable(),
         reviewed_at: z.string().nullable(),
       }),
       {
         method: "POST",
-        body: JSON.stringify({ action, reason }),
+        body: JSON.stringify({ action, reason, note }),
       }
+    ),
+
+  getAlertReviewHistory: (alertId: string) =>
+    req(`/alerts/${alertId}/reviews`, z.array(AlertReviewHistoryItemSchema)),
+
+  compareAssessments: (baselineId: string, currentId: string) =>
+    req(
+      `/assessments/compare?baseline_id=${encodeURIComponent(baselineId)}&current_id=${encodeURIComponent(currentId)}`,
+      AssessmentComparisonSchema
     ),
 
   searchCatalogueMedications: (

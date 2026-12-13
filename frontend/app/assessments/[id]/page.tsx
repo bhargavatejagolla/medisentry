@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 import { useParams } from "next/navigation";
@@ -14,11 +15,24 @@ import { ErrorPanel } from "@/components/feedback/error-panel";
 export default function AssessmentPage() {
   const params = useParams<{ id: string }>();
   const id = params?.id;
+  const [compareBaselineId, setCompareBaselineId] = useState<string>("");
 
   const q = useQuery({
     queryKey: queryKeys.assessments.detail(id ?? ""),
     queryFn: () => api.getAssessment(id!),
     enabled: !!id,
+  });
+
+  const historyQ = useQuery({
+    queryKey: ["patient-history-for-compare", q.data?.patient_id ?? ""],
+    queryFn: () => api.history(q.data!.patient_id),
+    enabled: !!q.data?.patient_id,
+  });
+
+  const compareQ = useQuery({
+    queryKey: ["assessment-compare", compareBaselineId, id ?? ""],
+    queryFn: () => api.compareAssessments(compareBaselineId, id!),
+    enabled: !!compareBaselineId && !!id && compareBaselineId !== id,
   });
 
   if (q.isLoading) return <DetailSkeleton />;
@@ -157,6 +171,76 @@ export default function AssessmentPage() {
           <div className="mt-2 text-[11px] text-[var(--foreground-muted)]">
             {a.summary.polypharmacy_intelligence.disclaimer}
           </div>
+        </div>
+      )}
+
+      {a.alerts.length > 0 && (
+        <div className="rounded-[var(--radius-lg)] border border-[var(--border)] bg-[var(--surface)] p-4 text-xs">
+          <div className="font-semibold text-[var(--foreground)]">
+            Supported medication & risk relationships ({a.alerts.length} rule-backed edges)
+          </div>
+          <div className="mt-2.5 flex flex-wrap gap-2">
+            {a.alerts.map((al) => (
+              <div
+                key={`rel-${al.id}`}
+                className="rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--surface-1)] px-3 py-2"
+              >
+                <span className="font-medium text-[var(--foreground)]">
+                  {al.med_names.join(" ↔ ")}
+                </span>{" "}
+                <span className="text-[var(--foreground-muted)]">
+                  — {al.issue_type} ({al.severity}, {al.rule_id})
+                </span>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {historyQ.data && historyQ.data.filter((h) => h.id !== a.id).length > 0 && (
+        <div className="rounded-[var(--radius-lg)] border border-[var(--border)] bg-[var(--surface)] p-4 text-xs">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="font-semibold text-[var(--foreground)]">
+              Compare with prior assessment
+            </div>
+            <select
+              aria-label="Select baseline assessment to compare"
+              value={compareBaselineId}
+              onChange={(e) => setCompareBaselineId(e.target.value)}
+              className="h-8 rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--surface-1)] px-2 text-xs text-[var(--foreground)]"
+            >
+              <option value="">Select prior assessment…</option>
+              {historyQ.data
+                .filter((h) => h.id !== a.id)
+                .map((h) => (
+                  <option key={h.id} value={h.id}>
+                    {h.id.slice(0, 8)} · {h.created_at ? new Date(h.created_at).toLocaleString() : "unknown date"} ({h.summary.total_alerts} alerts)
+                  </option>
+                ))}
+            </select>
+          </div>
+          {compareQ.data && (
+            <div className="mt-3 grid grid-cols-1 gap-2 text-[var(--foreground-muted)] md:grid-cols-3">
+              <div className="rounded-[var(--radius-sm)] border border-[var(--border)] bg-[var(--surface-1)] p-2.5">
+                <strong className="text-[var(--foreground)]">New findings:</strong>{" "}
+                {compareQ.data.new_findings.length}
+                {compareQ.data.medications_added.length > 0 && (
+                  <div className="mt-1">Meds added: {compareQ.data.medications_added.join(", ")}</div>
+                )}
+              </div>
+              <div className="rounded-[var(--radius-sm)] border border-[var(--border)] bg-[var(--surface-1)] p-2.5">
+                <strong className="text-[var(--foreground)]">Resolved findings:</strong>{" "}
+                {compareQ.data.resolved_findings.length}
+                {compareQ.data.medications_removed.length > 0 && (
+                  <div className="mt-1">Meds removed: {compareQ.data.medications_removed.join(", ")}</div>
+                )}
+              </div>
+              <div className="rounded-[var(--radius-sm)] border border-[var(--border)] bg-[var(--surface-1)] p-2.5">
+                <strong className="text-[var(--foreground)]">Persistent findings:</strong>{" "}
+                {compareQ.data.persistent_findings.length}
+              </div>
+            </div>
+          )}
         </div>
       )}
 

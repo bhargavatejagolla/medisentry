@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.orm import Session
 
 from ..authorization.patient_access import require_patient_access
@@ -49,6 +49,19 @@ def patient_assessment_history(
     return assessment_service.get_patient_history(db, patient_id, context)
 
 
+@router.get("/compare")
+def compare_assessments(
+    baseline_id: str = Query(..., min_length=1),
+    current_id: str = Query(..., min_length=1),
+    context: AuthorizationContext = Depends(require_permission("assessment.read")),
+    db: Session = Depends(get_db),
+) -> dict[str, Any]:
+    diff = assessment_service.compare_assessments(db, baseline_id, current_id, context)
+    if diff is None:
+        raise HTTPException(status_code=404, detail="One or both assessments not found")
+    return diff
+
+
 @router.get("/{assessment_id}")
 def get_assessment(
     assessment_id: str,
@@ -59,3 +72,27 @@ def get_assessment(
     if assessment is None:
         raise HTTPException(status_code=404, detail="Assessment not found")
     return assessment
+
+
+@router.get("/{assessment_id}/findings")
+def get_assessment_findings(
+    assessment_id: str,
+    context: AuthorizationContext = Depends(require_permission("assessment.read")),
+    db: Session = Depends(get_db),
+) -> list[dict[str, Any]]:
+    assessment = assessment_service.get_assessment(db, assessment_id, context)
+    if assessment is None:
+        raise HTTPException(status_code=404, detail="Assessment not found")
+    return list(assessment["alerts"])
+
+
+@router.get("/{assessment_id}/evidence")
+def get_assessment_evidence(
+    assessment_id: str,
+    context: AuthorizationContext = Depends(require_permission("assessment.read")),
+    db: Session = Depends(get_db),
+) -> list[dict[str, Any]]:
+    evidence = assessment_service.get_assessment_evidence(db, assessment_id, context)
+    if evidence is None:
+        raise HTTPException(status_code=404, detail="Assessment not found")
+    return evidence

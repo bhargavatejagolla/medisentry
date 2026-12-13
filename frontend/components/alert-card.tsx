@@ -24,6 +24,8 @@ const issueBadgeClass: Record<string, string> = {
   interaction: "bg-purple-700 text-white",
   renal: "bg-blue-600 text-white",
   contraindication: "bg-pink-700 text-white",
+  allergy: "bg-red-700 text-white",
+  pregnancy: "bg-purple-700 text-white",
   duplicate: "bg-green-700 text-white",
   polypharmacy: "bg-gray-700 text-white",
 };
@@ -40,10 +42,13 @@ export function AlertCard({
   const [dismissOpen, setDismissOpen] = useState(false);
   const [reason, setReason] = useState("");
   const [reasonError, setReasonError] = useState("");
+  const [expanded, setExpanded] = useState(false);
+  const [historyItems, setHistoryItems] = useState<Array<{ id: string; decision: string; reason?: string | null; occurred_at?: string | null }> | null>(null);
+  const [historyLoading, setHistoryLoading] = useState(false);
 
   const review = useMutation({
     mutationFn: (payload: {
-      action: "acknowledge" | "escalate" | "dismiss";
+      action: "acknowledge" | "escalate" | "dismiss" | "resolve" | "reopen";
       reason?: string;
     }) => api.reviewAlert(alert.id, payload.action, payload.reason),
     onSuccess: (res) => {
@@ -52,6 +57,7 @@ export function AlertCard({
       setDismissOpen(false);
       setReason("");
       setReasonError("");
+      setHistoryItems(null);
       toast({
         tone: "success",
         title: `Alert ${res.review_status}`,
@@ -162,7 +168,7 @@ export function AlertCard({
         )}
       </div>
 
-      {!reviewed && (
+      {!reviewed ? (
         <div className="mt-3 flex flex-wrap gap-2">
           <Button
             size="sm"
@@ -182,12 +188,98 @@ export function AlertCard({
           </Button>
           <Button
             size="sm"
+            variant="secondary"
+            onClick={() => review.mutate({ action: "resolve" })}
+            disabled={review.isPending}
+          >
+            Resolve
+          </Button>
+          <Button
+            size="sm"
             variant="outline"
             onClick={() => setDismissOpen(true)}
             disabled={review.isPending}
           >
             Dismiss
           </Button>
+          <Button
+            size="sm"
+            variant="ghost"
+            onClick={() => {
+              const next = !expanded;
+              setExpanded(next);
+              if (next && historyItems === null && !historyLoading) {
+                setHistoryLoading(true);
+                api.getAlertReviewHistory(alert.id).then(setHistoryItems).catch(() => setHistoryItems([])).finally(() => setHistoryLoading(false));
+              }
+            }}
+          >
+            {expanded ? "Hide details" : "Explain & history"}
+          </Button>
+        </div>
+      ) : (
+        <div className="mt-3 flex flex-wrap gap-2">
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={() => review.mutate({ action: "reopen" })}
+            disabled={review.isPending}
+          >
+            Reopen
+          </Button>
+          <Button
+            size="sm"
+            variant="ghost"
+            onClick={() => {
+              const next = !expanded;
+              setExpanded(next);
+              if (next && historyItems === null && !historyLoading) {
+                setHistoryLoading(true);
+                api.getAlertReviewHistory(alert.id).then(setHistoryItems).catch(() => setHistoryItems([])).finally(() => setHistoryLoading(false));
+              }
+            }}
+          >
+            {expanded ? "Hide details" : "Explain & history"}
+          </Button>
+        </div>
+      )}
+
+      {expanded && (
+        <div className="mt-3 space-y-2 rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--surface-1)] p-3 text-xs text-[var(--foreground-muted)]">
+          {typeof alert.reasoning?.summary === "string" && (
+            <div>
+              <strong className="text-[var(--foreground)]">Clinical reasoning:</strong>{" "}
+              {alert.reasoning.summary}
+            </div>
+          )}
+          {Boolean(alert.reasoning?.priority_dimensions) && (
+            <div>
+              <strong className="text-[var(--foreground)]">Priority policy:</strong>{" "}
+              {String((alert.reasoning.priority_dimensions as Record<string, unknown>).priority_tier ?? "")} ·{" "}
+              urgency {String((alert.reasoning.priority_dimensions as Record<string, unknown>).urgency ?? "")} ·{" "}
+              {String((alert.reasoning.priority_dimensions as Record<string, unknown>).policy_rationale ?? "")}
+            </div>
+          )}
+          <div>
+            <strong className="text-[var(--foreground)]">Patient context snapshot:</strong>{" "}
+            {JSON.stringify(alert.patient_context_used)}
+          </div>
+          <div>
+            <strong className="text-[var(--foreground)]">Review history:</strong>{" "}
+            {historyLoading ? (
+              "Loading…"
+            ) : !historyItems || historyItems.length === 0 ? (
+              "No prior review transitions recorded."
+            ) : (
+              <ul className="mt-1 space-y-1">
+                {historyItems.map((h) => (
+                  <li key={h.id}>
+                    {h.decision} {h.reason ? `(${h.reason})` : ""} — {h.occurred_at ? new Date(h.occurred_at).toLocaleString() : ""}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
         </div>
       )}
 

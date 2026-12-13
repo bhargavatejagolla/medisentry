@@ -476,6 +476,26 @@ export const RenalEvaluationResponseSchema = z.object({
   disclaimer: z.string(),
 });
 
+export const AlertReviewHistoryItemSchema = z.object({
+  id: z.string(),
+  alert_id: z.string(),
+  reviewer_id: z.string().nullable().optional(),
+  decision: z.string(),
+  reason: z.string().nullable().optional(),
+  occurred_at: z.string().nullable().optional(),
+});
+
+export const AssessmentComparisonSchema = z.object({
+  baseline_id: z.string(),
+  current_id: z.string(),
+  patient_id: z.string(),
+  new_findings: z.array(AlertSchema),
+  resolved_findings: z.array(AlertSchema),
+  persistent_findings: z.array(AlertSchema),
+  medications_added: z.array(z.string()),
+  medications_removed: z.array(z.string()),
+});
+
 export type ClinicalSource = z.infer<typeof ClinicalSourceSchema>;
 export type ClinicalEvidence = z.infer<typeof ClinicalEvidenceSchema>;
 export type ExpandedMedication = z.infer<typeof ExpandedMedicationSchema>;

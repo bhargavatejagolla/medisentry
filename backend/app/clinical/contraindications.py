@@ -18,12 +18,9 @@ _FREQ_MULTIPLIER: dict[str, float] = {
     "qid": 4.0, "four times daily": 4.0,
 }
 
-# Explicit class/cross-reactivity maps
+# Explicit class/cross-reactivity maps (only clinically established relationships)
 _ALLERGY_CLASS_MEMBERS: dict[str, tuple[str, ...]] = {
     "penicillin": ("penicillin", "amoxicillin", "ampicillin", "piperacillin", "cloxacillin"),
-    "nsaid": ("ibuprofen", "diclofenac", "naproxen", "ketorolac", "aceclofenac", "aspirin"),
-    "aspirin": ("aspirin", "ibuprofen", "diclofenac", "naproxen"),
-    "statin": ("atorvastatin", "simvastatin", "rosuvastatin"),
 }
 _CROSS_REACTIVITY: dict[str, tuple[tuple[str, ...], str]] = {
     "penicillin": (
@@ -33,6 +30,10 @@ _CROSS_REACTIVITY: dict[str, tuple[tuple[str, ...], str]] = {
     "amoxicillin": (
         ("cephalexin", "cefixime", "ceftriaxone", "cefuroxime"),
         "Beta-lactam cross-reactivity risk with aminopenicillin allergy; verify reaction severity before use.",
+    ),
+    "aspirin": (
+        ("ibuprofen", "diclofenac", "naproxen", "ketorolac"),
+        "Potential COX-1 NSAID cross-sensitivity in patients with aspirin-exacerbated respiratory disease or urticaria; verify reaction phenotype.",
     ),
 }
 

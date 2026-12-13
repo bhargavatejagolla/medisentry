@@ -16,17 +16,22 @@ def score_finding_dimensions(
     ev_quality = (
         finding.evidence_records[0].evidence_quality
         if finding.evidence_records
-        else ("contextual" if finding.domain in ("allergy", "pregnancy", "renal", "condition") else "moderate")
+        else str(finding.metadata.get("evidence_quality") or "curated_guideline")
     )
 
+    is_ctx_missing = bool(finding.metadata.get("context_missing") or "missing" in finding.rule_code.lower())
     has_stale_or_conflict = bool(
         context.data_quality.stale_observations or context.data_quality.contradictory_information
     )
     has_missing = bool(context.data_quality.missing_context)
     context_completeness = (
-        "stale_or_conflicting"
-        if has_stale_or_conflict
-        else ("partial" if has_missing else "complete")
+        "missing_required_context"
+        if is_ctx_missing
+        else (
+            "stale_or_conflicting"
+            if has_stale_or_conflict
+            else ("partial" if has_missing else "complete")
+        )
     )
 
     if finding.metadata.get("context_missing") or "missing" in finding.rule_code.lower():

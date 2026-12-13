@@ -782,6 +782,8 @@ _ACTION_STATUS = {
     "acknowledge": "acknowledged",
     "escalate": "escalated",
     "dismiss": "dismissed",
+    "resolve": "resolved",
+    "reopen": "open",
 }
 
 
@@ -791,6 +793,8 @@ def review_alert(
     action: str,
     reason: str | None = None,
     context: AuthorizationContext | None = None,
+    *,
+    note: str | None = None,
 ) -> dict[str, Any] | None:
     stmt = select(AlertRow).where(AlertRow.id == alert_id)
     if context is not None:
@@ -810,15 +814,24 @@ def review_alert(
     if action == "dismiss" and not (reason and reason.strip()):
         raise ValueError("Reason is required when dismissing an alert.")
 
+    prev_status = row.review_status
+    clean_reason = reason.strip() if reason and reason.strip() else None
+    clean_note = note.strip() if note and note.strip() else None
+    combined_reason = (
+        f"{clean_reason} | Note: {clean_note}"
+        if (clean_reason and clean_note)
+        else (clean_reason or clean_note)
+    )
+
     row.review_status = status
-    row.review_reason = reason.strip() if reason else None
+    row.review_reason = combined_reason
     row.reviewed_at = datetime.now(UTC)
     if context is not None:
         db.add(AlertReviewRow(
             alert_id=row.id,
             reviewer_id=str(context.user_id),
             decision=action,
-            reason=row.review_reason,
+            reason=combined_reason,
             occurred_at=row.reviewed_at,
         ))
         db.add(AuditEventRow(
@@ -828,7 +841,18 @@ def review_alert(
             action="review",
             target_type="alert",
             target_id=row.id,
-            details_json=json.dumps({"decision": status, "reason": row.review_reason}),
+            details_json=json.dumps(
+                {
+                    "action": action,
+                    "previous_status": prev_status,
+                    "new_status": status,
+                    "reason": clean_reason,
+                    "note": clean_note,
+                    "assessment_id": row.assessment_id,
+                    "rule_id": row.rule_id,
+                    "reference_version": row.reference_version,
+                }
+            ),
         ))
     db.commit()
     if context is not None:
@@ -838,7 +862,126 @@ def review_alert(
 
     return {
         "id": row.id,
+        "previous_status": prev_status,
         "review_status": row.review_status,
         "review_reason": row.review_reason,
         "reviewed_at": row.reviewed_at.isoformat() if row.reviewed_at else None,
+    }
+
+
+def get_alert_review_history(
+    db: Session,
+    alert_id: str,
+    context: AuthorizationContext | None = None,
+) -> list[dict[str, Any]] | None:
+    stmt = select(AlertRow).where(AlertRow.id == alert_id)
+    if context is not None:
+        from ..authorization.patient_access import patient_access_exists
+        stmt = stmt.join(AssessmentRow, AssessmentRow.id == AlertRow.assessment_id).join(
+            PatientRow, PatientRow.id == AssessmentRow.patient_id
+        ).where(
+            PatientRow.organization_id == str(context.organization_id),
+            patient_access_exists(context, PatientRow.id, "read"),
+        )
+    alert = db.scalar(stmt)
+    if alert is None:
+        return None
+    reviews = list(
+        db.scalars(
+            select(AlertReviewRow)
+            .where(AlertReviewRow.alert_id == alert_id)
+            .order_by(AlertReviewRow.occurred_at.asc())
+        ).all()
+    )
+    return [
+        {
+            "id": r.id,
+            "alert_id": r.alert_id,
+            "reviewer_id": r.reviewer_id,
+            "decision": r.decision,
+            "reason": r.reason,
+            "occurred_at": r.occurred_at.isoformat() if r.occurred_at else None,
+        }
+        for r in reviews
+    ]
+
+
+def get_assessment_evidence(
+    db: Session,
+    assessment_id: str,
+    context: AuthorizationContext | None = None,
+) -> list[dict[str, Any]] | None:
+    assessment = get_assessment(db, assessment_id, context)
+    if assessment is None:
+        return None
+    rows = list(
+        db.scalars(
+            select(ClinicalEvidenceRow)
+            .where(ClinicalEvidenceRow.assessment_id == assessment_id)
+            .order_by(ClinicalEvidenceRow.created_at.asc())
+        ).all()
+    )
+    return [
+        {
+            "id": ev.id,
+            "assessment_id": ev.assessment_id,
+            "alert_id": ev.alert_id,
+            "evidence_type": ev.evidence_type,
+            "source_name": ev.source_name,
+            "source_version": ev.source_version,
+            "locator": ev.locator,
+            "summary_text": ev.summary_text,
+            "payload": json.loads(ev.payload_json or "{}"),
+        }
+        for ev in rows
+    ]
+
+
+def compare_assessments(
+    db: Session,
+    baseline_id: str,
+    current_id: str,
+    context: AuthorizationContext | None = None,
+) -> dict[str, Any] | None:
+    base = get_assessment(db, baseline_id, context)
+    curr = get_assessment(db, current_id, context)
+    if base is None or curr is None:
+        return None
+
+    def _sig(a: dict[str, Any]) -> tuple[str, str, tuple[str, ...]]:
+        return (
+            str(a.get("issue_type")),
+            str(a.get("rule_id")),
+            tuple(sorted(str(n).lower() for n in a.get("med_names", []))),
+        )
+
+    base_map = {_sig(a): a for a in base["alerts"]}
+    curr_map = {_sig(a): a for a in curr["alerts"]}
+
+    new_findings = [a for k, a in curr_map.items() if k not in base_map]
+    resolved_findings = [a for k, a in base_map.items() if k not in curr_map]
+    persistent_findings = [a for k, a in curr_map.items() if k in base_map]
+
+    base_snaps = {
+        s.original_name.strip().lower()
+        for s in db.scalars(
+            select(AssessmentMedicationSnapshotRow).where(AssessmentMedicationSnapshotRow.assessment_id == baseline_id)
+        ).all()
+    }
+    curr_snaps = {
+        s.original_name.strip().lower()
+        for s in db.scalars(
+            select(AssessmentMedicationSnapshotRow).where(AssessmentMedicationSnapshotRow.assessment_id == current_id)
+        ).all()
+    }
+
+    return {
+        "baseline_id": baseline_id,
+        "current_id": current_id,
+        "patient_id": curr["patient_id"],
+        "new_findings": new_findings,
+        "resolved_findings": resolved_findings,
+        "persistent_findings": persistent_findings,
+        "medications_added": sorted(curr_snaps - base_snaps),
+        "medications_removed": sorted(base_snaps - curr_snaps),
     }
