@@ -186,13 +186,14 @@ class PatientMedicationRow(UUIDPrimaryKeyMixin, TimestampMixin, Base):
     source_record: Mapped[MedicationSourceRow | None] = relationship()
 
 
-class MedicationReconciliationSessionRow(UUIDPrimaryKeyMixin, CreatedAtMixin, Base):
+class MedicationReconciliationSessionRow(UUIDPrimaryKeyMixin, TimestampMixin, Base):
     __tablename__ = "medication_reconciliation_sessions"
     __table_args__ = (
         CheckConstraint(
             "status IN ('draft', 'in_progress', 'needs_review', 'completed', 'cancelled')",
             name="ck_recon_session_status",
         ),
+        Index("ix_recon_sessions_patient_status", "patient_id", "status", "created_at"),
     )
 
     organization_id: Mapped[str | None] = mapped_column(
@@ -215,6 +216,8 @@ class MedicationReconciliationSessionRow(UUIDPrimaryKeyMixin, CreatedAtMixin, Ba
         Boolean, default=False, nullable=False
     )
     limitations: Mapped[str | None] = mapped_column(Text, nullable=True)
+    source_label: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    reconciliation_notes: Mapped[str | None] = mapped_column(Text, nullable=True)
     completed_at: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True), nullable=True
     )
@@ -224,7 +227,7 @@ class MedicationReconciliationSessionRow(UUIDPrimaryKeyMixin, CreatedAtMixin, Ba
     )
 
 
-class MedicationReconciliationItemRow(UUIDPrimaryKeyMixin, CreatedAtMixin, Base):
+class MedicationReconciliationItemRow(UUIDPrimaryKeyMixin, TimestampMixin, Base):
     __tablename__ = "medication_reconciliation_items"
     __table_args__ = (
         CheckConstraint(
@@ -239,6 +242,9 @@ class MedicationReconciliationItemRow(UUIDPrimaryKeyMixin, CreatedAtMixin, Base)
             "decision IN ('unreviewed', 'continue', 'start', 'stop', 'change', 'duplicate', 'not_taking', 'unable_to_verify')",
             name="ck_recon_item_decision",
         ),
+        CheckConstraint("reported_status IN ('active', 'discontinued', 'on_hold', 'unknown', 'historical')", name="ck_recon_item_reported_status"),
+        CheckConstraint("medication_kind IN ('prescribed', 'reported', 'administered', 'unknown')", name="ck_recon_item_medication_kind"),
+        Index("ix_recon_items_session_decision", "session_id", "decision"),
     )
 
     session_id: Mapped[str] = mapped_column(
@@ -256,7 +262,25 @@ class MedicationReconciliationItemRow(UUIDPrimaryKeyMixin, CreatedAtMixin, Base)
         GUID(), ForeignKey("medication_concepts.id", ondelete="SET NULL"), nullable=True
     )
     reported_name: Mapped[str] = mapped_column(String(255), nullable=False)
+    strength: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    dose: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    route: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    frequency: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    reported_status: Mapped[str] = mapped_column(String(32), default="unknown", nullable=False)
+    medication_kind: Mapped[str] = mapped_column(String(32), default="reported", nullable=False)
+    source_type: Mapped[str] = mapped_column(String(64), default="patient_report", nullable=False)
+    source_label: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    prescribed_by: Mapped[str | None] = mapped_column(
+        GUID(), ForeignKey("profiles.id", ondelete="SET NULL"), nullable=True
+    )
+    start_date: Mapped[date | None] = mapped_column(Date, nullable=True)
+    end_date: Mapped[date | None] = mapped_column(Date, nullable=True)
+    effective_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     dose_details: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    duplicate_of_item_id: Mapped[str | None] = mapped_column(
+        GUID(), ForeignKey("medication_reconciliation_items.id", ondelete="SET NULL"), nullable=True
+    )
+    reviewed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     match_status: Mapped[str] = mapped_column(
         String(32), default="unmatched", nullable=False
     )

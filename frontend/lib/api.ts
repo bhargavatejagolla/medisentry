@@ -140,6 +140,22 @@ export const api = {
     req(`/patients/${patientId}/medications/${medicationId}/discontinue?reason=${encodeURIComponent(reason)}`, z.record(z.unknown()), { method: "POST" }),
   getPatientMedicationHistory: (patientId: string, medicationId: string) =>
     req(`/patients/${patientId}/medications/${medicationId}/history`, z.array(z.record(z.unknown()))),
+  listMedicationReconciliations: (patientId: string) =>
+    req(`/patients/${patientId}/reconciliations`, z.array(z.record(z.unknown()))),
+  createMedicationReconciliation: (patientId: string, payload: Record<string, unknown>) =>
+    req(`/patients/${patientId}/reconciliations`, z.record(z.unknown()), { method: "POST", body: JSON.stringify(payload) }),
+  getMedicationReconciliation: (patientId: string, sessionId: string) =>
+    req(`/patients/${patientId}/reconciliations/${sessionId}`, z.record(z.unknown())),
+  updateMedicationReconciliation: (patientId: string, sessionId: string, payload: Record<string, unknown>) =>
+    req(`/patients/${patientId}/reconciliations/${sessionId}`, z.record(z.unknown()), { method: "PATCH", body: JSON.stringify(payload) }),
+  addMedicationReconciliationItem: (patientId: string, sessionId: string, payload: Record<string, unknown>) =>
+    req(`/patients/${patientId}/reconciliations/${sessionId}/items`, z.record(z.unknown()), { method: "POST", body: JSON.stringify(payload) }),
+  importMedicationReconciliationItems: (patientId: string, sessionId: string, items: Record<string, unknown>[]) =>
+    req(`/patients/${patientId}/reconciliations/${sessionId}/items/import`, z.array(z.record(z.unknown())), { method: "POST", body: JSON.stringify({ items }) }),
+  reviewMedicationReconciliationItem: (patientId: string, sessionId: string, itemId: string, payload: Record<string, unknown>) =>
+    req(`/patients/${patientId}/reconciliations/${sessionId}/items/${itemId}`, z.record(z.unknown()), { method: "PATCH", body: JSON.stringify(payload) }),
+  completeMedicationReconciliation: (patientId: string, sessionId: string, payload: Record<string, unknown>) =>
+    req(`/patients/${patientId}/reconciliations/${sessionId}/complete`, z.record(z.unknown()), { method: "POST", body: JSON.stringify(payload) }),
 
   getPatientClinicalContext: (patientId: string) =>
     req(`/patients/${patientId}/clinical-context`, z.object({
