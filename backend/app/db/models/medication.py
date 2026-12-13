@@ -12,6 +12,7 @@ from sqlalchemy import (
     Float,
     ForeignKey,
     Index,
+    Integer,
     Numeric,
     String,
     Text,
@@ -551,3 +552,91 @@ class MedicationAdministrationRow(UUIDPrimaryKeyMixin, Base):
     )
     status: Mapped[str] = mapped_column(String(32), default="given", nullable=False)
     notes: Mapped[str | None] = mapped_column(Text, nullable=True)
+
+
+class CatalogueImportBatchRow(UUIDPrimaryKeyMixin, CreatedAtMixin, Base):
+    """Tracks one staged reference-data import run with validation and commit counts."""
+
+    __tablename__ = "catalogue_import_batches"
+    __table_args__ = (
+        CheckConstraint(
+            "status IN ('pending', 'staged', 'validated', 'previewed', 'dry_run', 'committed', 'failed')",
+            name="ck_catalogue_import_batches_status",
+        ),
+        Index("ix_catalogue_import_batches_source", "source_name", "created_at"),
+        Index("ix_catalogue_import_batches_version", "catalogue_version_id"),
+    )
+
+    catalogue_version_id: Mapped[str | None] = mapped_column(
+        GUID(), ForeignKey("medication_catalogue_versions.id", ondelete="RESTRICT"), nullable=True
+    )
+    source_name: Mapped[str] = mapped_column(String(128), nullable=False)
+    source_release: Mapped[str | None] = mapped_column(String(128), nullable=True)
+    source_uri: Mapped[str | None] = mapped_column(Text, nullable=True)
+    checksum_sha256: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    status: Mapped[str] = mapped_column(String(24), default="pending", server_default="pending", nullable=False)
+    dry_run: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false", nullable=False)
+    total_rows: Mapped[int] = mapped_column(Integer, default=0, server_default="0", nullable=False)
+    valid_rows: Mapped[int] = mapped_column(Integer, default=0, server_default="0", nullable=False)
+    rejected_rows: Mapped[int] = mapped_column(Integer, default=0, server_default="0", nullable=False)
+    conflict_rows: Mapped[int] = mapped_column(Integer, default=0, server_default="0", nullable=False)
+    created_entities: Mapped[int] = mapped_column(Integer, default=0, server_default="0", nullable=False)
+    updated_entities: Mapped[int] = mapped_column(Integer, default=0, server_default="0", nullable=False)
+    skipped_entities: Mapped[int] = mapped_column(Integer, default=0, server_default="0", nullable=False)
+    summary_json: Mapped[str] = mapped_column(Text, default="{}", server_default="{}", nullable=False)
+    error_message: Mapped[str | None] = mapped_column(Text, nullable=True)
+    started_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utcnow, server_default=func.now(), nullable=False
+    )
+    completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    initiated_by: Mapped[str | None] = mapped_column(
+        GUID(), ForeignKey("profiles.id", ondelete="SET NULL"), nullable=True
+    )
+
+    records: Mapped[list[CatalogueStagingRecordRow]] = relationship(
+        back_populates="batch", cascade="all, delete-orphan"
+    )
+
+
+class CatalogueStagingRecordRow(UUIDPrimaryKeyMixin, CreatedAtMixin, Base):
+    """Individual staged row from an external source prior to draft catalogue commit."""
+
+    __tablename__ = "catalogue_staging_records"
+    __table_args__ = (
+        CheckConstraint(
+            "validation_status IN ('pending', 'valid', 'rejected', 'conflict')",
+            name="ck_catalogue_staging_validation_status",
+        ),
+        CheckConstraint(
+            "commit_action IN ('pending', 'insert', 'update', 'skip', 'conflict', 'rejected')",
+            name="ck_catalogue_staging_commit_action",
+        ),
+        Index("ix_catalogue_staging_batch_row", "batch_id", "row_number"),
+        Index("ix_catalogue_staging_batch_status", "batch_id", "validation_status"),
+        Index("ix_catalogue_staging_source_id", "source_record_id"),
+    )
+
+    batch_id: Mapped[str] = mapped_column(
+        GUID(), ForeignKey("catalogue_import_batches.id", ondelete="CASCADE"), nullable=False
+    )
+    row_number: Mapped[int] = mapped_column(Integer, nullable=False)
+    source_record_id: Mapped[str] = mapped_column(String(128), nullable=False)
+    record_checksum: Mapped[str] = mapped_column(String(64), nullable=False)
+    raw_payload_json: Mapped[str] = mapped_column(Text, nullable=False)
+    normalized_payload_json: Mapped[str | None] = mapped_column(Text, nullable=True)
+    validation_status: Mapped[str] = mapped_column(
+        String(24), default="pending", server_default="pending", nullable=False
+    )
+    commit_action: Mapped[str] = mapped_column(
+        String(24), default="pending", server_default="pending", nullable=False
+    )
+    validation_errors_json: Mapped[str] = mapped_column(Text, default="[]", server_default="[]", nullable=False)
+    conflict_details_json: Mapped[str | None] = mapped_column(Text, nullable=True)
+    target_product_id: Mapped[str | None] = mapped_column(
+        GUID(), ForeignKey("medication_products.id", ondelete="SET NULL"), nullable=True
+    )
+    target_concept_id: Mapped[str | None] = mapped_column(
+        GUID(), ForeignKey("medication_concepts.id", ondelete="SET NULL"), nullable=True
+    )
+
+    batch: Mapped[CatalogueImportBatchRow] = relationship(back_populates="records")

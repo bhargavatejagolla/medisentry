@@ -26,6 +26,12 @@ class Settings(BaseSettings):
     supabase_secret_key: str = ""
     storage_max_upload_bytes: int = Field(default=10 * 1024 * 1024, ge=1024, le=10 * 1024 * 1024)
     storage_signed_url_seconds: int = Field(default=120, ge=30, le=300)
+    drugsetu_base_url: str = "https://api.drugsetu.in/v1"
+    drugsetu_api_key: str = ""
+    openfda_base_url: str = "https://api.fda.gov/drug"
+    openfda_api_key: str = ""
+    dailymed_base_url: str = "https://dailymed.nlm.nih.gov/dailymed/services/v2"
+    ingestion_http_timeout_seconds: float = Field(default=10.0, ge=1.0, le=60.0)
 
 
 @lru_cache

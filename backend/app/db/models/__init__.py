@@ -10,6 +10,8 @@ from .identity import (
     RoleRow,
 )
 from .medication import (
+    CatalogueImportBatchRow,
+    CatalogueStagingRecordRow,
     MedicationAdministrationRow,
     MedicationCatalogueVersionRow,
     MedicationChangeRow,
@@ -53,6 +55,8 @@ __all__ = [
     "AssessmentRow",
     "AuditEventRow",
     "Base",
+    "CatalogueImportBatchRow",
+    "CatalogueStagingRecordRow",
     "ClinicalEvidenceRow",
     "ClinicalObservationRow",
     "MedicationAdministrationRow",
