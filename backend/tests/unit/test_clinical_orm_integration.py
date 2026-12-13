@@ -43,7 +43,7 @@ def _mem_session() -> Session:
 
 def test_mappers_configure_and_create_33_tables() -> None:
     configure_mappers()
-    assert len(Base.metadata.tables) == 49
+    assert len(Base.metadata.tables) == 50
 
 
 def test_postgres_and_sqlite_ddl_compile() -> None:

@@ -2,11 +2,14 @@ import { z } from "zod";
 import { createClient } from "@/lib/supabase/client";
 import { getActiveOrganizationId } from "@/lib/active-organization";
 import {
+  AliasSuggestionSchema,
   AssessmentHistoryItemSchema,
   AssessmentSchema,
   CatalogueResolutionResponseSchema,
   CatalogueSearchResponseSchema,
+  CatalogueVersionSchema,
   DashboardSummarySchema,
+  IdentityReviewSchema,
   PatientCreate,
   PatientSchema,
 } from "./schemas";
@@ -245,10 +248,68 @@ export const api = {
       }
     ),
 
-  searchCatalogueMedications: (q: string, limit = 20, includeLiveLookup = false) =>
-    req(
-      `/medications/search?q=${encodeURIComponent(q)}&limit=${limit}&include_live_lookup=${includeLiveLookup}`,
+  searchCatalogueMedications: (
+    q: string,
+    limit = 20,
+    includeLiveLookup = false,
+    catalogueVersionId?: string
+  ) => {
+    const versionParam = catalogueVersionId
+      ? `&catalogue_version_id=${encodeURIComponent(catalogueVersionId)}`
+      : "";
+    return req(
+      `/medications/search?q=${encodeURIComponent(q)}&limit=${limit}&include_live_lookup=${includeLiveLookup}${versionParam}`,
       CatalogueSearchResponseSchema
+    );
+  },
+
+  getCatalogueMedication: (productId: string) =>
+    req(`/medications/${encodeURIComponent(productId)}`, z.record(z.unknown())),
+
+  listCatalogueVersions: () =>
+    req(`/medications/governance/versions`, z.array(CatalogueVersionSchema)),
+
+  listAliasSuggestions: (reviewStatus = "pending") =>
+    req(
+      `/medications/aliases/suggestions?review_status=${encodeURIComponent(reviewStatus)}`,
+      z.array(AliasSuggestionSchema)
+    ),
+
+  approveAliasSuggestion: (suggestionId: string, catalogueVersionId?: string) =>
+    req(
+      `/medications/aliases/suggestions/${encodeURIComponent(suggestionId)}/approve${catalogueVersionId ? `?catalogue_version_id=${encodeURIComponent(catalogueVersionId)}` : ""}`,
+      z.record(z.unknown()),
+      { method: "POST" }
+    ),
+
+  rejectAliasSuggestion: (suggestionId: string, rejectionReason: string) =>
+    req(
+      `/medications/aliases/suggestions/${encodeURIComponent(suggestionId)}/reject`,
+      z.record(z.unknown()),
+      { method: "POST", body: JSON.stringify({ rejection_reason: rejectionReason }) }
+    ),
+
+  submitIdentityReview: (payload: {
+    raw_input: string;
+    decision: "confirmed" | "rejected" | "needs_review";
+    target_type?: "product" | "concept" | "ingredient";
+    target_id?: string;
+    catalogue_version_id?: string | null;
+    patient_id?: string;
+    patient_medication_id?: string;
+    resolver_outcome?: string;
+    confidence?: number;
+    reason?: string;
+  }) =>
+    req(`/medications/reviews`, z.record(z.unknown()), {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+
+  listIdentityReviews: (patientId?: string) =>
+    req(
+      `/medications/reviews${patientId ? `?patient_id=${encodeURIComponent(patientId)}` : ""}`,
+      z.array(IdentityReviewSchema)
     ),
 
   resolveCatalogueMedication: (medicationName: string, catalogueVersionId?: string) =>

@@ -235,10 +235,50 @@ export type DashboardSummary = z.infer<typeof DashboardSummarySchema>;
 export const CatalogueSearchResponseSchema = z.object({
   query: z.string(),
   normalized_query: z.string(),
+  catalogue_version_id: z.string().nullable().optional(),
   total: z.number(),
   items: z.array(z.record(z.unknown())),
+  concepts: z.array(z.record(z.unknown())).optional(),
+  ingredients: z.array(z.record(z.unknown())).optional(),
   supplementary_matches: z.array(z.record(z.unknown())).optional(),
   live_lookup: z.record(z.unknown()).nullable().optional(),
+});
+
+export const CatalogueVersionSchema = z.object({
+  id: z.string(),
+  version_tag: z.string(),
+  source_name: z.string(),
+  source_release: z.string().nullable(),
+  status: z.string(),
+  is_active: z.boolean(),
+});
+
+export const IdentityReviewSchema = z.object({
+  id: z.string(),
+  patient_id: z.string().nullable(),
+  patient_medication_id: z.string().nullable(),
+  raw_input: z.string(),
+  decision: z.string(),
+  target_type: z.string().nullable(),
+  target_id: z.string().nullable(),
+  catalogue_version_id: z.string().nullable(),
+  resolver_outcome: z.string().nullable(),
+  confidence: z.number().nullable(),
+  reason: z.string().nullable(),
+  reviewed_by: z.string().nullable(),
+  reviewed_at: z.string(),
+});
+
+export const AliasSuggestionSchema = z.object({
+  id: z.string(),
+  proposed_alias: z.string(),
+  normalized_alias: z.string(),
+  alias_type: z.string(),
+  target_type: z.string(),
+  target_id: z.string(),
+  suggestion_method: z.string(),
+  confidence: z.number(),
+  review_status: z.string(),
 });
 
 export const CatalogueResolutionResponseSchema = z.object({

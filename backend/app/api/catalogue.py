@@ -8,6 +8,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from ..authorization.patient_access import require_patient_access
 from ..authorization.permissions import AuthorizationContext, bind_rls_context, require_permission
 from ..db.models.medication import MedicationAliasSuggestionRow
 from ..db.session import get_db
@@ -19,6 +20,11 @@ from ..medications.governance import (
     CatalogueGovernanceError,
     list_catalogue_versions,
     publish_catalogue_version,
+)
+from ..medications.identity_review import (
+    IdentityReviewError,
+    list_identity_reviews,
+    submit_identity_review,
 )
 from ..medications.resolver import ResolverInput, resolve_medication_against_catalogue
 from ..medications.search import (
@@ -51,6 +57,79 @@ class CompareProductsRequest(BaseModel):
 class RejectAliasSuggestionRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
     rejection_reason: str = Field(min_length=2, max_length=500)
+
+
+class IdentityReviewRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    raw_input: str = Field(min_length=1, max_length=255)
+    decision: str = Field(pattern="^(confirmed|rejected|needs_review)$")
+    target_type: str | None = Field(default=None, pattern="^(product|concept|ingredient)$")
+    target_id: str | None = Field(default=None, max_length=64)
+    catalogue_version_id: str | None = Field(default=None, max_length=64)
+    patient_id: str | None = Field(default=None, max_length=64)
+    patient_medication_id: str | None = Field(default=None, max_length=64)
+    resolver_outcome: str | None = Field(default=None, max_length=32)
+    confidence: float | None = Field(default=None, ge=0.0, le=1.0)
+    reason: str | None = Field(default=None, max_length=1000)
+
+
+@router.get("/reviews")
+def get_identity_reviews(
+    patient_id: str | None = Query(default=None),
+    limit: int = Query(default=50, ge=1, le=200),
+    context: AuthorizationContext = Depends(require_permission("patient.read")),
+    db: Session = Depends(get_db),
+) -> list[dict[str, Any]]:
+    bind_rls_context(db, context, "patient.read")
+    if patient_id is not None:
+        require_patient_access(db, context, patient_id, "read")
+    return list_identity_reviews(
+        db,
+        organization_id=str(context.organization_id),
+        patient_id=patient_id,
+        limit=limit,
+    )
+
+
+@router.post("/reviews", status_code=status.HTTP_201_CREATED)
+def create_identity_review(
+    body: IdentityReviewRequest,
+    context: AuthorizationContext = Depends(require_permission("patient.write")),
+    db: Session = Depends(get_db),
+) -> dict[str, Any]:
+    bind_rls_context(db, context, "patient.write")
+    if body.patient_id is not None:
+        require_patient_access(db, context, body.patient_id, "write")
+    try:
+        review = submit_identity_review(
+            db,
+            organization_id=str(context.organization_id),
+            reviewed_by=str(context.user_id),
+            raw_input=body.raw_input,
+            decision=body.decision,
+            target_type=body.target_type,
+            target_id=body.target_id,
+            catalogue_version_id=body.catalogue_version_id,
+            patient_id=body.patient_id,
+            patient_medication_id=body.patient_medication_id,
+            resolver_outcome=body.resolver_outcome,
+            confidence=body.confidence,
+            reason=body.reason,
+        )
+        db.commit()
+    except IdentityReviewError as exc:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
+    return {
+        "id": review.id,
+        "decision": review.decision,
+        "target_type": review.target_type,
+        "target_id": review.target_id,
+        "patient_id": review.patient_id,
+        "patient_medication_id": review.patient_medication_id,
+        "catalogue_version_id": review.catalogue_version_id,
+        "reviewed_by": review.reviewed_by,
+        "reviewed_at": review.reviewed_at.isoformat(),
+    }
 
 
 @router.get("/governance/versions")
@@ -160,6 +239,7 @@ def search_medications(
     q: str = Query(min_length=1, max_length=200),
     limit: int = Query(default=20, ge=1, le=100),
     offset: int = Query(default=0, ge=0),
+    catalogue_version_id: str | None = Query(default=None),
     include_live_lookup: bool = Query(default=False),
     context: AuthorizationContext = Depends(require_permission("patient.read")),
     db: Session = Depends(get_db),
@@ -170,6 +250,7 @@ def search_medications(
         q,
         limit=limit,
         offset=offset,
+        catalogue_version_id=catalogue_version_id,
         include_live_lookup=include_live_lookup,
     )
 

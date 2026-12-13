@@ -68,17 +68,21 @@ def search_medication_catalogue(
     *,
     limit: int = 20,
     offset: int = 0,
+    catalogue_version_id: str | None = None,
     include_live_lookup: bool = False,
 ) -> dict[str, Any]:
-    """Two-stage indexed search across canonical products, verified aliases, and supplementary 248K profiles."""
+    """Two-stage indexed search across canonical products, concepts, ingredients, verified aliases, and supplementary 248K profiles."""
     parsed = parse_medication_input(query)
     norm = parsed.normalized_name or query.strip().lower()
     if not norm:
         return {
             "query": query,
             "normalized_query": "",
+            "catalogue_version_id": catalogue_version_id,
             "total": 0,
             "items": [],
+            "concepts": [],
+            "ingredients": [],
             "supplementary_matches": [],
             "live_lookup": None,
         }
@@ -87,7 +91,12 @@ def search_medication_catalogue(
     like_contains = f"%{norm}%"
 
     # Stage 1a: Exact & verified alias product IDs
-    alias_hits = search_aliases(db, query, include_unverified=False)
+    alias_hits = search_aliases(
+        db,
+        query,
+        catalogue_version_id=catalogue_version_id,
+        include_unverified=False,
+    )
     alias_product_ids = [c.target_id for c in alias_hits.candidates if c.target_type == "product"]
 
     # Stage 1b: Indexed product search (exact -> prefix -> substring)
@@ -103,17 +112,22 @@ def search_medication_catalogue(
     if alias_product_ids:
         filters.append(MedicationProductRow.id.in_(alias_product_ids))
 
+    prod_stmt = (
+        select(MedicationProductRow)
+        .options(
+            joinedload(MedicationProductRow.concept),
+            joinedload(MedicationProductRow.ingredient_strengths).joinedload(
+                ProductIngredientStrengthRow.ingredient
+            ),
+        )
+        .where(or_(*filters))
+    )
+    if catalogue_version_id is not None:
+        prod_stmt = prod_stmt.where(MedicationProductRow.catalogue_version_id == catalogue_version_id)
+
     products = list(
         db.scalars(
-            select(MedicationProductRow)
-            .options(
-                joinedload(MedicationProductRow.concept),
-                joinedload(MedicationProductRow.ingredient_strengths).joinedload(
-                    ProductIngredientStrengthRow.ingredient
-                ),
-            )
-            .where(or_(*filters))
-            .order_by(rank_expr, MedicationProductRow.product_name)
+            prod_stmt.order_by(rank_expr, MedicationProductRow.product_name)
             .offset(offset)
             .limit(limit)
         )
@@ -193,16 +207,61 @@ def search_medication_catalogue(
             ],
         }
 
+    # Stage 1b-2: Unified concept & ingredient matches
+    concept_stmt = select(MedicationConceptRow).where(
+        or_(
+            MedicationConceptRow.normalized_name.like(like_contains),
+            func.lower(MedicationConceptRow.concept_name).like(f"%{query.strip().lower()}%"),
+        )
+    )
+    if catalogue_version_id is not None:
+        concept_stmt = concept_stmt.where(MedicationConceptRow.catalogue_version_id == catalogue_version_id)
+    concepts = [
+        {
+            "concept_id": c.id,
+            "concept_name": c.concept_name,
+            "strength_text": c.strength_text,
+            "dosage_form": c.dosage_form,
+            "route": c.route,
+            "catalogue_version_id": c.catalogue_version_id,
+        }
+        for c in db.scalars(concept_stmt.limit(min(limit, 10))).all()
+    ]
+
+    ingredients = [
+        {
+            "ingredient_id": ing.id,
+            "canonical_name": ing.canonical_name,
+            "drug_class": ing.drug_class,
+            "renal_adjustment_flag": ing.renal_adjustment_flag,
+            "pregnancy_category": ing.pregnancy_category,
+        }
+        for ing in db.scalars(
+            select(MedicationIngredientRow)
+            .where(
+                or_(
+                    MedicationIngredientRow.normalized_name.like(like_contains),
+                    func.lower(MedicationIngredientRow.canonical_name).like(f"%{query.strip().lower()}%"),
+                )
+            )
+            .limit(min(limit, 10))
+        ).all()
+    ]
+
     return {
         "query": query,
         "normalized_query": norm,
+        "catalogue_version_id": catalogue_version_id,
         "parsed_attributes": {
             "strength_text": parsed.strength_text,
             "dosage_form_tokens": list(parsed.dosage_form_tokens),
+            "route_tokens": list(parsed.route_tokens),
             "release_tokens": list(parsed.release_tokens),
         },
         "total": len(items),
         "items": items,
+        "concepts": concepts,
+        "ingredients": ingredients,
         "supplementary_matches": supp_items,
         "live_lookup": live_lookup_payload,
     }

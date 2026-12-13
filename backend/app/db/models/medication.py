@@ -991,3 +991,47 @@ class MedicationSupplementaryProfileRow(UUIDPrimaryKeyMixin, CreatedAtMixin, Bas
         server_default="Supplementary information only; substitute names are unverified candidates and not clinically approved substitutions.",
         nullable=False,
     )
+
+
+class MedicationIdentityReviewRow(UUIDPrimaryKeyMixin, CreatedAtMixin, Base):
+    """Persistent clinician decision log for medication identity reviews (Phase 4.11)."""
+
+    __tablename__ = "medication_identity_reviews"
+    __table_args__ = (
+        CheckConstraint(
+            "decision IN ('confirmed', 'rejected', 'needs_review')",
+            name="ck_medication_identity_review_decision",
+        ),
+        CheckConstraint(
+            "target_type IS NULL OR target_type IN ('product', 'concept', 'ingredient')",
+            name="ck_medication_identity_review_target_type",
+        ),
+        Index("ix_medication_identity_reviews_org", "organization_id", "reviewed_at"),
+        Index("ix_medication_identity_reviews_patient", "patient_id", "reviewed_at"),
+    )
+
+    organization_id: Mapped[str | None] = mapped_column(
+        GUID(), ForeignKey("organizations.id", ondelete="RESTRICT"), nullable=True
+    )
+    patient_id: Mapped[str | None] = mapped_column(
+        GUID(), ForeignKey("patients.id", ondelete="RESTRICT"), nullable=True
+    )
+    patient_medication_id: Mapped[str | None] = mapped_column(
+        GUID(), ForeignKey("patient_medications.id", ondelete="RESTRICT"), nullable=True
+    )
+    raw_input: Mapped[str] = mapped_column(String(255), nullable=False)
+    decision: Mapped[str] = mapped_column(String(24), nullable=False)
+    target_type: Mapped[str | None] = mapped_column(String(24), nullable=True)
+    target_id: Mapped[str | None] = mapped_column(GUID(), nullable=True)
+    catalogue_version_id: Mapped[str | None] = mapped_column(
+        GUID(), ForeignKey("medication_catalogue_versions.id", ondelete="RESTRICT"), nullable=True
+    )
+    resolver_outcome: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    confidence: Mapped[float | None] = mapped_column(Float, nullable=True)
+    reason: Mapped[str | None] = mapped_column(Text, nullable=True)
+    reviewed_by: Mapped[str | None] = mapped_column(
+        GUID(), ForeignKey("profiles.id", ondelete="SET NULL"), nullable=True
+    )
+    reviewed_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utcnow, server_default=func.now(), nullable=False
+    )

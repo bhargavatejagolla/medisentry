@@ -50,8 +50,7 @@ export const NAV_SECTIONS: NavSection[] = [
         label: "Medications",
         href: "/medications",
         icon: Pill,
-        available: false,
-        badge: "Planned",
+        available: true,
       },
       {
         id: "safety",
@@ -123,6 +122,15 @@ export function getRouteMeta(pathname: string): {
     return {
       title: "Overview",
       breadcrumbs: [{ label: "MediSentry", href: "/" }, { label: "Overview" }],
+    };
+  }
+  if (pathname === "/medications") {
+    return {
+      title: "Medication Intelligence",
+      breadcrumbs: [
+        { label: "MediSentry", href: "/" },
+        { label: "Medication Intelligence" },
+      ],
     };
   }
   if (pathname === "/patients") {
