@@ -161,6 +161,44 @@ class ClinicalFinding:
 
 
 @dataclass(frozen=True, slots=True)
+class PriorityDimensions:
+    """Six independent explainable prioritization dimensions (Phase 5.8)."""
+
+    clinical_severity: str  # high | moderate | low
+    evidence_quality: str  # high | moderate | low | expert_consensus | contextual
+    patient_applicability: str  # direct | conditional | context_missing
+    identity_confidence: float
+    context_completeness: str  # complete | partial | stale_or_conflicting
+    urgency: str  # immediate | prompt | routine | verify_context
+    priority_tier: str  # P1_critical | P2_high_review | P3_moderate | P4_advisory
+    priority_score: float
+    policy_rationale: str
+
+
+@dataclass(frozen=True, slots=True)
+class UnifiedClinicalFinding:
+    """Common finding contract across all MediSentry clinical evaluators (Phase 5.9)."""
+
+    finding_id: str
+    domain: str  # interaction | duplicate | renal | allergy | pregnancy | age_weight | condition | polypharmacy
+    issue_type: str  # interaction | duplicate | renal | contraindication | allergy | pregnancy | polypharmacy
+    severity: str
+    rule_code: str
+    rule_version: str
+    title: str
+    explanation: str
+    suggested_action: str
+    limitations: str
+    involved_medication_names: tuple[str, ...]
+    involved_medication_ids: tuple[str, ...]
+    identity_confidence: float
+    uncertainty: bool
+    dimensions: PriorityDimensions | None = None
+    evidence_records: list[ClinicalEvidenceSpec] = field(default_factory=list)
+    metadata: dict[str, Any] = field(default_factory=dict)
+
+
+@dataclass(frozen=True, slots=True)
 class RuleExecutionTrace:
     rule_code: str
     rule_version: str
@@ -168,3 +206,5 @@ class RuleExecutionTrace:
     evidence_ids: tuple[str, ...]
     triggered: bool
     executed_at: datetime
+    domain: str = "clinical"
+    skipped_reason: str | None = None

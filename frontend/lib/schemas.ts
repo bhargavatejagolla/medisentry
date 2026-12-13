@@ -13,6 +13,8 @@ export const IssueTypeSchema = z.enum([
   "duplicate",
   "renal",
   "contraindication",
+  "allergy",
+  "pregnancy",
   "polypharmacy",
 ]);
 
@@ -38,6 +40,24 @@ export const AssessmentSummarySchema = z.object({
   low: z.number(),
   review_recommended: z.number(),
   unresolved_medications: z.number(),
+  polypharmacy_intelligence: z
+    .object({
+      active_medication_count: z.number(),
+      therapeutic_class_count: z.number(),
+      is_polypharmacy: z.boolean(),
+      is_hyper_polypharmacy: z.boolean(),
+      age_at_risk: z.boolean(),
+      monitoring_requirements: z.array(
+        z.object({
+          monitoring_focus: z.string(),
+          medications: z.array(z.string()),
+          guidance: z.string(),
+        })
+      ),
+      reasoning_chain: z.array(z.string()),
+      disclaimer: z.string(),
+    })
+    .optional(),
 });
 
 export const PatientMedicationInputSchema = z.object({

@@ -11,10 +11,7 @@ from sqlalchemy import func, or_, select, text
 from sqlalchemy.orm import Session, selectinload
 
 from ..authorization.permissions import AuthorizationContext
-from ..clinical.context import build_clinical_patient_context
-from ..clinical.duplicates import evaluate_duplicate_therapies
-from ..clinical.interactions import evaluate_ingredient_interactions, expand_patient_medications
-from ..clinical.renal import evaluate_renal_dose_safety
+from ..clinical.engine import run_clinical_orchestration
 from ..db.models import (AlertReviewRow, AlertRow, AssessmentMedicationSnapshotRow, AssessmentRow, AuditEventRow, ClinicalEvidenceRow, ClinicalObservationRow, MedicationReconciliationSessionRow, PatientAccessRow, PatientAllergyRow, PatientCareTeamRow, PatientConditionRow, PatientEncounterRow, PatientIdentifierRow, PatientMedicationRow, PatientRow)
 from ..domain.enums import MedSource, MedStatus
 from ..domain.reference import ReferenceData, load_reference
@@ -568,26 +565,14 @@ def run_and_persist_assessment(
         )
         db.add(alert_row)
 
-    # Phase 5.1-5.5: Clinical context, governed DDI, duplicate therapy, and renal dose safety
-    clinical_ctx = build_clinical_patient_context(db, patient_row)
-    expanded = expand_patient_medications(db, list(patient_row.medications))
-    gov_findings = evaluate_ingredient_interactions(db, expanded)
-    dup_findings = evaluate_duplicate_therapies(db, expanded, med_rows=list(patient_row.medications))
-    renal_findings = evaluate_renal_dose_safety(clinical_ctx, expanded, med_rows=list(patient_row.medications))
-    existing_rule_pairs = {
-        (a.rule_id, frozenset(n.lower() for n in a.med_names))
+    # Phase 5.1-5.9: Unified deterministic clinical orchestration (context, DDI, duplicates, renal, contraindications, polypharmacy, prioritization)
+    orch = run_clinical_orchestration(db, patient_row)
+    clinical_ctx = orch.context
+    expanded = orch.expanded_medications
+    gov_findings = orch.interaction_findings
+    existing_by_type_rule_pair = {
+        (a.issue_type.value, a.rule_id, frozenset(n.lower() for n in a.med_names))
         for a in result.alerts
-        if a.issue_type.value == "interaction"
-    }
-    existing_dup_pairs = {
-        (a.rule_id, frozenset(n.lower() for n in a.med_names))
-        for a in result.alerts
-        if a.issue_type.value == "duplicate"
-    }
-    existing_renal_pairs = {
-        (a.rule_id, frozenset(n.lower() for n in a.med_names))
-        for a in result.alerts
-        if a.issue_type.value == "renal"
     }
     for exp in expanded:
         db.add(
@@ -605,197 +590,102 @@ def run_and_persist_assessment(
                         "product_id": exp.product_id,
                         "resolution_method": exp.resolution_method,
                         "is_ambiguous": exp.is_ambiguous,
-                        "rule_versions": sorted({f.rule_version for f in gov_findings}),
+                        "rule_versions": sorted({f.rule_version for f in orch.unified_findings}),
                     }
                 ),
             )
         )
 
-    for finding in gov_findings:
-        pair_key = frozenset(n.lower() for n in finding.involved_medication_names)
-        dedup_key = (finding.rule_code, pair_key)
-        if dedup_key in existing_rule_pairs:
+    for uf in orch.unified_findings:
+        pair_key = frozenset(n.lower() for n in uf.involved_medication_names)
+        dedup_key = (uf.issue_type, uf.rule_code, pair_key)
+        if dedup_key in existing_by_type_rule_pair:
             continue
-        existing_rule_pairs.add(dedup_key)
-        sev_score = 90.0 if finding.severity == "high" else (60.0 if finding.severity == "moderate" else 30.0)
+        existing_by_type_rule_pair.add(dedup_key)
 
-        gov_alert = AlertRow(
+        dims_dict = (
+            {
+                "priority_tier": uf.dimensions.priority_tier,
+                "urgency": uf.dimensions.urgency,
+                "patient_applicability": uf.dimensions.patient_applicability,
+                "context_completeness": uf.dimensions.context_completeness,
+                "evidence_quality": uf.dimensions.evidence_quality,
+                "policy_rationale": uf.dimensions.policy_rationale,
+            }
+            if uf.dimensions is not None
+            else {}
+        )
+        score = uf.dimensions.priority_score if uf.dimensions is not None else (
+            90.0 if uf.severity == "high" else (60.0 if uf.severity == "moderate" else 25.0)
+        )
+        reasoning_payload = {
+            "summary": uf.explanation,
+            **uf.metadata,
+            **({"priority_dimensions": dims_dict} if dims_dict else {}),
+        }
+        alert_row = AlertRow(
             assessment_id=assessment_row.id,
-            issue_type="interaction",
-            severity=finding.severity,
-            rule_id=finding.rule_code,
-            reference_version=finding.rule_version,
-            med_ids_json=json.dumps(list(finding.involved_medication_ids)),
-            med_names_json=json.dumps(list(finding.involved_medication_names)),
-            match_confidences_json=json.dumps([finding.identity_confidence]),
-            uncertainty=finding.uncertainty,
-            patient_context_json=json.dumps({"age": patient_row.age, "egfr": patient_row.egfr, "pregnant": patient_row.pregnant}),
-            suggested_action=finding.suggested_action,
-            limitations=finding.limitations,
-            score=sev_score,
-            title=f"{finding.ingredient_a.title()} + {finding.ingredient_b.title()} interaction",
-            reasoning_json=json.dumps(
+            issue_type=uf.issue_type,
+            severity=uf.severity,
+            rule_id=uf.rule_code,
+            reference_version=uf.rule_version,
+            med_ids_json=json.dumps(list(uf.involved_medication_ids)),
+            med_names_json=json.dumps(list(uf.involved_medication_names)),
+            match_confidences_json=json.dumps([uf.identity_confidence]),
+            uncertainty=uf.uncertainty,
+            patient_context_json=json.dumps(
                 {
-                    "summary": finding.explanation,
-                    "ingredients": [finding.ingredient_a, finding.ingredient_b, *finding.additional_ingredients],
-                    "clinical_significance": finding.clinical_significance,
-                    "evidence_quality": finding.evidence_quality,
-                    "mechanism": finding.mechanism,
+                    "age": clinical_ctx.demographics.age,
+                    "egfr": clinical_ctx.demographics.egfr,
+                    "pregnancy_status": clinical_ctx.demographics.pregnancy_status,
+                    "allergy_status": clinical_ctx.allergy_status,
                 }
             ),
+            suggested_action=uf.suggested_action,
+            limitations=uf.limitations,
+            score=score,
+            title=uf.title,
+            reasoning_json=json.dumps(reasoning_payload),
         )
-        db.add(gov_alert)
+        db.add(alert_row)
         db.flush()
-        for ev in finding.evidence_records:
+        if uf.evidence_records:
+            for ev in uf.evidence_records:
+                db.add(
+                    ClinicalEvidenceRow(
+                        assessment_id=assessment_row.id,
+                        alert_id=alert_row.id,
+                        evidence_type="governed_ddi_evidence",
+                        source_name=ev.source_name,
+                        source_version=uf.rule_version,
+                        locator=ev.locator,
+                        summary_text=ev.summary_text,
+                        payload_json=json.dumps(
+                            {
+                                "evidence_code": ev.evidence_code,
+                                "evidence_quality": ev.evidence_quality,
+                                "limitations": ev.limitations,
+                            }
+                        ),
+                    )
+                )
+        else:
+            ev_type_map = {
+                "duplicate": "duplicate_therapy_analysis",
+                "renal": "renal_dose_analysis",
+            }
             db.add(
                 ClinicalEvidenceRow(
                     assessment_id=assessment_row.id,
-                    alert_id=gov_alert.id,
-                    evidence_type="governed_ddi_evidence",
-                    source_name=ev.source_name,
-                    source_version=finding.rule_version,
-                    locator=ev.locator,
-                    summary_text=ev.summary_text,
-                    payload_json=json.dumps(
-                        {
-                            "evidence_code": ev.evidence_code,
-                            "evidence_quality": ev.evidence_quality,
-                            "limitations": ev.limitations,
-                        }
-                    ),
+                    alert_id=alert_row.id,
+                    evidence_type=ev_type_map.get(uf.domain, f"{uf.domain}_analysis"),
+                    source_name=f"MediSentry {uf.domain.replace('_', ' ').title()} Engine",
+                    source_version=uf.rule_version,
+                    locator=uf.rule_code,
+                    summary_text=uf.explanation,
+                    payload_json=json.dumps(uf.metadata),
                 )
             )
-
-    for dup in dup_findings:
-        pair_key = frozenset(n.lower() for n in dup.involved_medication_names)
-        dedup_key = (dup.rule_code, pair_key)
-        if dedup_key in existing_dup_pairs:
-            continue
-        existing_dup_pairs.add(dedup_key)
-        dup_score = 85.0 if dup.severity == "high" else (55.0 if dup.severity == "moderate" else 30.0)
-        dup_title = (
-            f"Duplicate ingredient: {dup.shared_ingredient.title()}"
-            if dup.shared_ingredient
-            else f"Therapeutic class candidate: {(dup.shared_class or 'same class').replace('_', ' ').title()}"
-        )
-        if dup.duplicate_category == "total_daily_dose_review" and dup.shared_ingredient:
-            dup_title = f"Total daily dose review: {dup.shared_ingredient.title()}"
-
-        dup_alert = AlertRow(
-            assessment_id=assessment_row.id,
-            issue_type="duplicate",
-            severity=dup.severity,
-            rule_id=dup.rule_code,
-            reference_version=dup.rule_version,
-            med_ids_json=json.dumps(list(dup.involved_medication_ids)),
-            med_names_json=json.dumps(list(dup.involved_medication_names)),
-            match_confidences_json=json.dumps([dup.identity_confidence]),
-            uncertainty=dup.uncertainty,
-            patient_context_json=json.dumps({"age": patient_row.age, "egfr": patient_row.egfr, "pregnant": patient_row.pregnant}),
-            suggested_action=dup.suggested_action,
-            limitations=dup.limitations,
-            score=dup_score,
-            title=dup_title,
-            reasoning_json=json.dumps(
-                {
-                    "summary": dup.explanation,
-                    "duplicate_category": dup.duplicate_category,
-                    "shared_ingredient": dup.shared_ingredient,
-                    "shared_class": dup.shared_class,
-                    "strengths_detected": list(dup.strengths_detected),
-                    "prescribers": list(dup.prescribers),
-                    "sources": list(dup.sources),
-                    "is_intentional_combination_candidate": dup.is_intentional_combination_candidate,
-                    "intentional_rationale": dup.intentional_rationale,
-                    "estimated_total_daily_mg": dup.estimated_total_daily_mg,
-                    "daily_limit_mg": dup.daily_limit_mg,
-                }
-            ),
-        )
-        db.add(dup_alert)
-        db.flush()
-        db.add(
-            ClinicalEvidenceRow(
-                assessment_id=assessment_row.id,
-                alert_id=dup_alert.id,
-                evidence_type="duplicate_therapy_analysis",
-                source_name="MediSentry Duplicate Therapy Engine",
-                source_version=dup.rule_version,
-                locator=dup.rule_code,
-                summary_text=dup.explanation,
-                payload_json=json.dumps(
-                    {
-                        "duplicate_category": dup.duplicate_category,
-                        "shared_ingredient": dup.shared_ingredient,
-                        "shared_class": dup.shared_class,
-                    }
-                ),
-            )
-        )
-
-    for ren in renal_findings:
-        ren_pair = frozenset([ren.medication_name.lower()])
-        if (ren.rule_code, ren_pair) in existing_renal_pairs:
-            continue
-        existing_renal_pairs.add((ren.rule_code, ren_pair))
-        ren_score = 90.0 if ren.severity == "high" else (60.0 if ren.severity == "moderate" else 25.0)
-        ren_title = (
-            f"Renal safety ({ren.renal_category.replace('_', ' ')}): {ren.ingredient.title()}"
-        )
-        ren_alert = AlertRow(
-            assessment_id=assessment_row.id,
-            issue_type="renal",
-            severity=ren.severity,
-            rule_id=ren.rule_code,
-            reference_version=ren.rule_version,
-            med_ids_json=json.dumps([ren.medication_id]),
-            med_names_json=json.dumps([ren.medication_name]),
-            match_confidences_json=json.dumps([ren.identity_confidence]),
-            uncertainty=ren.uncertainty,
-            patient_context_json=json.dumps(
-                {
-                    "egfr": ren.patient_egfr,
-                    "egfr_is_stale": ren.egfr_is_stale,
-                    "age": clinical_ctx.demographics.age,
-                }
-            ),
-            suggested_action=ren.suggested_action,
-            limitations=ren.limitations,
-            score=ren_score,
-            title=ren_title,
-            reasoning_json=json.dumps(
-                {
-                    "summary": ren.explanation,
-                    "renal_category": ren.renal_category,
-                    "ingredient": ren.ingredient,
-                    "patient_egfr": ren.patient_egfr,
-                    "egfr_threshold": ren.egfr_threshold,
-                    "egfr_is_stale": ren.egfr_is_stale,
-                    "estimated_daily_mg": ren.estimated_daily_mg,
-                    "recommended_max_daily_mg": ren.recommended_max_daily_mg,
-                }
-            ),
-        )
-        db.add(ren_alert)
-        db.flush()
-        db.add(
-            ClinicalEvidenceRow(
-                assessment_id=assessment_row.id,
-                alert_id=ren_alert.id,
-                evidence_type="renal_dose_analysis",
-                source_name="MediSentry Renal & Dose Safety Engine",
-                source_version=ren.rule_version,
-                locator=ren.rule_code,
-                summary_text=ren.explanation,
-                payload_json=json.dumps(
-                    {
-                        "renal_category": ren.renal_category,
-                        "egfr_threshold": ren.egfr_threshold,
-                        "patient_egfr": ren.patient_egfr,
-                    }
-                ),
-            )
-        )
 
     db.flush()
     persisted_alerts = list(db.scalars(select(AlertRow).where(AlertRow.assessment_id == assessment_row.id)).all())
@@ -805,6 +695,24 @@ def run_and_persist_assessment(
     s_dict["moderate"] = sum(1 for a in persisted_alerts if a.severity == "moderate")
     s_dict["low"] = sum(1 for a in persisted_alerts if a.severity == "low")
     s_dict["review_recommended"] = sum(1 for a in persisted_alerts if a.uncertainty)
+    s_dict["polypharmacy_intelligence"] = {
+        "active_medication_count": orch.polypharmacy_report.active_medication_count,
+        "therapeutic_class_count": orch.polypharmacy_report.therapeutic_class_count,
+        "is_polypharmacy": orch.polypharmacy_report.is_polypharmacy,
+        "is_hyper_polypharmacy": orch.polypharmacy_report.is_hyper_polypharmacy,
+        "age_at_risk": orch.polypharmacy_report.age_at_risk,
+        "monitoring_requirements": [
+            {
+                "monitoring_focus": m.monitoring_focus,
+                "medications": list(m.medications),
+                "guidance": m.guidance,
+            }
+            for m in orch.polypharmacy_report.monitoring_requirements
+        ],
+        "reasoning_chain": list(orch.polypharmacy_report.reasoning_chain),
+        "disclaimer": orch.polypharmacy_report.disclaimer,
+    }
+    s_dict["rule_traces_count"] = len(orch.traces)
     s_dict["clinical_context"] = {
         "demographics": {
             "age": clinical_ctx.demographics.age,

@@ -127,6 +127,39 @@ export default function AssessmentPage() {
         </div>
       )}
 
+      {a.summary.polypharmacy_intelligence && (
+        <div className="rounded-[var(--radius-lg)] border border-[var(--border)] bg-[var(--surface)] p-4 text-xs">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="font-semibold text-[var(--foreground)]">
+              Polypharmacy & monitoring intelligence
+            </div>
+            <div className="text-[var(--foreground-muted)]">
+              {a.summary.polypharmacy_intelligence.active_medication_count} active meds ·{" "}
+              {a.summary.polypharmacy_intelligence.therapeutic_class_count} classes
+              {a.summary.polypharmacy_intelligence.is_hyper_polypharmacy
+                ? " · Hyper-polypharmacy (>=8)"
+                : a.summary.polypharmacy_intelligence.is_polypharmacy
+                  ? " · Polypharmacy (>=5)"
+                  : ""}
+            </div>
+          </div>
+          {a.summary.polypharmacy_intelligence.monitoring_requirements.length > 0 && (
+            <ul className="mt-2.5 space-y-1.5 text-[var(--foreground-muted)]">
+              {a.summary.polypharmacy_intelligence.monitoring_requirements.map((m, idx) => (
+                <li key={idx} className="rounded-[var(--radius-sm)] border border-[var(--border)] bg-[var(--surface-1)] p-2">
+                  <strong className="text-[var(--foreground)]">{m.monitoring_focus}:</strong>{" "}
+                  {m.guidance}{" "}
+                  <span className="text-[var(--foreground)]">({m.medications.join(", ")})</span>
+                </li>
+              ))}
+            </ul>
+          )}
+          <div className="mt-2 text-[11px] text-[var(--foreground-muted)]">
+            {a.summary.polypharmacy_intelligence.disclaimer}
+          </div>
+        </div>
+      )}
+
       <div>
         <h2 className="type-h2 mb-2">Prioritized alerts</h2>
         {a.alerts.length === 0 ? (
