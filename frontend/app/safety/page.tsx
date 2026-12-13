@@ -4,7 +4,11 @@ import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Plus, ShieldAlert, Trash2, BookOpen, CheckCircle2, Search } from "lucide-react";
 import { api, ApiError } from "@/lib/api";
-import type { DuplicateEvaluationResponse, InteractionEvaluationResponse } from "@/lib/schemas";
+import type {
+  DuplicateEvaluationResponse,
+  InteractionEvaluationResponse,
+  RenalEvaluationResponse,
+} from "@/lib/schemas";
 import { Badge, Button, Card, CardContent, CardHeader, CardTitle, Input } from "@/components/ui";
 import { SeverityBadge } from "@/components/severity-badge";
 import { useToast } from "@/components/feedback/toast-provider";
@@ -29,8 +33,10 @@ export default function SafetyIntelligencePage() {
     { id: "m1", name: "Warfarin 5mg", ingredientsText: "" },
     { id: "m2", name: "Ibuprofen 400mg", ingredientsText: "" },
   ]);
+  const [egfrInput, setEgfrInput] = useState<string>("");
   const [evaluation, setEvaluation] = useState<InteractionEvaluationResponse | null>(null);
   const [dupEvaluation, setDupEvaluation] = useState<DuplicateEvaluationResponse | null>(null);
+  const [renalEvaluation, setRenalEvaluation] = useState<RenalEvaluationResponse | null>(null);
 
   // Evidence Explorer filters
   const [evidenceSearch, setEvidenceSearch] = useState("");
@@ -62,19 +68,24 @@ export default function SafetyIntelligencePage() {
             .filter(Boolean),
         }))
         .filter((m) => m.name.length > 0);
-      const [interactions, duplicates] = await Promise.all([
+      const parsedEgfr = egfrInput.trim() ? Number(egfrInput.trim()) : null;
+      const [interactions, duplicates, renal] = await Promise.all([
         api.evaluateInteractions(payload),
         api.evaluateDuplicates(payload),
+        api.evaluateRenalSafety(payload, {
+          egfr: parsedEgfr !== null && !Number.isNaN(parsedEgfr) ? parsedEgfr : null,
+        }),
       ]);
-      return { interactions, duplicates };
+      return { interactions, duplicates, renal };
     },
-    onSuccess: ({ interactions, duplicates }) => {
+    onSuccess: ({ interactions, duplicates, renal }) => {
       setEvaluation(interactions);
       setDupEvaluation(duplicates);
+      setRenalEvaluation(renal);
       toast({
         tone: "success",
         title: "Safety evaluation complete",
-        description: `${interactions.findings.length} interaction and ${duplicates.findings.length} duplicate therapy finding(s) across ${interactions.expanded_medications.length} medication entries.`,
+        description: `${interactions.findings.length} interaction, ${duplicates.findings.length} duplicate, and ${renal.findings.length} renal finding(s) across ${interactions.expanded_medications.length} medication entries.`,
       });
     },
     onError: (err) => {
@@ -167,6 +178,24 @@ export default function SafetyIntelligencePage() {
           </div>
         </CardHeader>
         <CardContent className="space-y-4">
+          <div className="flex flex-wrap items-center gap-3 rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--surface-1)] p-3">
+            <label
+              htmlFor="safety-egfr-input"
+              className="text-xs font-medium text-[var(--foreground)]"
+            >
+              Optional Patient eGFR (mL/min/1.73m²):
+            </label>
+            <Input
+              id="safety-egfr-input"
+              type="number"
+              min={0}
+              max={250}
+              className="w-40"
+              value={egfrInput}
+              onChange={(e) => setEgfrInput(e.target.value)}
+              placeholder="Leave blank if unknown"
+            />
+          </div>
           <div className="space-y-2.5">
             {medications.map((med, idx) => (
               <div
@@ -389,6 +418,60 @@ export default function SafetyIntelligencePage() {
                           <div>
                             <strong className="text-[var(--foreground)]">Limitations:</strong>{" "}
                             {d.limitations}
+                          </div>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              <div>
+                <h3 className="mb-2 text-xs font-semibold uppercase tracking-wider text-[var(--muted)]">
+                  Renal & Dose Safety Findings ({renalEvaluation?.findings.length ?? 0})
+                </h3>
+                {!renalEvaluation || renalEvaluation.findings.length === 0 ? (
+                  <div className="rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--surface-1)] p-4 text-sm text-[var(--muted)]">
+                    No renal contraindication or dose adjustment findings for the provided eGFR and ingredients.
+                  </div>
+                ) : (
+                  <div className="space-y-3">
+                    {renalEvaluation.findings.map((r) => (
+                      <div
+                        key={r.finding_id}
+                        className="rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--surface-2)] p-4"
+                      >
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <SeverityBadge severity={r.severity} />
+                            <span className="font-semibold text-[var(--foreground)]">
+                              {r.medication_name} ({r.ingredient})
+                            </span>
+                            <Badge variant="neutral">
+                              {r.renal_category.replaceAll("_", " ")}
+                            </Badge>
+                            {r.egfr_is_stale && (
+                              <Badge variant="warning">Stale eGFR</Badge>
+                            )}
+                          </div>
+                          <div className="flex items-center gap-2 text-xs text-[var(--muted)]">
+                            <span>Rule {r.rule_code}</span>
+                            {r.uncertainty && <Badge variant="warning">Uncertainty</Badge>}
+                          </div>
+                        </div>
+
+                        <div className="mt-3 grid grid-cols-1 gap-2 text-xs text-[var(--muted)] md:grid-cols-2">
+                          <div>
+                            <strong className="text-[var(--foreground)]">Clinical rationale:</strong>{" "}
+                            {r.explanation}
+                          </div>
+                          <div>
+                            <strong className="text-[var(--foreground)]">Suggested action:</strong>{" "}
+                            {r.suggested_action}
+                          </div>
+                          <div>
+                            <strong className="text-[var(--foreground)]">Limitations:</strong>{" "}
+                            {r.limitations}
                           </div>
                         </div>
                       </div>

@@ -123,6 +123,29 @@ class DuplicateTherapyFinding:
 
 
 @dataclass(frozen=True, slots=True)
+class RenalDoseFinding:
+    finding_id: str
+    renal_category: str
+    severity: str
+    rule_code: str
+    rule_version: str
+    ingredient: str
+    medication_name: str
+    medication_id: str
+    patient_egfr: float | None
+    egfr_threshold: float | None
+    egfr_is_stale: bool
+    estimated_daily_mg: float | None
+    recommended_max_daily_mg: float | None
+    identity_confidence: float
+    uncertainty: bool
+    suggested_action: str
+    limitations: str
+    explanation: str
+    evidence_records: list[ClinicalEvidenceSpec] = field(default_factory=list)
+
+
+@dataclass(frozen=True, slots=True)
 class ClinicalFinding:
     finding_id: str
     issue_type: str

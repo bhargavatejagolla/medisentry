@@ -10,9 +10,16 @@ from sqlalchemy.orm import Session, selectinload
 
 from ..authorization.patient_access import patient_access_exists
 from ..authorization.permissions import AuthorizationContext, bind_rls_context, require_permission
-from ..clinical.context import build_clinical_patient_context
+from ..clinical.context import (
+    ClinicalPatientContext,
+    ContextDataQuality,
+    ContextDemographics,
+    ContextMedicationSummary,
+    build_clinical_patient_context,
+)
 from ..clinical.contracts import ExpandedMedication
 from ..clinical.duplicates import evaluate_duplicate_therapies
+from ..clinical.renal import evaluate_renal_dose_safety
 from ..clinical.evidence import (
     ClinicalEvidenceError,
     approve_evidence_record,
@@ -41,6 +48,15 @@ class EvaluateInteractionsRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
     medications: list[MedicationEntryInput] = Field(min_length=1, max_length=50)
     catalogue_version_id: str | None = Field(default=None, max_length=64)
+
+
+class EvaluateRenalRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    medications: list[MedicationEntryInput] = Field(min_length=1, max_length=50)
+    catalogue_version_id: str | None = Field(default=None, max_length=64)
+    egfr: float | None = Field(default=None, ge=0.0, le=250.0)
+    egfr_is_stale: bool = False
+    age: int | None = Field(default=None, ge=0, le=130)
 
 
 @router.get("/sources")
@@ -303,3 +319,89 @@ def get_patient_clinical_context(
     if patient is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Patient not found.")
     return build_clinical_patient_context(db, patient).to_dict()
+
+
+@router.post("/renal/evaluate")
+def evaluate_renal_safety(
+    body: EvaluateRenalRequest,
+    context: AuthorizationContext = Depends(require_permission("patient.read")),
+    db: Session = Depends(get_db),
+) -> dict[str, Any]:
+    bind_rls_context(db, context, "patient.read")
+
+    explicit_expanded: list[ExpandedMedication] = []
+    to_resolve: list[tuple[int, PatientMedicationRow]] = []
+    for idx, item in enumerate(body.medications):
+        if item.ingredients:
+            explicit_expanded.append(
+                ExpandedMedication(
+                    entry_index=idx,
+                    patient_medication_id=None,
+                    original_name=item.name,
+                    status="active",
+                    concept_id=None,
+                    product_id=None,
+                    ingredients=tuple(" ".join(i.strip().lower().split()) for i in item.ingredients if i.strip()),
+                    identity_confidence=0.0,
+                    is_unresolved=False,
+                    is_ambiguous=True,
+                    resolution_method="user_supplied_unverified",
+                )
+            )
+        else:
+            to_resolve.append((idx, PatientMedicationRow(original_name=item.name, status="active")))
+
+    if to_resolve:
+        resolved_rows = expand_patient_medications(
+            db,
+            [r for _, r in to_resolve],
+            catalogue_version_id=body.catalogue_version_id,
+        )
+        for (orig_idx, _), exp in zip(to_resolve, resolved_rows, strict=True):
+            explicit_expanded.append(
+                ExpandedMedication(
+                    entry_index=orig_idx,
+                    patient_medication_id=exp.patient_medication_id,
+                    original_name=exp.original_name,
+                    status=exp.status,
+                    concept_id=exp.concept_id,
+                    product_id=exp.product_id,
+                    ingredients=exp.ingredients,
+                    identity_confidence=exp.identity_confidence,
+                    is_unresolved=exp.is_unresolved,
+                    is_ambiguous=exp.is_ambiguous,
+                    resolution_method=exp.resolution_method,
+                )
+            )
+
+    explicit_expanded.sort(key=lambda e: e.entry_index)
+    stale = ("egfr marked stale by caller",) if body.egfr_is_stale else ()
+    missing = ("egfr",) if body.egfr is None else ()
+    ctx = ClinicalPatientContext(
+        demographics=ContextDemographics(
+            patient_id="ad-hoc",
+            age=body.age,
+            weight_kg=None,
+            egfr=body.egfr,
+            pregnant=False,
+            pregnancy_status="unknown",
+        ),
+        allergy_status="unknown",
+        active_allergies=(),
+        inactive_or_unconfirmed_allergies=(),
+        active_diagnoses=(),
+        inactive_or_resolved_diagnoses=(),
+        observations=(),
+        medications=ContextMedicationSummary(len(explicit_expanded), 0, 0, 0, 0),
+        data_quality=ContextDataQuality(missing_context=missing, stale_observations=stale),
+        context_built_at="",
+    )
+    findings = evaluate_renal_dose_safety(ctx, explicit_expanded)
+    return {
+        "expanded_medications": [asdict(e) for e in explicit_expanded],
+        "findings": [asdict(f) for f in findings],
+        "disclaimer": (
+            "No renal findings means no supported renal rule matched the provided eGFR and resolved ingredients; "
+            "verify current creatinine/CrCl clinically. Clinician decides."
+        ),
+    }

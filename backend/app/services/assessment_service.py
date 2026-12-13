@@ -14,6 +14,7 @@ from ..authorization.permissions import AuthorizationContext
 from ..clinical.context import build_clinical_patient_context
 from ..clinical.duplicates import evaluate_duplicate_therapies
 from ..clinical.interactions import evaluate_ingredient_interactions, expand_patient_medications
+from ..clinical.renal import evaluate_renal_dose_safety
 from ..db.models import (AlertReviewRow, AlertRow, AssessmentMedicationSnapshotRow, AssessmentRow, AuditEventRow, ClinicalEvidenceRow, ClinicalObservationRow, MedicationReconciliationSessionRow, PatientAccessRow, PatientAllergyRow, PatientCareTeamRow, PatientConditionRow, PatientEncounterRow, PatientIdentifierRow, PatientMedicationRow, PatientRow)
 from ..domain.enums import MedSource, MedStatus
 from ..domain.reference import ReferenceData, load_reference
@@ -567,11 +568,12 @@ def run_and_persist_assessment(
         )
         db.add(alert_row)
 
-    # Phase 5.1-5.4: Clinical context, governed DDI, and duplicate therapy intelligence
+    # Phase 5.1-5.5: Clinical context, governed DDI, duplicate therapy, and renal dose safety
     clinical_ctx = build_clinical_patient_context(db, patient_row)
     expanded = expand_patient_medications(db, list(patient_row.medications))
     gov_findings = evaluate_ingredient_interactions(db, expanded)
     dup_findings = evaluate_duplicate_therapies(db, expanded, med_rows=list(patient_row.medications))
+    renal_findings = evaluate_renal_dose_safety(clinical_ctx, expanded, med_rows=list(patient_row.medications))
     existing_rule_pairs = {
         (a.rule_id, frozenset(n.lower() for n in a.med_names))
         for a in result.alerts
@@ -581,6 +583,11 @@ def run_and_persist_assessment(
         (a.rule_id, frozenset(n.lower() for n in a.med_names))
         for a in result.alerts
         if a.issue_type.value == "duplicate"
+    }
+    existing_renal_pairs = {
+        (a.rule_id, frozenset(n.lower() for n in a.med_names))
+        for a in result.alerts
+        if a.issue_type.value == "renal"
     }
     for exp in expanded:
         db.add(
@@ -721,6 +728,70 @@ def run_and_persist_assessment(
                         "duplicate_category": dup.duplicate_category,
                         "shared_ingredient": dup.shared_ingredient,
                         "shared_class": dup.shared_class,
+                    }
+                ),
+            )
+        )
+
+    for ren in renal_findings:
+        ren_pair = frozenset([ren.medication_name.lower()])
+        if (ren.rule_code, ren_pair) in existing_renal_pairs:
+            continue
+        existing_renal_pairs.add((ren.rule_code, ren_pair))
+        ren_score = 90.0 if ren.severity == "high" else (60.0 if ren.severity == "moderate" else 25.0)
+        ren_title = (
+            f"Renal safety ({ren.renal_category.replace('_', ' ')}): {ren.ingredient.title()}"
+        )
+        ren_alert = AlertRow(
+            assessment_id=assessment_row.id,
+            issue_type="renal",
+            severity=ren.severity,
+            rule_id=ren.rule_code,
+            reference_version=ren.rule_version,
+            med_ids_json=json.dumps([ren.medication_id]),
+            med_names_json=json.dumps([ren.medication_name]),
+            match_confidences_json=json.dumps([ren.identity_confidence]),
+            uncertainty=ren.uncertainty,
+            patient_context_json=json.dumps(
+                {
+                    "egfr": ren.patient_egfr,
+                    "egfr_is_stale": ren.egfr_is_stale,
+                    "age": clinical_ctx.demographics.age,
+                }
+            ),
+            suggested_action=ren.suggested_action,
+            limitations=ren.limitations,
+            score=ren_score,
+            title=ren_title,
+            reasoning_json=json.dumps(
+                {
+                    "summary": ren.explanation,
+                    "renal_category": ren.renal_category,
+                    "ingredient": ren.ingredient,
+                    "patient_egfr": ren.patient_egfr,
+                    "egfr_threshold": ren.egfr_threshold,
+                    "egfr_is_stale": ren.egfr_is_stale,
+                    "estimated_daily_mg": ren.estimated_daily_mg,
+                    "recommended_max_daily_mg": ren.recommended_max_daily_mg,
+                }
+            ),
+        )
+        db.add(ren_alert)
+        db.flush()
+        db.add(
+            ClinicalEvidenceRow(
+                assessment_id=assessment_row.id,
+                alert_id=ren_alert.id,
+                evidence_type="renal_dose_analysis",
+                source_name="MediSentry Renal & Dose Safety Engine",
+                source_version=ren.rule_version,
+                locator=ren.rule_code,
+                summary_text=ren.explanation,
+                payload_json=json.dumps(
+                    {
+                        "renal_category": ren.renal_category,
+                        "egfr_threshold": ren.egfr_threshold,
+                        "patient_egfr": ren.patient_egfr,
                     }
                 ),
             )

@@ -428,6 +428,34 @@ export const DuplicateEvaluationResponseSchema = z.object({
   disclaimer: z.string(),
 });
 
+export const RenalDoseFindingSchema = z.object({
+  finding_id: z.string(),
+  renal_category: z.string(),
+  severity: SeveritySchema,
+  rule_code: z.string(),
+  rule_version: z.string(),
+  ingredient: z.string(),
+  medication_name: z.string(),
+  medication_id: z.string(),
+  patient_egfr: z.number().nullable(),
+  egfr_threshold: z.number().nullable(),
+  egfr_is_stale: z.boolean(),
+  estimated_daily_mg: z.number().nullable(),
+  recommended_max_daily_mg: z.number().nullable(),
+  identity_confidence: z.number(),
+  uncertainty: z.boolean(),
+  suggested_action: z.string(),
+  limitations: z.string(),
+  explanation: z.string(),
+  evidence_records: z.array(ClinicalEvidenceSchema),
+});
+
+export const RenalEvaluationResponseSchema = z.object({
+  expanded_medications: z.array(ExpandedMedicationSchema),
+  findings: z.array(RenalDoseFindingSchema),
+  disclaimer: z.string(),
+});
+
 export type ClinicalSource = z.infer<typeof ClinicalSourceSchema>;
 export type ClinicalEvidence = z.infer<typeof ClinicalEvidenceSchema>;
 export type ExpandedMedication = z.infer<typeof ExpandedMedicationSchema>;
@@ -435,6 +463,8 @@ export type InteractionFinding = z.infer<typeof InteractionFindingSchema>;
 export type InteractionEvaluationResponse = z.infer<typeof InteractionEvaluationResponseSchema>;
 export type DuplicateTherapyFinding = z.infer<typeof DuplicateTherapyFindingSchema>;
 export type DuplicateEvaluationResponse = z.infer<typeof DuplicateEvaluationResponseSchema>;
+export type RenalDoseFinding = z.infer<typeof RenalDoseFindingSchema>;
+export type RenalEvaluationResponse = z.infer<typeof RenalEvaluationResponseSchema>;
 export type CatalogueSearchResponse = z.infer<typeof CatalogueSearchResponseSchema>;
 export type CatalogueResolutionResponse = z.infer<typeof CatalogueResolutionResponseSchema>;
 export type Severity = z.infer<typeof SeveritySchema>;

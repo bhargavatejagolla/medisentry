@@ -16,6 +16,7 @@ import {
   InteractionEvaluationResponseSchema,
   PatientCreate,
   PatientSchema,
+  RenalEvaluationResponseSchema,
 } from "./schemas";
 
 const BASE = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
@@ -380,6 +381,21 @@ export const api = {
       body: JSON.stringify({
         medications,
         catalogue_version_id: catalogueVersionId ?? null,
+      }),
+    }),
+
+  evaluateRenalSafety: (
+    medications: Array<{ name: string; ingredients?: string[] }>,
+    options?: { egfr?: number | null; egfr_is_stale?: boolean; age?: number | null; catalogueVersionId?: string | null }
+  ) =>
+    req(`/clinical/renal/evaluate`, RenalEvaluationResponseSchema, {
+      method: "POST",
+      body: JSON.stringify({
+        medications,
+        egfr: options?.egfr ?? null,
+        egfr_is_stale: options?.egfr_is_stale ?? false,
+        age: options?.age ?? null,
+        catalogue_version_id: options?.catalogueVersionId ?? null,
       }),
     }),
 };
