@@ -52,6 +52,14 @@ class MedicationCatalogueVersionRow(UUIDPrimaryKeyMixin, CreatedAtMixin, Base):
 
 class MedicationIngredientRow(UUIDPrimaryKeyMixin, CreatedAtMixin, Base):
     __tablename__ = "medication_ingredients"
+    __table_args__ = (
+        Index(
+            "ix_medication_ingredients_norm_trgm",
+            "normalized_name",
+            postgresql_using="gin",
+            postgresql_ops={"normalized_name": "gin_trgm_ops"},
+        ),
+    )
 
     canonical_name: Mapped[str] = mapped_column(
         String(255), unique=True, nullable=False
@@ -139,6 +147,12 @@ class MedicationProductRow(UUIDPrimaryKeyMixin, CreatedAtMixin, Base):
     __table_args__ = (
         CheckConstraint("product_status IN ('active', 'inactive', 'discontinued', 'unknown')", name="ck_medication_products_status"),
         Index("ix_medication_products_normalized_name", "normalized_product_name"),
+        Index(
+            "ix_medication_products_norm_trgm",
+            "normalized_product_name",
+            postgresql_using="gin",
+            postgresql_ops={"normalized_product_name": "gin_trgm_ops"},
+        ),
     )
 
     concept_id: Mapped[str] = mapped_column(
@@ -818,6 +832,12 @@ class MedicationAliasRow(UUIDPrimaryKeyMixin, CreatedAtMixin, Base):
             name="ck_medication_alias_approval_status",
         ),
         Index("ix_medication_aliases_normalized", "normalized_alias"),
+        Index(
+            "ix_medication_aliases_norm_trgm",
+            "normalized_alias",
+            postgresql_using="gin",
+            postgresql_ops={"normalized_alias": "gin_trgm_ops"},
+        ),
         Index("ix_medication_aliases_product", "product_id"),
         Index("ix_medication_aliases_ingredient", "ingredient_id"),
         Index("ix_medication_aliases_concept", "concept_id"),
@@ -922,3 +942,52 @@ class MedicationAliasSuggestionRow(UUIDPrimaryKeyMixin, CreatedAtMixin, Base):
     )
     reviewed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     rejection_reason: Mapped[str | None] = mapped_column(Text, nullable=True)
+
+
+class MedicationSupplementaryProfileRow(UUIDPrimaryKeyMixin, CreatedAtMixin, Base):
+    """Supplementary uses, side effects, classifications, and substitute-name candidates (248K CSV)."""
+
+    __tablename__ = "medication_supplementary_profiles"
+    __table_args__ = (
+        CheckConstraint(
+            "match_status IN ('matched', 'ambiguous', 'unmatched')",
+            name="ck_medication_supp_match_status",
+        ),
+        Index("ix_medication_supp_norm_name", "normalized_name"),
+        Index(
+            "ix_medication_supp_norm_trgm",
+            "normalized_name",
+            postgresql_using="gin",
+            postgresql_ops={"normalized_name": "gin_trgm_ops"},
+        ),
+        Index("ix_medication_supp_product", "matched_product_id"),
+        Index("ix_medication_supp_source_rec", "source_name", "source_record_id"),
+    )
+
+    source_name: Mapped[str] = mapped_column(String(128), default="medicine_248k_csv", nullable=False)
+    source_record_id: Mapped[str] = mapped_column(String(128), nullable=False)
+    raw_name: Mapped[str] = mapped_column(String(255), nullable=False)
+    normalized_name: Mapped[str] = mapped_column(String(255), nullable=False)
+    matched_product_id: Mapped[str | None] = mapped_column(
+        GUID(), ForeignKey("medication_products.id", ondelete="SET NULL"), nullable=True
+    )
+    match_status: Mapped[str] = mapped_column(
+        String(24), default="unmatched", server_default="unmatched", nullable=False
+    )
+    match_confidence: Mapped[float | None] = mapped_column(Float, nullable=True)
+    substitutes_json: Mapped[str] = mapped_column(Text, default="[]", server_default="[]", nullable=False)
+    side_effects_json: Mapped[str] = mapped_column(Text, default="[]", server_default="[]", nullable=False)
+    uses_json: Mapped[str] = mapped_column(Text, default="[]", server_default="[]", nullable=False)
+    chemical_class: Mapped[str | None] = mapped_column(String(128), nullable=True)
+    therapeutic_class: Mapped[str | None] = mapped_column(String(128), nullable=True)
+    action_class: Mapped[str | None] = mapped_column(String(128), nullable=True)
+    habit_forming: Mapped[bool | None] = mapped_column(Boolean, nullable=True)
+    catalogue_version_id: Mapped[str | None] = mapped_column(
+        GUID(), ForeignKey("medication_catalogue_versions.id", ondelete="RESTRICT"), nullable=True
+    )
+    disclaimer: Mapped[str] = mapped_column(
+        Text,
+        default="Supplementary information only; substitute names are unverified candidates and not clinically approved substitutions.",
+        server_default="Supplementary information only; substitute names are unverified candidates and not clinically approved substitutions.",
+        nullable=False,
+    )

@@ -6,6 +6,7 @@ from .assessments import router as assessments_router
 from .dashboard import router as dashboard_router
 from .documents import router as documents_router
 from .audit import router as audit_router
+from .catalogue import router as catalogue_router
 from .patients import router as patients_router
 from .medications import router as medications_router
 from .reconciliation import router as reconciliation_router
@@ -16,6 +17,7 @@ router = APIRouter()
 router.include_router(auth_router)
 router.include_router(patients_router)
 router.include_router(medications_router)
+router.include_router(catalogue_router)
 router.include_router(reconciliation_router)
 router.include_router(clinical_router)
 router.include_router(assessments_router)

@@ -38,6 +38,12 @@ def run_migrations_offline() -> None:
         context.run_migrations()
 
 
+def _include_object(object_: object, name: str | None, type_: str, reflected: bool, compare_to: object) -> bool:
+    if type_ == "index" and name and name.endswith("_norm_trgm"):
+        return context.get_context().dialect.name == "postgresql"
+    return True
+
+
 def run_migrations_online() -> None:
     url = _get_url()
     configuration = config.get_section(config.config_ini_section, {})
@@ -54,6 +60,7 @@ def run_migrations_online() -> None:
             connection=connection,
             target_metadata=target_metadata,
             compare_type=True,
+            include_object=_include_object,
             render_as_batch=connection.dialect.name == "sqlite",
         )
 
