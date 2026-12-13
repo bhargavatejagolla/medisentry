@@ -169,6 +169,27 @@ class MedicationManufacturerRow(UUIDPrimaryKeyMixin, CreatedAtMixin, Base):
     source_name: Mapped[str | None] = mapped_column(String(128), nullable=True)
 
 
+class TerminologySystemRow(UUIDPrimaryKeyMixin, CreatedAtMixin, Base):
+    """Registered terminology/identifier systems (RxNorm, UNII, NDC, DailyMed, DrugSetu, Kaggle)."""
+
+    __tablename__ = "terminology_systems"
+    __table_args__ = (
+        UniqueConstraint("code", name="uq_terminology_systems_code"),
+        CheckConstraint(
+            "entity_scope IN ('ingredient', 'concept', 'product', 'multi')",
+            name="ck_terminology_systems_scope",
+        ),
+    )
+
+    code: Mapped[str] = mapped_column(String(64), nullable=False)
+    name: Mapped[str] = mapped_column(String(128), nullable=False)
+    canonical_uri: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    version: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    entity_scope: Mapped[str] = mapped_column(String(24), default="multi", server_default="multi", nullable=False)
+    is_external: Mapped[bool] = mapped_column(Boolean, default=True, server_default="true", nullable=False)
+    description: Mapped[str | None] = mapped_column(Text, nullable=True)
+
+
 class MedicationIdentifierRow(UUIDPrimaryKeyMixin, CreatedAtMixin, Base):
     """External terminology identifiers with a real FK to exactly one catalogue entity."""
 
@@ -178,12 +199,19 @@ class MedicationIdentifierRow(UUIDPrimaryKeyMixin, CreatedAtMixin, Base):
             "(CASE WHEN ingredient_id IS NOT NULL THEN 1 ELSE 0 END + CASE WHEN concept_id IS NOT NULL THEN 1 ELSE 0 END + CASE WHEN product_id IS NOT NULL THEN 1 ELSE 0 END) = 1",
             name="ck_medication_identifier_exactly_one_target",
         ),
+        CheckConstraint(
+            "mapping_status IN ('verified', 'provisional', 'conflicting', 'rejected', 'unmapped', 'unsupported')",
+            name="ck_medication_identifier_mapping_status",
+        ),
         Index("ix_medication_identifiers_ingredient", "ingredient_id"),
         Index("ix_medication_identifiers_concept", "concept_id"),
         Index("ix_medication_identifiers_product", "product_id"),
-        UniqueConstraint("terminology_system", "terminology_code", "catalogue_version_id", name="uq_medication_identifier_versioned_code"),
+        Index("ix_medication_identifiers_sys_code", "terminology_system", "terminology_code"),
     )
 
+    terminology_system_id: Mapped[str | None] = mapped_column(
+        GUID(), ForeignKey("terminology_systems.id", ondelete="RESTRICT"), nullable=True
+    )
     ingredient_id: Mapped[str | None] = mapped_column(
         GUID(), ForeignKey("medication_ingredients.id", ondelete="RESTRICT"), nullable=True
     )
@@ -198,10 +226,61 @@ class MedicationIdentifierRow(UUIDPrimaryKeyMixin, CreatedAtMixin, Base):
     )
     terminology_system: Mapped[str] = mapped_column(String(64), nullable=False)
     terminology_code: Mapped[str] = mapped_column(String(128), nullable=False)
+    term_type: Mapped[str | None] = mapped_column(String(32), nullable=True)
     display: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    mapping_status: Mapped[str] = mapped_column(
+        String(24), default="provisional", server_default="provisional", nullable=False
+    )
+    mapping_method: Mapped[str] = mapped_column(
+        String(64), default="source_import", server_default="source_import", nullable=False
+    )
     source_name: Mapped[str] = mapped_column(String(128), nullable=False)
+    source_record_id: Mapped[str | None] = mapped_column(String(128), nullable=True)
     source_release: Mapped[str | None] = mapped_column(String(128), nullable=True)
+    effective_date: Mapped[date | None] = mapped_column(Date, nullable=True)
+    reviewed_by: Mapped[str | None] = mapped_column(
+        GUID(), ForeignKey("profiles.id", ondelete="SET NULL"), nullable=True
+    )
+    reviewed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     is_preferred: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false", nullable=False)
+
+    system_ref: Mapped[TerminologySystemRow | None] = relationship()
+    evidence_records: Mapped[list[MedicationTerminologyEvidenceRow]] = relationship(
+        back_populates="identifier"
+    )
+
+
+class MedicationTerminologyEvidenceRow(UUIDPrimaryKeyMixin, CreatedAtMixin, Base):
+    """Provenance and verification evidence supporting a terminology mapping."""
+
+    __tablename__ = "medication_terminology_evidence"
+    __table_args__ = (
+        CheckConstraint(
+            "verification_status IN ('verified', 'provisional', 'conflicting', 'rejected')",
+            name="ck_terminology_evidence_status",
+        ),
+        Index("ix_terminology_evidence_identifier", "identifier_id"),
+    )
+
+    identifier_id: Mapped[str] = mapped_column(
+        GUID(), ForeignKey("medication_identifiers.id", ondelete="RESTRICT"), nullable=False
+    )
+    source_name: Mapped[str] = mapped_column(String(128), nullable=False)
+    source_record_id: Mapped[str | None] = mapped_column(String(128), nullable=True)
+    source_url: Mapped[str | None] = mapped_column(String(512), nullable=True)
+    source_version: Mapped[str | None] = mapped_column(String(128), nullable=True)
+    mapping_method: Mapped[str] = mapped_column(String(64), nullable=False)
+    verification_status: Mapped[str] = mapped_column(
+        String(24), default="provisional", server_default="provisional", nullable=False
+    )
+    raw_code: Mapped[str | None] = mapped_column(String(128), nullable=True)
+    raw_display: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    notes: Mapped[str | None] = mapped_column(Text, nullable=True)
+    retrieved_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utcnow, server_default=func.now(), nullable=False
+    )
+
+    identifier: Mapped[MedicationIdentifierRow] = relationship(back_populates="evidence_records")
 
 
 class MedicationSourceRow(UUIDPrimaryKeyMixin, CreatedAtMixin, Base):

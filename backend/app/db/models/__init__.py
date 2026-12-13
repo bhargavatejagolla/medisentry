@@ -23,7 +23,9 @@ from .medication import (
     MedicationReconciliationItemRow,
     MedicationReconciliationSessionRow,
     MedicationSourceRow,
+    MedicationTerminologyEvidenceRow,
     PatientMedicationRow,
+    TerminologySystemRow,
 )
 from .patient import (
     ClinicalObservationRow,
@@ -66,6 +68,7 @@ __all__ = [
     "MedicationReconciliationItemRow",
     "MedicationReconciliationSessionRow",
     "MedicationSourceRow",
+    "MedicationTerminologyEvidenceRow",
     "OrganizationMembershipRow",
     "OrganizationRow",
     "PatientAccessRow",
@@ -82,4 +85,5 @@ __all__ = [
     "ProfileRow",
     "RolePermissionRow",
     "RoleRow",
+    "TerminologySystemRow",
 ]
