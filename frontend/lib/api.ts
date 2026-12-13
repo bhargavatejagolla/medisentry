@@ -4,6 +4,8 @@ import { getActiveOrganizationId } from "@/lib/active-organization";
 import {
   AssessmentHistoryItemSchema,
   AssessmentSchema,
+  CatalogueResolutionResponseSchema,
+  CatalogueSearchResponseSchema,
   DashboardSummarySchema,
   PatientCreate,
   PatientSchema,
@@ -240,6 +242,38 @@ export const api = {
       {
         method: "POST",
         body: JSON.stringify({ action, reason }),
+      }
+    ),
+
+  searchCatalogueMedications: (q: string, limit = 20, includeLiveLookup = false) =>
+    req(
+      `/medications/search?q=${encodeURIComponent(q)}&limit=${limit}&include_live_lookup=${includeLiveLookup}`,
+      CatalogueSearchResponseSchema
+    ),
+
+  resolveCatalogueMedication: (medicationName: string, catalogueVersionId?: string) =>
+    req(`/medications/resolve`, CatalogueResolutionResponseSchema, {
+      method: "POST",
+      body: JSON.stringify({
+        medication_name: medicationName,
+        catalogue_version_id: catalogueVersionId ?? null,
+      }),
+    }),
+
+  compareCatalogueProducts: (productIdA: string, productIdB: string) =>
+    req(
+      `/medications/compare`,
+      z.object({
+        product_id_a: z.string(),
+        product_id_b: z.string(),
+        outcome: z.string(),
+        therapeutically_interchangeable: z.boolean(),
+        differences: z.array(z.string()),
+        missing_attributes: z.array(z.string()),
+      }),
+      {
+        method: "POST",
+        body: JSON.stringify({ product_id_a: productIdA, product_id_b: productIdB }),
       }
     ),
 };

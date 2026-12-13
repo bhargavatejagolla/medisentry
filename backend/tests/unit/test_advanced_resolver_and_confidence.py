@@ -16,6 +16,7 @@ from app.db.models.medication import (
 )
 from app.medications.aliases import register_alias
 from app.medications.attributes import seed_attribute_terminology
+from app.medications.governance import publish_catalogue_version
 from app.medications.resolver import ResolverInput, resolve_medication_against_catalogue
 
 
@@ -199,5 +200,22 @@ def test_advanced_resolver_strength_formulation_and_outcomes() -> None:
         assert res_v2.candidates[0].product_id == p_v2_only.id
         assert res_v2.outcome == "candidate"  # missing ingredient/strength evidence requires review
         assert res_v2.catalogue_version_id == v2.id
+
+        # 7. Route mismatch blocks auto-confirmation ("Glycomet 500mg IV" vs oral product)
+        res_route_mismatch = resolve_medication_against_catalogue(db, ResolverInput("Glycomet 500mg IV"))
+        assert res_route_mismatch.outcome == "candidate"
+        assert res_route_mismatch.requires_clinician_review is True
+        assert res_route_mismatch.candidates[0].evidence.formulation_match == "mismatch"
+
+        # 8. Governance publish transitions v2 -> published & retires v1; non-existent version fails closed
+        pub_v2 = publish_catalogue_version(db, v2.id, reviewed_by=reviewer.id)
+        assert pub_v2.is_active is True
+        assert pub_v2.status == "published"
+        db.refresh(v1)
+        assert v1.is_active is False
+        assert v1.status == "retired"
+        assert resolve_medication_against_catalogue(
+            db, ResolverInput("Glycomet", catalogue_version_id="missing-ver")
+        ).outcome == "unmatched"
     finally:
         db.close()

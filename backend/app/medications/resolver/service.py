@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from typing import Any
+from uuid import UUID
 
 import jellyfish
 from rapidfuzz import fuzz
@@ -28,6 +29,7 @@ from app.medications.attributes import (
     parse_strength_expression,
     resolve_dosage_form,
     resolve_release_characteristic,
+    resolve_route,
 )
 
 from .confidence import classify_resolution_outcome, compute_confidence_breakdown
@@ -67,49 +69,77 @@ class _RawCandidate:
     alias_verification_status: str | None = None
 
 
-def _resolve_active_version_id(db: Session, requested_version_id: str | None) -> str | None:
+def _resolve_active_version_id(db: Session, requested_version_id: str | None) -> tuple[str | None, str | None]:
+    """Fail-closed catalogue version resolution."""
     if requested_version_id is not None:
-        return requested_version_id
+        try:
+            UUID(requested_version_id)
+        except ValueError:
+            return None, f"Catalogue version not found: {requested_version_id}"
+        ver = db.get(MedicationCatalogueVersionRow, requested_version_id)
+        if ver is None:
+            return None, f"Catalogue version not found: {requested_version_id}"
+        return ver.id, None
+
     active = db.scalar(
-        select(MedicationCatalogueVersionRow).where(MedicationCatalogueVersionRow.is_active.is_(True))
+        select(MedicationCatalogueVersionRow).where(
+            MedicationCatalogueVersionRow.is_active.is_(True),
+            MedicationCatalogueVersionRow.status == "published",
+        )
     )
-    return active.id if active else None
+    if active is None:
+        return None, "No active published catalogue version available; specify a catalogue_version_id or publish a version."
+    return active.id, None
 
 
 def _compare_strength(
-    parsed_norm: NormalizedStrength | None,
+    parsed_strengths: list[NormalizedStrength],
     strengths: list[ProductIngredientStrengthRow],
 ) -> tuple[str, float, list[str]]:
-    if parsed_norm is None or parsed_norm.normalized_value is None:
+    valid_inputs = [s for s in parsed_strengths if s.normalized_value is not None]
+    if not valid_inputs:
         return "unspecified", 0.65, []
     if not strengths:
         return "unspecified", 0.55, ["Catalogue product strength is unspecified."]
 
-    for s in strengths:
-        if parsed_norm.parsed.is_concentration and s.is_concentration:
-            if (
-                s.normalized_concentration_value == parsed_norm.normalized_concentration_value
-                and s.normalized_concentration_unit == parsed_norm.normalized_concentration_unit
-            ):
-                return "exact", 1.0, []
-        elif not parsed_norm.parsed.is_concentration and not s.is_concentration:
-            if (
-                s.normalized_strength_value == parsed_norm.normalized_value
-                and s.normalized_strength_unit == parsed_norm.normalized_unit
-            ):
-                return "exact", 1.0, []
+    matched = 0
+    for inp in valid_inputs:
+        hit = False
+        for s in strengths:
+            if inp.parsed.is_concentration and s.is_concentration:
+                if (
+                    s.normalized_concentration_value == inp.normalized_concentration_value
+                    and s.normalized_concentration_unit == inp.normalized_concentration_unit
+                ):
+                    hit = True
+                    break
+            elif not inp.parsed.is_concentration and not s.is_concentration:
+                if (
+                    s.normalized_strength_value == inp.normalized_value
+                    and s.normalized_strength_unit == inp.normalized_unit
+                ):
+                    hit = True
+                    break
+        if hit:
+            matched += 1
 
+    if matched == len(valid_inputs):
+        return "exact", 1.0, []
+    if matched > 0:
+        return "compatible", 0.65, ["Partial strength match for combination ingredients."]
     return (
         "mismatch",
         0.15,
-        [f"Input strength {parsed_norm.parsed.raw_text!r} differs from product strength."],
+        [f"Input strength {[i.parsed.raw_text for i in valid_inputs]} differs from product strength."],
     )
 
 
 def _compare_formulation(
     parsed_form: str | None,
+    parsed_route: str | None,
     parsed_release: str | None,
     prod_form: str | None,
+    prod_route: str | None,
     prod_release: str | None,
 ) -> tuple[str, float, list[str]]:
     diffs: list[str] = []
@@ -125,6 +155,16 @@ def _compare_formulation(
         else:
             score = 0.95
 
+    if parsed_route and parsed_route != "unknown":
+        if not prod_route or prod_route == "unknown":
+            diffs.append("Product route is unspecified.")
+            score = min(score, 0.60)
+        elif parsed_route != prod_route:
+            diffs.append(f"Route mismatch: input={parsed_route} vs product={prod_route}.")
+            return "mismatch", 0.15, diffs
+        else:
+            score = max(score, 0.95)
+
     if parsed_release and parsed_release != "unknown":
         if not prod_release or prod_release == "unknown":
             diffs.append("Product release characteristic is unspecified.")
@@ -135,7 +175,7 @@ def _compare_formulation(
         else:
             score = 1.0
 
-    if not diffs and (parsed_form or parsed_release):
+    if not diffs and (parsed_form or parsed_route or parsed_release):
         return "exact", score, []
     return "unspecified", score, diffs
 
@@ -147,13 +187,14 @@ def resolve_medication_against_catalogue(
     """Unified Phase 4.8 + 4.9 catalogue-backed medication resolver."""
     parsed = parse_medication_input(req.raw_text)
     norm_query = parsed.normalized_name or req.raw_text.strip().lower()
-    version_id = _resolve_active_version_id(db, req.catalogue_version_id)
+    version_id, version_err = _resolve_active_version_id(db, req.catalogue_version_id)
 
-    parsed_strength_norm: NormalizedStrength | None = None
+    parsed_strengths_norm: list[NormalizedStrength] = []
     if parsed.strength_text:
-        p_str = parse_strength_expression(parsed.strength_text)
-        if p_str.raw_value is not None:
-            parsed_strength_norm = normalize_strength(p_str)
+        for part in parsed.strength_text.split("+"):
+            p_str = parse_strength_expression(part.strip())
+            if p_str.raw_value is not None:
+                parsed_strengths_norm.append(normalize_strength(p_str))
 
     parsed_form_code: str | None = None
     if parsed.dosage_form_tokens:
@@ -161,16 +202,22 @@ def resolve_medication_against_catalogue(
         if df_res.code not in ("unknown", "unsupported"):
             parsed_form_code = df_res.code
 
+    parsed_route_code: str | None = None
+    if parsed.route_tokens:
+        rt_res = resolve_route(parsed.route_tokens[0], inferred=True)
+        if rt_res.code not in ("unknown", "unsupported"):
+            parsed_route_code = rt_res.code
+
     parsed_rel_code: str | None = None
     if parsed.release_tokens:
         rel_res = resolve_release_characteristic(parsed.release_tokens[0])
         if rel_res.code != "unknown":
             parsed_rel_code = rel_res.code
 
-    if not norm_query:
+    if version_err is not None or not norm_query:
         return AdvancedResolutionResult(
             raw_input=req.raw_text,
-            normalized_name="",
+            normalized_name=norm_query,
             parsed_strength=parsed.strength_text,
             parsed_dosage_form=parsed_form_code,
             parsed_release=parsed_rel_code,
@@ -179,7 +226,7 @@ def resolve_medication_against_catalogue(
             requires_clinician_review=True,
             selected_candidate=None,
             candidates=[],
-            explanation="Medication input was empty after normalization.",
+            explanation=version_err or "Medication input was empty after normalization.",
         )
 
     # Check if this exact normalized input was explicitly rejected in alias review
@@ -212,22 +259,32 @@ def resolve_medication_against_catalogue(
     alias_prod_ids = [c.target_id for c in alias_res.candidates if c.target_type == "product"]
     alias_by_prod = {c.target_id: c for c in alias_res.candidates if c.target_type == "product"}
 
-    # 2. Load products in target catalogue version (or all if version_id is None)
-    prod_stmt = select(MedicationProductRow).options(
-        joinedload(MedicationProductRow.concept),
-        joinedload(MedicationProductRow.ingredient_strengths).joinedload(
-            ProductIngredientStrengthRow.ingredient
-        ),
-    )
-    if version_id is not None:
-        prod_stmt = prod_stmt.where(MedicationProductRow.catalogue_version_id == version_id)
+    # 2. Bounded, indexed product candidate retrieval (no full-table scan)
+    tokens = [t for t in norm_query.split() if len(t) >= 2]
+    prod_filters = [
+        MedicationProductRow.normalized_product_name == norm_query,
+        MedicationProductRow.normalized_product_name.like(f"%{norm_query[:4]}%"),
+    ]
+    for tok in tokens[:3]:
+        prod_filters.append(MedicationProductRow.normalized_product_name.like(f"{tok[:2]}%"))
+        prod_filters.append(MedicationProductRow.normalized_product_name.like(f"%{tok[:3]}%"))
     if alias_prod_ids:
-        prod_stmt = prod_stmt.where(
-            or_(
-                MedicationProductRow.id.in_(alias_prod_ids),
-                MedicationProductRow.normalized_product_name.is_not(None),
-            )
+        prod_filters.append(MedicationProductRow.id.in_(alias_prod_ids))
+
+    prod_stmt = (
+        select(MedicationProductRow)
+        .options(
+            joinedload(MedicationProductRow.concept),
+            joinedload(MedicationProductRow.ingredient_strengths).joinedload(
+                ProductIngredientStrengthRow.ingredient
+            ),
         )
+        .where(
+            MedicationProductRow.catalogue_version_id == version_id,
+            or_(*prod_filters),
+        )
+        .limit(150)
+    )
 
     products = list(db.scalars(prod_stmt).unique().all())
     q_meta = jellyfish.metaphone(norm_query)
@@ -274,9 +331,9 @@ def resolve_medication_against_catalogue(
             prod.concept.release_characteristic if prod.concept else None
         )
 
-        str_match, str_score, str_diffs = _compare_strength(parsed_strength_norm, prod.ingredient_strengths)
+        str_match, str_score, str_diffs = _compare_strength(parsed_strengths_norm, prod.ingredient_strengths)
         form_match, form_score, form_diffs = _compare_formulation(
-            parsed_form_code, parsed_rel_code, prod_form, prod_rel
+            parsed_form_code, parsed_route_code, parsed_rel_code, prod_form, prod_route, prod_rel
         )
         conflicts = detect_attribute_conflicts(db, prod.id)
         ing_names = [
@@ -311,8 +368,12 @@ def resolve_medication_against_catalogue(
             )
         )
 
-    # 3. Also check canonical ingredients when no exact product matched
-    for ing in db.scalars(select(MedicationIngredientRow)).all():
+    # 3. Bounded ingredient lookup
+    ing_filters = [
+        MedicationIngredientRow.normalized_name == norm_query,
+        MedicationIngredientRow.normalized_name.like(f"{norm_query[:3]}%"),
+    ]
+    for ing in db.scalars(select(MedicationIngredientRow).where(or_(*ing_filters)).limit(50)).all():
         ing_norm = ing.normalized_name or ing.canonical_name.strip().lower()
         if ing_norm == norm_query:
             method_i: MatchMethod = "exact_ingredient"

@@ -231,6 +231,37 @@ export const DashboardSummarySchema = z.object({
 });
 
 export type DashboardSummary = z.infer<typeof DashboardSummarySchema>;
+
+export const CatalogueSearchResponseSchema = z.object({
+  query: z.string(),
+  normalized_query: z.string(),
+  total: z.number(),
+  items: z.array(z.record(z.unknown())),
+  supplementary_matches: z.array(z.record(z.unknown())).optional(),
+  live_lookup: z.record(z.unknown()).nullable().optional(),
+});
+
+export const CatalogueResolutionResponseSchema = z.object({
+  raw_input: z.string(),
+  parsed: z.object({
+    normalized_name: z.string(),
+    strength_text: z.string().nullable(),
+    dosage_form_tokens: z.array(z.string()),
+    release_tokens: z.array(z.string()),
+  }),
+  catalogue_resolution: z.object({
+    outcome: z.string(),
+    requires_clinician_review: z.boolean(),
+    catalogue_version_id: z.string().nullable(),
+    explanation: z.string(),
+    disclaimer: z.string(),
+    candidates: z.array(z.record(z.unknown())),
+    selected_candidate: z.record(z.unknown()).nullable(),
+  }),
+});
+
+export type CatalogueSearchResponse = z.infer<typeof CatalogueSearchResponseSchema>;
+export type CatalogueResolutionResponse = z.infer<typeof CatalogueResolutionResponseSchema>;
 export type Severity = z.infer<typeof SeveritySchema>;
 export type IssueType = z.infer<typeof IssueTypeSchema>;
 export type Patient = z.infer<typeof PatientSchema>;

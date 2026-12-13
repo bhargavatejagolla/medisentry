@@ -37,6 +37,11 @@ _DOSAGE_FORM_TOKENS = {
 }
 
 _RELEASE_TOKENS = {"sr", "er", "xr", "cr", "mr", "dr", "ec", "ir"}
+_ROUTE_TOKENS = {
+    "po", "oral", "iv", "intravenous", "im", "intramuscular",
+    "sc", "subcut", "subcutaneous", "topical", "ophthalmic",
+    "otic", "nasal", "rectal", "inhaled", "inhalation",
+}
 
 _CONCENTRATION_OR_STRENGTH_PATTERN = re.compile(
     r"\b\d+(?:\.\d+)?\s*(?:mg|ml|mcg|g|iu|%|units?)\s*(?:/\s*\d*(?:\.\d+)?\s*(?:ml|l|mg|g))?\b",
@@ -58,15 +63,19 @@ class StructuredMedicationParse:
     strength_text: str | None
     dosage_form_tokens: tuple[str, ...]
     release_tokens: tuple[str, ...]
+    route_tokens: tuple[str, ...] = ()
 
 
 def parse_medication_input(raw: str) -> StructuredMedicationParse:
     """Parse raw medication input into a search key without discarding formulation attributes."""
     if not raw:
-        return StructuredMedicationParse("", "", None, (), ())
+        return StructuredMedicationParse("", "", None, (), (), ())
 
-    conc_match = _CONCENTRATION_OR_STRENGTH_PATTERN.search(raw)
-    strength_text = " ".join(conc_match.group(0).split()).strip() if conc_match else None
+    all_strengths = [
+        " ".join(m.group(0).split()).strip()
+        for m in _CONCENTRATION_OR_STRENGTH_PATTERN.finditer(raw)
+    ]
+    strength_text = " + ".join(all_strengths) if all_strengths else None
 
     cleaned = raw.strip().lower().replace("&", " and ")
     cleaned = _CONCENTRATION_OR_STRENGTH_PATTERN.sub(" ", cleaned)
@@ -75,10 +84,13 @@ def parse_medication_input(raw: str) -> StructuredMedicationParse:
 
     form_tokens: list[str] = []
     release_tokens: list[str] = []
+    route_tokens: list[str] = []
     kept: list[str] = []
     for tok in tokens:
         if tok in _RELEASE_TOKENS:
             release_tokens.append(tok)
+        elif tok in _ROUTE_TOKENS:
+            route_tokens.append(tok)
         elif tok in _DOSAGE_FORM_TOKENS:
             form_tokens.append(tok)
         else:
@@ -90,6 +102,7 @@ def parse_medication_input(raw: str) -> StructuredMedicationParse:
         strength_text=strength_text,
         dosage_form_tokens=tuple(form_tokens),
         release_tokens=tuple(release_tokens),
+        route_tokens=tuple(route_tokens),
     )
 
 
