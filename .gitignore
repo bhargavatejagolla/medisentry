@@ -18,3 +18,4 @@ evaluation/metrics.json
 *.db
 test-results/
 playwright-report/
+dataset/*.csv
