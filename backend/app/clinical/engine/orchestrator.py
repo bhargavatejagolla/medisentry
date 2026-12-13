@@ -311,11 +311,11 @@ def run_clinical_orchestration(
         )
 
     # Stage 6: Contraindications (allergy, pregnancy, age/weight, condition)
-    from ..contraindications import evaluate_patient_contraindications
-
     contraindications: list[UnifiedClinicalFinding] = []
     t0 = perf_counter()
     try:
+        from ..contraindications import evaluate_patient_contraindications
+
         contraindications = evaluate_patient_contraindications(context, expanded, med_rows=med_rows)
         dur = round((perf_counter() - t0) * 1000, 3)
         traces.append(

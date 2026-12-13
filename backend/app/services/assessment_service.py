@@ -680,7 +680,7 @@ def run_and_persist_assessment(
                         alert_id=alert_row.id,
                         evidence_type="governed_clinical_evidence",
                         source_name=ev.source_name,
-                        source_version=uf.rule_version,
+                        source_version=ev.source_version,
                         locator=ev.locator,
                         summary_text=ev.summary_text,
                         payload_json=json.dumps(
@@ -689,6 +689,8 @@ def run_and_persist_assessment(
                                 "evidence_code": ev.evidence_code,
                                 "evidence_quality": ev.evidence_quality,
                                 "review_status": ev.review_status,
+                                "rule_id": uf.rule_code,
+                                "rule_version": uf.rule_version,
                                 "limitations": ev.limitations,
                             }
                         ),
@@ -1125,20 +1127,41 @@ def compare_assessments(
         elif len(b_list) == 1 and len(c_list) == 1:
             base_a, curr_a = b_list[0], c_list[0]
             persistent_findings.append(curr_a)
+            base_ev_sig = sorted(
+                (str(e.get("source_name")), str(e.get("source_version")), str(e.get("locator")))
+                for e in base_a.get("evidence_records", [])
+            )
+            curr_ev_sig = sorted(
+                (str(e.get("source_name")), str(e.get("source_version")), str(e.get("locator")))
+                for e in curr_a.get("evidence_records", [])
+            )
+            rule_changed = base_a.get("reference_version") != curr_a.get("reference_version")
+            ev_changed = base_ev_sig != curr_ev_sig
             if (
                 base_a.get("severity") != curr_a.get("severity")
                 or base_a.get("uncertainty") != curr_a.get("uncertainty")
-                or base_a.get("reference_version") != curr_a.get("reference_version")
-                or len(base_a.get("evidence_records", [])) != len(curr_a.get("evidence_records", []))
+                or rule_changed
+                or ev_changed
             ):
                 changed_findings.append(
                     {
                         "rule_id": curr_a.get("rule_id"),
                         "med_names": curr_a.get("med_names"),
+                        "change_type": (
+                            "updated_rule_and_evidence"
+                            if (rule_changed and ev_changed)
+                            else ("updated_rule_version" if rule_changed else ("changed_evidence" if ev_changed else "severity_or_uncertainty_changed"))
+                        ),
                         "previous_severity": base_a.get("severity"),
                         "current_severity": curr_a.get("severity"),
                         "previous_version": base_a.get("reference_version"),
                         "current_version": curr_a.get("reference_version"),
+                        "previous_evidence_versions": [
+                            f"{s}@{v}:{loc}" for s, v, loc in base_ev_sig
+                        ],
+                        "current_evidence_versions": [
+                            f"{s}@{v}:{loc}" for s, v, loc in curr_ev_sig
+                        ],
                         "previous_uncertainty": base_a.get("uncertainty"),
                         "current_uncertainty": curr_a.get("uncertainty"),
                     }

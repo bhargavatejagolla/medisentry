@@ -29,14 +29,16 @@ from app.db.models.patient import (
     PatientConditionRow,
     PatientRow,
 )
+from app.clinical.evidence import seed_default_clinical_evidence_and_interactions
 from app.db.models.safety import (
     AlertRow,
     AssessmentMedicationSnapshotRow,
+    AssessmentRow,
     ClinicalEvidenceRow,
 )
 from app.db.session import get_db
 from app.main import app
-from app.services.assessment_service import get_assessment, run_and_persist_assessment
+from app.services.assessment_service import compare_assessments, get_assessment, run_and_persist_assessment
 
 
 def _mem_session_factory() -> sessionmaker[Session]:
@@ -322,5 +324,179 @@ def test_snapshot_immutability_evidence_distinction_and_partial_failure_traces(m
         assert "prioritizer_failed" in partial["incomplete_reasons"]
         assert "sensitive internal traceback" not in json.dumps(partial)
         assert "incomplete" in partial["no_issue_statement"].lower()
+    finally:
+        db.close()
+
+
+def test_governed_evidence_source_version_distinct_from_rule_version() -> None:
+    db = _mem_session_factory()()
+    try:
+        seed_default_clinical_evidence_and_interactions(db, auto_approve=True)
+        org = OrganizationRow(slug="clinic-srcver", name="Clinic SrcVer")
+        db.add(org)
+        db.flush()
+        patient = PatientRow(organization_id=org.id, display_name="SrcVer Patient", age=65, egfr=70.0, pregnancy_status="not_pregnant", allergy_status="no_known_allergies")
+        db.add(patient)
+        db.flush()
+        db.add_all(
+            [
+                PatientMedicationRow(patient_id=patient.id, original_name="Warfarin 5mg", normalized_name="warfarin", status="active"),
+                PatientMedicationRow(patient_id=patient.id, original_name="Ibuprofen 400mg", normalized_name="ibuprofen", status="active"),
+            ]
+        )
+        db.commit()
+
+        res = run_and_persist_assessment(db, str(patient.id))
+        assert res is not None
+        gov_rows = list(
+            db.scalars(
+                select(ClinicalEvidenceRow).where(
+                    ClinicalEvidenceRow.assessment_id == res["id"],
+                    ClinicalEvidenceRow.evidence_type == "governed_clinical_evidence",
+                )
+            ).all()
+        )
+        assert len(gov_rows) >= 1
+        assert gov_rows[0].source_version == "2026-Q4"
+        payload = json.loads(gov_rows[0].payload_json)
+        assert payload["rule_version"] == "1.0.0"
+        assert gov_rows[0].source_version != payload["rule_version"]
+    finally:
+        db.close()
+
+
+def test_contraindication_import_failure_marks_incomplete(monkeypatch) -> None:
+    import builtins
+    import sys
+
+    db = _mem_session_factory()()
+    try:
+        org = OrganizationRow(slug="clinic-imp", name="Clinic Imp")
+        db.add(org)
+        db.flush()
+        patient = PatientRow(organization_id=org.id, display_name="Imp Patient", age=50, egfr=80.0)
+        db.add(patient)
+        db.flush()
+        db.add(PatientMedicationRow(patient_id=patient.id, original_name="Warfarin 5mg", normalized_name="warfarin", status="active"))
+        db.commit()
+
+        saved_mod = sys.modules.pop("app.clinical.contraindications", None)
+        real_import = builtins.__import__
+
+        def _fail_import(name, globals=None, locals=None, fromlist=(), level=0):
+            if "contraindications" in name:
+                raise ImportError("simulated contraindications module load failure")
+            return real_import(name, globals, locals, fromlist, level)
+
+        monkeypatch.setattr(builtins, "__import__", _fail_import)
+        try:
+            orch = run_clinical_orchestration(db, patient)
+        finally:
+            if saved_mod is not None:
+                sys.modules["app.clinical.contraindications"] = saved_mod
+
+        assert orch.is_incomplete is True
+        assert "contraindication_evaluator_failed" in orch.incomplete_reasons
+        ci_trace = next(t for t in orch.traces if t.rule_code == "EVALUATOR-CONTRAINDICATIONS")
+        assert ci_trace.outcome == "failed"
+        assert ci_trace.error_message == "contraindication_evaluator_failed"
+    finally:
+        db.close()
+
+
+def test_compare_assessments_rule_and_evidence_version_changes_and_uncertain_multiplicity() -> None:
+    db = _mem_session_factory()()
+    try:
+        org = OrganizationRow(slug="clinic-cmpv", name="Clinic CmpV")
+        db.add(org)
+        db.flush()
+        patient = PatientRow(organization_id=org.id, display_name="CmpV Patient", age=60, egfr=70.0)
+        db.add(patient)
+        db.flush()
+
+        base_assess = AssessmentRow(
+            patient_id=patient.id,
+            reference_version="v1",
+            summary_json=json.dumps({"assessment_completeness": "complete"}),
+            disclaimer="Clinician decides.",
+            no_issue_statement="None.",
+        )
+        curr_assess = AssessmentRow(
+            patient_id=patient.id,
+            reference_version="v2",
+            summary_json=json.dumps({"assessment_completeness": "complete"}),
+            disclaimer="Clinician decides.",
+            no_issue_statement="None.",
+        )
+        db.add_all([base_assess, curr_assess])
+        db.flush()
+
+        base_alert = AlertRow(
+            assessment_id=base_assess.id,
+            issue_type="interaction",
+            severity="high",
+            rule_id="DDI-WARFARIN-NSAID",
+            reference_version="1.0.0",
+            med_ids_json='["m1","m2"]',
+            med_names_json='["Warfarin","Ibuprofen"]',
+            match_confidences_json="[0.95]",
+            suggested_action="Avoid",
+            reasoning_json='{"ingredients":["ibuprofen","warfarin"]}',
+        )
+        curr_alert = AlertRow(
+            assessment_id=curr_assess.id,
+            issue_type="interaction",
+            severity="high",
+            rule_id="DDI-WARFARIN-NSAID",
+            reference_version="2.0.0",
+            med_ids_json='["m1","m2"]',
+            med_names_json='["Warfarin","Ibuprofen"]',
+            match_confidences_json="[0.95]",
+            suggested_action="Avoid",
+            reasoning_json='{"ingredients":["ibuprofen","warfarin"]}',
+        )
+        # Extra duplicate same-signature alert in current to test multiplicity -> uncertain_findings
+        extra_curr = AlertRow(
+            assessment_id=curr_assess.id,
+            issue_type="interaction",
+            severity="high",
+            rule_id="DDI-WARFARIN-NSAID",
+            reference_version="2.0.0",
+            med_ids_json='["m1","m2"]',
+            med_names_json='["Warfarin","Ibuprofen"]',
+            match_confidences_json="[0.95]",
+            suggested_action="Avoid",
+            reasoning_json='{"ingredients":["ibuprofen","warfarin"]}',
+        )
+        db.add_all([base_alert, curr_alert, extra_curr])
+        db.flush()
+        db.add_all(
+            [
+                ClinicalEvidenceRow(assessment_id=base_assess.id, alert_id=base_alert.id, evidence_type="governed_clinical_evidence", source_name="DailyMed", source_version="2026-Q3", locator="Sec 7", summary_text="v1"),
+                ClinicalEvidenceRow(assessment_id=curr_assess.id, alert_id=curr_alert.id, evidence_type="governed_clinical_evidence", source_name="DailyMed", source_version="2026-Q4", locator="Sec 7", summary_text="v2"),
+            ]
+        )
+        db.commit()
+
+        # Test 1: multiplicity mismatch routes unmatched to uncertain_findings
+        diff_mult = compare_assessments(db, base_assess.id, curr_assess.id)
+        assert diff_mult is not None
+        assert len(diff_mult["uncertain_findings"]) == 1
+
+        # Remove extra_curr to test 1-to-1 updated rule + updated evidence (not resolved+new!)
+        db.delete(extra_curr)
+        db.commit()
+        diff_ver = compare_assessments(db, base_assess.id, curr_assess.id)
+        assert diff_ver is not None
+        assert diff_ver["new_findings"] == []
+        assert diff_ver["resolved_findings"] == []
+        assert len(diff_ver["persistent_findings"]) == 1
+        assert len(diff_ver["changed_findings"]) == 1
+        chg = diff_ver["changed_findings"][0]
+        assert chg["change_type"] == "updated_rule_and_evidence"
+        assert chg["previous_version"] == "1.0.0"
+        assert chg["current_version"] == "2.0.0"
+        assert chg["previous_evidence_versions"] == ["DailyMed@2026-Q3:Sec 7"]
+        assert chg["current_evidence_versions"] == ["DailyMed@2026-Q4:Sec 7"]
     finally:
         db.close()
