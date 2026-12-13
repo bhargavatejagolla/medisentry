@@ -58,3 +58,7 @@ See [`docs/phase-3/PHASE-3.4-3.5-CLINICAL-CONTEXT-AND-HISTORY.md`](docs/phase-3/
 ### Phase 3.6–3.7 — Medication management and provenance
 
 See `docs/phase-3/PHASE-3.6-3.7-MEDICATION-MANAGEMENT-AND-PROVENANCE.md` for the patient-scoped medication CRUD API, lifecycle states, provenance/change history, frontend integration, migration 0008 and verification notes.
+
+## Phase 3 completion documentation
+
+- [Phase 3.10–3.12 Patient Workspace, Security & Acceptance](docs/phase-3/PHASE-3.10-3.12-PATIENT-WORKSPACE-ACCEPTANCE.md)

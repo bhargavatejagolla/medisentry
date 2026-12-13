@@ -51,7 +51,7 @@ export function PatientMedicationManager({ patientId, readOnly = false }: { pati
     onError: (e) => toast({ tone: "error", title: "Unable to discontinue medication", description: (e as Error).message }),
   });
   const rows = (meds.data ?? []) as Med[];
-  return <Card><CardContent className="space-y-4 p-5">
+  return <Card id="medications"><CardContent className="space-y-4 p-5">
     <div className="flex flex-wrap items-center justify-between gap-3"><div><h2 className="type-h2 flex items-center gap-2"><Pill className="h-5 w-5"/>Medication management</h2><p className="type-small mt-1 text-[var(--foreground-muted)]">Prescribed and reported medication statements, lifecycle, provenance and immutable change history.</p></div>{!readOnly && <Button size="sm" onClick={() => setAdding((v) => !v)}><Plus className="h-4 w-4"/>Record medication</Button>}</div>
     {adding && <form className="grid gap-3 rounded-[var(--radius-md)] border border-[var(--border)] p-4 sm:grid-cols-2 lg:grid-cols-3" onSubmit={(e) => { e.preventDefault(); create.mutate(); }}>
       <label className="space-y-1 text-sm sm:col-span-2"><span className="type-label">Medication name</span><input required maxLength={255} className="w-full rounded-md border border-[var(--border)] bg-[var(--surface)] p-2" value={name} onChange={(e) => setName(e.target.value)}/></label>

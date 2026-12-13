@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import { Search, UserPlus, Users } from "lucide-react";
@@ -14,6 +14,7 @@ import { Badge, Button, Card, CardContent, Input, Table, TableBody, TableCell, T
 
 export default function PatientsPage() {
   const [search, setSearch] = useState("");
+  const [settledSearch, setSettledSearch] = useState("");
   const [recordStatus, setRecordStatus] = useState<"active" | "archived">("active");
   const [showCreate, setShowCreate] = useState(false);
   const [displayName, setDisplayName] = useState("");
@@ -24,10 +25,16 @@ export default function PatientsPage() {
   const qc = useQueryClient();
   const { toast } = useToast();
 
-  const queryKey = useMemo(() => [...queryKeys.patients.all, search, recordStatus], [search, recordStatus]);
+  useEffect(() => {
+    const handle = window.setTimeout(() => setSettledSearch(search.trim()), 250);
+    return () => window.clearTimeout(handle);
+  }, [search]);
+
+  const queryKey = useMemo(() => [...queryKeys.patients.all, settledSearch, recordStatus], [settledSearch, recordStatus]);
   const q = useQuery({
     queryKey,
-    queryFn: () => api.listPatients(search, recordStatus),
+    queryFn: () => api.listPatients(settledSearch, recordStatus),
+    placeholderData: (previous) => previous,
   });
 
   const create = useMutation({
@@ -108,11 +115,13 @@ export default function PatientsPage() {
         </div>
       </div>
 
+      {q.isFetching && !q.isLoading && <p className="type-small text-[var(--foreground-muted)]" role="status">Updating patient results…</p>}
+      {q.isFetching && !q.isLoading && <p className="type-small text-[var(--foreground-muted)]" role="status">Updating patient results…</p>}
       {list.length === 0 ? (
         <Card><CardContent className="flex flex-col items-center py-12 text-center">
           <Users className="mb-3 h-8 w-8 text-[var(--foreground-subtle)]" />
-          <h2 className="type-h3">{search ? "No matching patients" : recordStatus === "archived" ? "No archived patients" : "No patient records yet"}</h2>
-          <p className="mt-1 text-sm text-[var(--foreground-muted)]">{search ? "Try another name or identifier." : "Register a patient to create the first clinical workspace."}</p>
+          <h2 className="type-h3">{settledSearch ? "No matching patients" : recordStatus === "archived" ? "No archived patients" : "No patient records yet"}</h2>
+          <p className="mt-1 text-sm text-[var(--foreground-muted)]">{settledSearch ? "Try another name or identifier." : "Register a patient to create the first clinical workspace."}</p>
           {!search && recordStatus === "active" && <div className="mt-4"><SampleLoader /></div>}
         </CardContent></Card>
       ) : (

@@ -58,7 +58,7 @@ export function PatientContextManager({ patientId, readOnly = false }: { patient
   const conditions = (context.data?.conditions ?? []) as Array<Record<string, unknown>>;
   const allergies = (context.data?.allergies ?? []) as Array<Record<string, unknown>>;
   const observations = (context.data?.observations ?? []) as Array<Record<string, unknown>>;
-  return <Card><CardContent className="space-y-4 p-5">
+  return <Card id="clinical-context"><CardContent className="space-y-4 p-5">
     <div className="flex flex-wrap items-center justify-between gap-3"><div><h2 className="type-h2">Clinical context</h2><p className="type-small mt-1 text-[var(--foreground-muted)]">Structured diagnoses, allergies and observations with provenance and verification states.</p></div>
       {!readOnly && <div className="flex flex-wrap gap-2"><Button size="sm" variant="secondary" onClick={() => setMode(mode === "condition" ? null : "condition")}><Plus className="h-3.5 w-3.5"/>Diagnosis</Button><Button size="sm" variant="secondary" onClick={() => setMode(mode === "allergy" ? null : "allergy")}><Plus className="h-3.5 w-3.5"/>Allergy</Button><Button size="sm" variant="secondary" onClick={() => setMode(mode === "observation" ? null : "observation")}><Plus className="h-3.5 w-3.5"/>Observation</Button></div>}
     </div>

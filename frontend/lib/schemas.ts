@@ -30,6 +30,16 @@ export const MedSourceSchema = z.enum([
   "import",
 ]);
 
+export const AssessmentSummarySchema = z.object({
+  total_medications: z.number(),
+  total_alerts: z.number(),
+  high: z.number(),
+  moderate: z.number(),
+  low: z.number(),
+  review_recommended: z.number(),
+  unresolved_medications: z.number(),
+});
+
 export const PatientMedicationInputSchema = z.object({
   original_name: z.string(),
   strength: z.string().optional().nullable(),
@@ -66,16 +76,6 @@ export const PatientMedicationSchema = z.object({
   resolution_confidence: z.number().nullable(),
   resolution_method: z.string().nullable(),
   resolution_ambiguity: z.boolean(),
-});
-
-export const AssessmentSummarySchema = z.object({
-  total_medications: z.number(),
-  total_alerts: z.number(),
-  high: z.number(),
-  moderate: z.number(),
-  low: z.number(),
-  review_recommended: z.number(),
-  unresolved_medications: z.number(),
 });
 
 export const PatientSchema = z.object({

@@ -11,7 +11,7 @@ import { useToast } from "@/components/feedback/toast-provider";
 const MAX_BYTES = 10 * 1024 * 1024;
 const ACCEPT = ".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png";
 
-export function PatientDocuments({ patientId }: { patientId: string }) {
+export function PatientDocuments({ patientId, readOnly = false }: { patientId: string; readOnly?: boolean }) {
   const input = useRef<HTMLInputElement>(null);
   const qc = useQueryClient();
   const { toast } = useToast();
@@ -50,18 +50,21 @@ export function PatientDocuments({ patientId }: { patientId: string }) {
   }
 
   return (
-    <section className="space-y-3 rounded-[var(--radius-lg)] border border-[var(--border)] bg-[var(--surface)] p-4">
+    <section id="clinical-documents" className="space-y-3 rounded-[var(--radius-lg)] border border-[var(--border)] bg-[var(--surface)] p-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 className="type-h2">Clinical documents</h2>
           <p className="type-small text-[var(--foreground-muted)]">Private patient files · PDF, JPEG or PNG · 10 MB maximum</p>
         </div>
-        <input ref={input} type="file" accept={ACCEPT} className="sr-only" aria-label="Choose clinical document" onChange={(event) => chooseFile(event.target.files?.[0])} />
-        <Button type="button" variant="secondary" disabled={upload.isPending} onClick={() => input.current?.click()}>
-          <UploadCloud className="mr-2 h-4 w-4" />{upload.isPending ? "Uploading…" : "Upload document"}
-        </Button>
+        {!readOnly && <>
+          <input ref={input} type="file" accept={ACCEPT} className="sr-only" aria-label="Choose clinical document" onChange={(event) => chooseFile(event.target.files?.[0])} />
+          <Button type="button" variant="secondary" disabled={upload.isPending} onClick={() => input.current?.click()}>
+            <UploadCloud className="mr-2 h-4 w-4" />{upload.isPending ? "Uploading…" : "Upload document"}
+          </Button>
+        </>}
       </div>
-      {documents.isLoading && <p className="type-small text-[var(--foreground-muted)]">Loading documents…</p>}
+      {readOnly && <p className="type-small text-[var(--foreground-muted)]" role="note">Archived patient records are read-only. Documents can be viewed but not added.</p>}
+      {documents.isLoading && <p className="type-small text-[var(--foreground-muted)]" role="status">Loading documents…</p>}
       {documents.error && <p role="alert" className="type-small text-[var(--severity-high-fg)]">Unable to load documents: {(documents.error as Error).message}</p>}
       {documents.data?.length === 0 && <p className="type-small text-[var(--foreground-muted)]">No documents have been uploaded for this patient.</p>}
       {documents.data && documents.data.length > 0 && (

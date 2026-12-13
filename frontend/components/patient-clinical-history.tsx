@@ -33,7 +33,7 @@ export function PatientClinicalHistory({ patientId, readOnly = false }: { patien
     onError: (error) => toast({ tone: "error", title: "Unable to record encounter", description: (error as Error).message }),
   });
 
-  return <Card><CardContent className="space-y-4 p-5">
+  return <Card id="clinical-timeline"><CardContent className="space-y-4 p-5">
     <div className="flex flex-wrap items-center justify-between gap-3">
       <div><div className="flex items-center gap-2"><Activity className="h-5 w-5 text-[var(--primary)]"/><h2 className="type-h2">Clinical timeline</h2></div><p className="type-small mt-1 text-[var(--foreground-muted)]">A chronological view of encounters, clinical context, medication records and assessments.</p></div>
       {!readOnly && <Button variant="secondary" onClick={() => setShowForm((v) => !v)}><CalendarPlus className="h-4 w-4"/>{showForm ? "Close" : "Record encounter"}</Button>}

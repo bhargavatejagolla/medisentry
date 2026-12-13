@@ -11,7 +11,7 @@ from sqlalchemy.orm import Session
 
 from ..audit.service import record_event
 from ..authorization.patient_access import require_patient_access
-from ..authorization.permissions import AuthorizationContext
+from ..authorization.permissions import AuthorizationContext, bind_rls_context
 from ..core.config import get_settings
 from ..db.models import PatientDocumentRow
 
@@ -58,7 +58,10 @@ def upload_patient_document(
     ip_address: str | None = None,
     user_agent: str | None = None,
 ) -> PatientDocumentRow:
-    require_patient_access(db, context, patient_id, "write")
+    bind_rls_context(db, context, "document.upload")
+    patient = require_patient_access(db, context, patient_id, "write")
+    if patient.archived_at is not None:
+        raise HTTPException(status_code=409, detail="Archived patient records are read-only; restore the patient first")
     settings = get_settings()
     payload = file.file.read(settings.storage_max_upload_bytes + 1)
     if not payload:
@@ -129,6 +132,7 @@ def upload_patient_document(
 def list_patient_documents(
     db: Session, context: AuthorizationContext, patient_id: str,
 ) -> list[dict[str, str | int]]:
+    bind_rls_context(db, context, "document.read")
     require_patient_access(db, context, patient_id, "read")
     rows = db.scalars(
         select(PatientDocumentRow)
@@ -164,6 +168,7 @@ def create_document_download_url(
     ip_address: str | None = None,
     user_agent: str | None = None,
 ) -> dict[str, str | int]:
+    bind_rls_context(db, context, "document.read")
     row = db.scalar(select(PatientDocumentRow).where(
         PatientDocumentRow.id == document_id,
         PatientDocumentRow.patient_id == patient_id,

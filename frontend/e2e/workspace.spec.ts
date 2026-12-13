@@ -60,3 +60,4 @@ test.describe("MediSentry Workspace E2E", () => {
     await expect(drawer).toBeHidden();
   });
 });
+

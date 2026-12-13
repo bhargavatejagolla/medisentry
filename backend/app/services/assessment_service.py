@@ -298,8 +298,9 @@ def update_patient(
         if dob and dob > datetime.now(UTC).date():
             raise HTTPException(status_code=422, detail="Date of birth cannot be in the future")
         row.date_of_birth = dob
-        if dob:
-            row.age = _patient_age(dob)
+        # Age is derived from DOB when available; clearing DOB must not leave a
+        # stale derived age that could be mistaken for current demographic data.
+        row.age = _patient_age(dob) if dob else None
     for field in ("age", "weight_kg", "egfr", "pregnant", "pregnancy_status", "allergy_status"):
         if field in payload and not (field == "age" and "date_of_birth" in payload and row.date_of_birth):
             setattr(row, field, payload[field])
