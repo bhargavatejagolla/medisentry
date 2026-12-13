@@ -8,8 +8,11 @@ import {
   CatalogueResolutionResponseSchema,
   CatalogueSearchResponseSchema,
   CatalogueVersionSchema,
+  ClinicalEvidenceSchema,
+  ClinicalSourceSchema,
   DashboardSummarySchema,
   IdentityReviewSchema,
+  InteractionEvaluationResponseSchema,
   PatientCreate,
   PatientSchema,
 } from "./schemas";
@@ -337,4 +340,33 @@ export const api = {
         body: JSON.stringify({ product_id_a: productIdA, product_id_b: productIdB }),
       }
     ),
+
+  listClinicalSources: () =>
+    req(`/clinical/sources`, z.array(ClinicalSourceSchema)),
+
+  listClinicalEvidence: (params?: { review_status?: string; q?: string; limit?: number }) => {
+    const sp = new URLSearchParams();
+    if (params?.review_status) sp.set("review_status", params.review_status);
+    if (params?.q) sp.set("q", params.q);
+    if (params?.limit) sp.set("limit", String(params.limit));
+    const qs = sp.toString();
+    return req(`/clinical/evidence${qs ? `?${qs}` : ""}`, z.array(ClinicalEvidenceSchema));
+  },
+
+  approveClinicalEvidence: (evidenceId: string) =>
+    req(`/clinical/evidence/${encodeURIComponent(evidenceId)}/approve`, ClinicalEvidenceSchema, {
+      method: "POST",
+    }),
+
+  evaluateInteractions: (
+    medications: Array<{ name: string; ingredients?: string[] }>,
+    catalogueVersionId?: string | null
+  ) =>
+    req(`/clinical/interactions/evaluate`, InteractionEvaluationResponseSchema, {
+      method: "POST",
+      body: JSON.stringify({
+        medications,
+        catalogue_version_id: catalogueVersionId ?? null,
+      }),
+    }),
 };

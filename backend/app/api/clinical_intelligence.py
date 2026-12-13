@@ -1,0 +1,198 @@
+from __future__ import annotations
+
+from dataclasses import asdict
+from typing import Any
+
+from fastapi import APIRouter, Depends, HTTPException, Query, status
+from pydantic import BaseModel, ConfigDict, Field
+from sqlalchemy.orm import Session
+
+from ..authorization.permissions import AuthorizationContext, bind_rls_context, require_permission
+from ..clinical.contracts import ExpandedMedication
+from ..clinical.evidence import (
+    ClinicalEvidenceError,
+    approve_evidence_record,
+    get_evidence_detail,
+    get_rule_evidence,
+    list_clinical_sources,
+    list_evidence_records,
+    retire_evidence_record,
+    seed_default_clinical_evidence_and_interactions,
+)
+from ..clinical.interactions import evaluate_ingredient_interactions, expand_patient_medications
+from ..db.models.medication import PatientMedicationRow
+from ..db.session import get_db
+
+router = APIRouter(prefix="/clinical", tags=["clinical-intelligence"])
+
+
+class MedicationEntryInput(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    name: str = Field(min_length=1, max_length=255)
+    ingredients: list[str] = Field(default_factory=list)
+
+
+class EvaluateInteractionsRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    medications: list[MedicationEntryInput] = Field(min_length=1, max_length=50)
+    catalogue_version_id: str | None = Field(default=None, max_length=64)
+
+
+@router.get("/sources")
+def get_sources(
+    context: AuthorizationContext = Depends(require_permission("patient.read")),
+    db: Session = Depends(get_db),
+) -> list[dict[str, Any]]:
+    bind_rls_context(db, context, "patient.read")
+    seed_default_clinical_evidence_and_interactions(db)
+    db.commit()
+    return [asdict(s) for s in list_clinical_sources(db)]
+
+
+@router.get("/evidence")
+def get_evidence_list(
+    review_status: str | None = Query(default=None),
+    q: str | None = Query(default=None, max_length=200),
+    limit: int = Query(default=50, ge=1, le=200),
+    context: AuthorizationContext = Depends(require_permission("patient.read")),
+    db: Session = Depends(get_db),
+) -> list[dict[str, Any]]:
+    bind_rls_context(db, context, "patient.read")
+    seed_default_clinical_evidence_and_interactions(db)
+    db.commit()
+    return [asdict(e) for e in list_evidence_records(db, review_status=review_status, query=q, limit=limit)]
+
+
+@router.get("/evidence/{evidence_id}")
+def get_evidence(
+    evidence_id: str,
+    context: AuthorizationContext = Depends(require_permission("patient.read")),
+    db: Session = Depends(get_db),
+) -> dict[str, Any]:
+    bind_rls_context(db, context, "patient.read")
+    item = get_evidence_detail(db, evidence_id)
+    if item is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Evidence record not found.")
+    return asdict(item)
+
+
+@router.post("/evidence/{evidence_id}/approve")
+def approve_evidence(
+    evidence_id: str,
+    context: AuthorizationContext = Depends(require_permission("patient.write")),
+    db: Session = Depends(get_db),
+) -> dict[str, Any]:
+    bind_rls_context(db, context, "patient.write")
+    try:
+        item = approve_evidence_record(
+            db,
+            evidence_id,
+            reviewed_by=str(context.user_id),
+            organization_id=str(context.organization_id),
+        )
+        db.commit()
+    except ClinicalEvidenceError as exc:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
+    return asdict(item)
+
+
+@router.post("/evidence/{evidence_id}/retire")
+def retire_evidence(
+    evidence_id: str,
+    context: AuthorizationContext = Depends(require_permission("organization.manage")),
+    db: Session = Depends(get_db),
+) -> dict[str, Any]:
+    bind_rls_context(db, context, "organization.manage")
+    try:
+        item = retire_evidence_record(
+            db,
+            evidence_id,
+            reviewed_by=str(context.user_id),
+            organization_id=str(context.organization_id),
+        )
+        db.commit()
+    except ClinicalEvidenceError as exc:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
+    return asdict(item)
+
+
+@router.get("/rules/{rule_id}/evidence")
+def get_evidence_for_rule(
+    rule_id: str,
+    context: AuthorizationContext = Depends(require_permission("patient.read")),
+    db: Session = Depends(get_db),
+) -> list[dict[str, Any]]:
+    bind_rls_context(db, context, "patient.read")
+    return [asdict(e) for e in get_rule_evidence(db, rule_id)]
+
+
+@router.post("/interactions/evaluate")
+def evaluate_interactions(
+    body: EvaluateInteractionsRequest,
+    context: AuthorizationContext = Depends(require_permission("patient.read")),
+    db: Session = Depends(get_db),
+) -> dict[str, Any]:
+    bind_rls_context(db, context, "patient.read")
+    seed_default_clinical_evidence_and_interactions(db)
+    db.commit()
+
+    explicit_expanded: list[ExpandedMedication] = []
+    to_resolve: list[tuple[int, PatientMedicationRow]] = []
+    for idx, item in enumerate(body.medications):
+        if item.ingredients:
+            explicit_expanded.append(
+                ExpandedMedication(
+                    entry_index=idx,
+                    patient_medication_id=None,
+                    original_name=item.name,
+                    status="active",
+                    concept_id=None,
+                    product_id=None,
+                    ingredients=tuple(" ".join(i.strip().lower().split()) for i in item.ingredients if i.strip()),
+                    identity_confidence=1.0,
+                    is_unresolved=False,
+                    is_ambiguous=False,
+                    resolution_method="explicit_ingredients",
+                )
+            )
+        else:
+            to_resolve.append(
+                (
+                    idx,
+                    PatientMedicationRow(original_name=item.name, status="active"),
+                )
+            )
+
+    if to_resolve:
+        resolved_rows = expand_patient_medications(
+            db,
+            [r for _, r in to_resolve],
+            catalogue_version_id=body.catalogue_version_id,
+        )
+        for (orig_idx, _), exp in zip(to_resolve, resolved_rows, strict=True):
+            explicit_expanded.append(
+                ExpandedMedication(
+                    entry_index=orig_idx,
+                    patient_medication_id=exp.patient_medication_id,
+                    original_name=exp.original_name,
+                    status=exp.status,
+                    concept_id=exp.concept_id,
+                    product_id=exp.product_id,
+                    ingredients=exp.ingredients,
+                    identity_confidence=exp.identity_confidence,
+                    is_unresolved=exp.is_unresolved,
+                    is_ambiguous=exp.is_ambiguous,
+                    resolution_method=exp.resolution_method,
+                )
+            )
+
+    explicit_expanded.sort(key=lambda e: e.entry_index)
+    findings = evaluate_ingredient_interactions(db, explicit_expanded)
+    return {
+        "expanded_medications": [asdict(e) for e in explicit_expanded],
+        "findings": [asdict(f) for f in findings],
+        "disclaimer": (
+            "No interaction findings means no supported interaction was detected in the evaluated ingredients; "
+            "it does not establish that the medication list is safe. Clinician decides."
+        ),
+    }

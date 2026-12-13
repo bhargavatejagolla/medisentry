@@ -110,6 +110,15 @@ export const PatientSchema = z.object({
   recent_activity: z.array(z.object({ type: z.string(), id: z.string(), occurred_at: z.string().nullable(), label: z.string() })).optional(),
 });
 
+export const AlertEvidenceRecordSchema = z.object({
+  id: z.string(),
+  evidence_type: z.string(),
+  source_name: z.string(),
+  source_version: z.string().nullable().optional(),
+  locator: z.string().nullable().optional(),
+  summary_text: z.string(),
+});
+
 export const AlertSchema = z.object({
   id: z.string(),
   issue_type: IssueTypeSchema,
@@ -128,6 +137,7 @@ export const AlertSchema = z.object({
   reasoning: z.record(z.unknown()),
   review_status: z.string(),
   review_reason: z.string().nullable(),
+  evidence_records: z.array(AlertEvidenceRecordSchema).optional(),
 });
 
 export const DeprescribingCandidateSchema = z.object({
@@ -300,6 +310,79 @@ export const CatalogueResolutionResponseSchema = z.object({
   }),
 });
 
+export const ClinicalSourceSchema = z.object({
+  source_id: z.string(),
+  source_code: z.string(),
+  organization: z.string(),
+  source_name: z.string(),
+  source_type: z.string(),
+  source_url: z.string().nullable(),
+  publication_version: z.string().nullable(),
+  license_name: z.string().nullable(),
+  review_status: z.string(),
+});
+
+export const ClinicalEvidenceSchema = z.object({
+  evidence_id: z.string(),
+  evidence_code: z.string(),
+  source_id: z.string(),
+  source_name: z.string(),
+  locator: z.string(),
+  summary_text: z.string(),
+  evidence_quality: z.string(),
+  applicable_concepts: z.array(z.string()),
+  limitations: z.string(),
+  effective_date: z.string().nullable(),
+  review_status: z.string(),
+});
+
+export const ExpandedMedicationSchema = z.object({
+  entry_index: z.number(),
+  patient_medication_id: z.string().nullable(),
+  original_name: z.string(),
+  status: z.string(),
+  concept_id: z.string().nullable(),
+  product_id: z.string().nullable(),
+  ingredients: z.array(z.string()),
+  identity_confidence: z.number(),
+  is_unresolved: z.boolean(),
+  is_ambiguous: z.boolean(),
+  resolution_method: z.string(),
+});
+
+export const InteractionFindingSchema = z.object({
+  rule_id: z.string(),
+  rule_code: z.string(),
+  rule_version: z.string(),
+  ingredient_a: z.string(),
+  ingredient_b: z.string(),
+  additional_ingredients: z.array(z.string()),
+  involved_medication_names: z.array(z.string()),
+  involved_medication_ids: z.array(z.string()),
+  severity: SeveritySchema,
+  clinical_significance: z.string(),
+  mechanism: z.string().nullable(),
+  evidence_quality: z.string(),
+  identity_confidence: z.number(),
+  uncertainty: z.boolean(),
+  has_conflicting_evidence: z.boolean(),
+  suggested_action: z.string(),
+  limitations: z.string(),
+  explanation: z.string(),
+  evidence_records: z.array(ClinicalEvidenceSchema),
+});
+
+export const InteractionEvaluationResponseSchema = z.object({
+  expanded_medications: z.array(ExpandedMedicationSchema),
+  findings: z.array(InteractionFindingSchema),
+  disclaimer: z.string(),
+});
+
+export type ClinicalSource = z.infer<typeof ClinicalSourceSchema>;
+export type ClinicalEvidence = z.infer<typeof ClinicalEvidenceSchema>;
+export type ExpandedMedication = z.infer<typeof ExpandedMedicationSchema>;
+export type InteractionFinding = z.infer<typeof InteractionFindingSchema>;
+export type InteractionEvaluationResponse = z.infer<typeof InteractionEvaluationResponseSchema>;
 export type CatalogueSearchResponse = z.infer<typeof CatalogueSearchResponseSchema>;
 export type CatalogueResolutionResponse = z.infer<typeof CatalogueResolutionResponseSchema>;
 export type Severity = z.infer<typeof SeveritySchema>;

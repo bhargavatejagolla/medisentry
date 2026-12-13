@@ -141,6 +141,25 @@ export function AlertCard({
             {alert.limitations}
           </div>
         )}
+        {alert.evidence_records && alert.evidence_records.length > 0 && (
+          <div className="mt-2 rounded-[var(--radius-sm)] border border-[var(--border)] bg-[var(--surface-1)] p-2.5">
+            <div className="mb-1 text-xs font-medium text-[var(--foreground)]">
+              Linked clinical evidence
+            </div>
+            <ul className="space-y-1 text-xs">
+              {alert.evidence_records.map((ev) => (
+                <li key={ev.id}>
+                  <span className="font-medium text-[var(--foreground)]">
+                    {ev.source_name}
+                  </span>
+                  {ev.locator ? ` (${ev.locator})` : ""}
+                  {ev.source_version ? ` · v${ev.source_version}` : ""}:{" "}
+                  {ev.summary_text}
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
       </div>
 
       {!reviewed && (

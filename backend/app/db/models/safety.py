@@ -1,17 +1,19 @@
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import date, datetime
 from typing import TYPE_CHECKING
 
 from sqlalchemy import (
     Boolean,
     CheckConstraint,
+    Date,
     DateTime,
     Float,
     ForeignKey,
     Index,
     String,
     Text,
+    UniqueConstraint,
     func,
 )
 from sqlalchemy.orm import Mapped, mapped_column, relationship
@@ -171,3 +173,145 @@ class AlertReviewRow(UUIDPrimaryKeyMixin, Base):
     )
 
     alert: Mapped[AlertRow] = relationship(back_populates="reviews")
+
+
+class ClinicalSourceRow(UUIDPrimaryKeyMixin, CreatedAtMixin, Base):
+    """Authoritative clinical knowledge source registry (Phase 5.1)."""
+
+    __tablename__ = "clinical_sources"
+    __table_args__ = (
+        UniqueConstraint("source_code", name="uq_clinical_sources_code"),
+        CheckConstraint(
+            "review_status IN ('draft', 'reviewed', 'approved', 'retired')",
+            name="ck_clinical_sources_status",
+        ),
+    )
+
+    source_code: Mapped[str] = mapped_column(String(64), nullable=False)
+    organization: Mapped[str] = mapped_column(String(128), nullable=False)
+    source_name: Mapped[str] = mapped_column(String(255), nullable=False)
+    source_type: Mapped[str] = mapped_column(String(64), nullable=False)
+    source_url: Mapped[str | None] = mapped_column(String(512), nullable=True)
+    publication_version: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    license_name: Mapped[str | None] = mapped_column(String(128), nullable=True)
+    permitted_use: Mapped[str | None] = mapped_column(Text, nullable=True)
+    review_status: Mapped[str] = mapped_column(
+        String(24), default="draft", server_default="draft", nullable=False
+    )
+
+
+class ClinicalEvidenceRegistryRow(UUIDPrimaryKeyMixin, CreatedAtMixin, Base):
+    """Governed clinical evidence records supporting rules (Phase 5.1)."""
+
+    __tablename__ = "clinical_evidence_registry"
+    __table_args__ = (
+        UniqueConstraint("evidence_code", name="uq_clinical_evidence_registry_code"),
+        CheckConstraint(
+            "review_status IN ('draft', 'reviewed', 'approved', 'retired')",
+            name="ck_clinical_evidence_registry_status",
+        ),
+        CheckConstraint(
+            "evidence_quality IN ('high', 'moderate', 'low', 'expert_consensus')",
+            name="ck_clinical_evidence_registry_quality",
+        ),
+        Index("ix_clinical_evidence_registry_source", "source_id"),
+    )
+
+    evidence_code: Mapped[str] = mapped_column(String(64), nullable=False)
+    source_id: Mapped[str] = mapped_column(
+        GUID(), ForeignKey("clinical_sources.id", ondelete="RESTRICT"), nullable=False
+    )
+    locator: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    summary_text: Mapped[str] = mapped_column(Text, nullable=False)
+    evidence_quality: Mapped[str] = mapped_column(
+        String(32), default="moderate", server_default="moderate", nullable=False
+    )
+    applicable_concepts_json: Mapped[str] = mapped_column(Text, default="[]", server_default="[]", nullable=False)
+    limitations: Mapped[str] = mapped_column(Text, default="", server_default="", nullable=False)
+    effective_date: Mapped[date | None] = mapped_column(Date, nullable=True)
+    expires_at: Mapped[date | None] = mapped_column(Date, nullable=True)
+    review_status: Mapped[str] = mapped_column(
+        String(24), default="draft", server_default="draft", nullable=False
+    )
+    reviewed_by: Mapped[str | None] = mapped_column(
+        GUID(), ForeignKey("profiles.id", ondelete="SET NULL"), nullable=True
+    )
+    reviewed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+    source: Mapped[ClinicalSourceRow] = relationship()
+
+
+class ClinicalRuleRow(UUIDPrimaryKeyMixin, CreatedAtMixin, Base):
+    """Versioned deterministic clinical rule definition (Phase 5.0–5.2)."""
+
+    __tablename__ = "clinical_rules"
+    __table_args__ = (
+        UniqueConstraint("rule_code", "version", name="uq_clinical_rules_code_version"),
+        CheckConstraint(
+            "rule_type IN ('interaction', 'duplicate_therapy', 'renal_dose', 'contraindication')",
+            name="ck_clinical_rules_type",
+        ),
+        CheckConstraint(
+            "status IN ('draft', 'approved', 'retired')",
+            name="ck_clinical_rules_status",
+        ),
+    )
+
+    rule_code: Mapped[str] = mapped_column(String(64), nullable=False)
+    version: Mapped[str] = mapped_column(String(32), default="1.0.0", server_default="1.0.0", nullable=False)
+    rule_type: Mapped[str] = mapped_column(String(32), nullable=False)
+    title: Mapped[str] = mapped_column(String(255), nullable=False)
+    description: Mapped[str] = mapped_column(Text, default="", server_default="", nullable=False)
+    severity: Mapped[str] = mapped_column(String(32), nullable=False)
+    clinical_significance: Mapped[str] = mapped_column(
+        String(64), default="moderate", server_default="moderate", nullable=False
+    )
+    suggested_action: Mapped[str] = mapped_column(Text, nullable=False)
+    status: Mapped[str] = mapped_column(
+        String(24), default="draft", server_default="draft", nullable=False
+    )
+
+
+class ClinicalRuleEvidenceRow(Base):
+    """Many-to-many link between clinical rules and governed evidence records."""
+
+    __tablename__ = "clinical_rule_evidence"
+
+    rule_id: Mapped[str] = mapped_column(
+        GUID(), ForeignKey("clinical_rules.id", ondelete="RESTRICT"), primary_key=True
+    )
+    evidence_id: Mapped[str] = mapped_column(
+        GUID(), ForeignKey("clinical_evidence_registry.id", ondelete="RESTRICT"), primary_key=True
+    )
+
+
+class DrugInteractionRuleRow(UUIDPrimaryKeyMixin, CreatedAtMixin, Base):
+    """Ingredient-level drug interaction rule linked to a governed ClinicalRuleRow (Phase 5.2)."""
+
+    __tablename__ = "drug_interaction_rules"
+    __table_args__ = (
+        CheckConstraint(
+            "evidence_status IN ('approved', 'draft', 'conflicting', 'retired')",
+            name="ck_drug_interaction_rules_status",
+        ),
+        Index("ix_drug_interaction_rules_pair", "ingredient_a_key", "ingredient_b_key"),
+    )
+
+    rule_id: Mapped[str] = mapped_column(
+        GUID(), ForeignKey("clinical_rules.id", ondelete="RESTRICT"), nullable=False
+    )
+    ingredient_a_key: Mapped[str] = mapped_column(String(128), nullable=False)
+    ingredient_b_key: Mapped[str] = mapped_column(String(128), nullable=False)
+    additional_ingredients_json: Mapped[str] = mapped_column(
+        Text, default="[]", server_default="[]", nullable=False
+    )
+    severity: Mapped[str] = mapped_column(String(32), nullable=False)
+    clinical_significance: Mapped[str] = mapped_column(String(64), nullable=False)
+    mechanism: Mapped[str | None] = mapped_column(Text, nullable=True)
+    suggested_action: Mapped[str] = mapped_column(Text, nullable=False)
+    limitations: Mapped[str] = mapped_column(Text, default="", server_default="", nullable=False)
+    evidence_status: Mapped[str] = mapped_column(
+        String(24), default="draft", server_default="draft", nullable=False
+    )
+
+    rule: Mapped[ClinicalRuleRow] = relationship()

@@ -11,7 +11,9 @@ from sqlalchemy import func, or_, select, text
 from sqlalchemy.orm import Session, selectinload
 
 from ..authorization.permissions import AuthorizationContext
-from ..db.models import (AlertReviewRow, AlertRow, AssessmentRow, AuditEventRow, ClinicalObservationRow, MedicationReconciliationSessionRow, PatientAccessRow, PatientAllergyRow, PatientCareTeamRow, PatientConditionRow, PatientEncounterRow, PatientIdentifierRow, PatientMedicationRow, PatientRow)
+from ..clinical.evidence import seed_default_clinical_evidence_and_interactions
+from ..clinical.interactions import evaluate_ingredient_interactions, expand_patient_medications
+from ..db.models import (AlertReviewRow, AlertRow, AssessmentRow, AuditEventRow, ClinicalEvidenceRow, ClinicalObservationRow, MedicationReconciliationSessionRow, PatientAccessRow, PatientAllergyRow, PatientCareTeamRow, PatientConditionRow, PatientEncounterRow, PatientIdentifierRow, PatientMedicationRow, PatientRow)
 from ..domain.enums import MedSource, MedStatus
 from ..domain.reference import ReferenceData, load_reference
 from ..domain.schemas import Patient, PatientMedicationInput
@@ -84,6 +86,17 @@ def _serialize_alert(row: AlertRow) -> dict[str, Any]:
         "reasoning": json.loads(row.reasoning_json),
         "review_status": row.review_status,
         "review_reason": row.review_reason,
+        "evidence_records": [
+            {
+                "id": ev.id,
+                "evidence_type": ev.evidence_type,
+                "source_name": ev.source_name,
+                "source_version": ev.source_version,
+                "locator": ev.locator,
+                "summary_text": ev.summary_text,
+            }
+            for ev in getattr(row, "evidence_records", [])
+        ],
     }
 
 
@@ -551,6 +564,82 @@ def run_and_persist_assessment(
         )
         db.add(alert_row)
 
+    # Phase 5.1-5.2: Evaluate governed ingredient-level interactions and persist ClinicalEvidenceRow
+    seed_default_clinical_evidence_and_interactions(db)
+    expanded = expand_patient_medications(db, list(patient_row.medications))
+    gov_findings = evaluate_ingredient_interactions(db, expanded)
+    existing_pairs = {
+        frozenset(n.lower() for n in a.med_names)
+        for a in result.alerts
+        if a.issue_type.value == "interaction"
+    }
+    added_high = 0
+    added_mod = 0
+    for finding in gov_findings:
+        pair_key = frozenset(n.lower() for n in finding.involved_medication_names)
+        if pair_key in existing_pairs:
+            continue
+        existing_pairs.add(pair_key)
+        sev_score = 90.0 if finding.severity == "high" else 60.0
+        if finding.severity == "high":
+            added_high += 1
+        elif finding.severity == "moderate":
+            added_mod += 1
+
+        gov_alert = AlertRow(
+            assessment_id=assessment_row.id,
+            issue_type="interaction",
+            severity=finding.severity,
+            rule_id=finding.rule_code,
+            reference_version=finding.rule_version,
+            med_ids_json=json.dumps(list(finding.involved_medication_ids)),
+            med_names_json=json.dumps(list(finding.involved_medication_names)),
+            match_confidences_json=json.dumps([finding.identity_confidence]),
+            uncertainty=finding.uncertainty,
+            patient_context_json=json.dumps({"age": patient_row.age, "egfr": patient_row.egfr, "pregnant": patient_row.pregnant}),
+            suggested_action=finding.suggested_action,
+            limitations=finding.limitations,
+            score=sev_score,
+            title=f"{finding.ingredient_a.title()} + {finding.ingredient_b.title()} interaction",
+            reasoning_json=json.dumps(
+                {
+                    "summary": finding.explanation,
+                    "ingredients": [finding.ingredient_a, finding.ingredient_b, *finding.additional_ingredients],
+                    "clinical_significance": finding.clinical_significance,
+                    "evidence_quality": finding.evidence_quality,
+                    "mechanism": finding.mechanism,
+                }
+            ),
+        )
+        db.add(gov_alert)
+        db.flush()
+        for ev in finding.evidence_records:
+            db.add(
+                ClinicalEvidenceRow(
+                    assessment_id=assessment_row.id,
+                    alert_id=gov_alert.id,
+                    evidence_type="governed_ddi_evidence",
+                    source_name=ev.source_name,
+                    source_version=finding.rule_version,
+                    locator=ev.locator,
+                    summary_text=ev.summary_text,
+                    payload_json=json.dumps(
+                        {
+                            "evidence_code": ev.evidence_code,
+                            "evidence_quality": ev.evidence_quality,
+                            "limitations": ev.limitations,
+                        }
+                    ),
+                )
+            )
+
+    if added_high or added_mod:
+        s_dict = json.loads(assessment_row.summary_json)
+        s_dict["total_alerts"] = int(s_dict.get("total_alerts", 0)) + added_high + added_mod
+        s_dict["high"] = int(s_dict.get("high", 0)) + added_high
+        s_dict["moderate"] = int(s_dict.get("moderate", 0)) + added_mod
+        assessment_row.summary_json = json.dumps(s_dict)
+
     db.commit()
     if context is not None:
         from ..authorization.permissions import bind_rls_context
@@ -562,7 +651,7 @@ def get_assessment(db: Session, assessment_id: str, context: AuthorizationContex
     stmt = (
         select(AssessmentRow)
         .where(AssessmentRow.id == assessment_id)
-        .options(selectinload(AssessmentRow.alerts))
+        .options(selectinload(AssessmentRow.alerts).selectinload(AlertRow.evidence_records))
     )
     if context is not None:
         from ..authorization.patient_access import patient_access_exists

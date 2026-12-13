@@ -1,0 +1,121 @@
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from datetime import date, datetime
+from typing import Any
+
+
+@dataclass(frozen=True, slots=True)
+class ClinicalSourceSpec:
+    source_id: str
+    source_code: str
+    organization: str
+    source_name: str
+    source_type: str
+    source_url: str | None
+    publication_version: str | None
+    license_name: str | None
+    review_status: str
+
+
+@dataclass(frozen=True, slots=True)
+class ClinicalEvidenceSpec:
+    evidence_id: str
+    evidence_code: str
+    source_id: str
+    source_name: str
+    locator: str | None
+    summary_text: str
+    evidence_quality: str
+    applicable_concepts: list[str]
+    limitations: str
+    effective_date: date | None
+    review_status: str
+
+
+@dataclass(frozen=True, slots=True)
+class ClinicalRuleSpec:
+    rule_id: str
+    rule_code: str
+    version: str
+    rule_type: str
+    title: str
+    severity: str
+    clinical_significance: str
+    suggested_action: str
+    status: str
+
+
+@dataclass(frozen=True, slots=True)
+class ExpandedMedication:
+    entry_index: int
+    patient_medication_id: str | None
+    original_name: str
+    status: str
+    concept_id: str | None
+    product_id: str | None
+    ingredients: tuple[str, ...]
+    identity_confidence: float
+    is_unresolved: bool
+    is_ambiguous: bool
+    resolution_method: str
+
+
+@dataclass(frozen=True, slots=True)
+class RuleExecutionContext:
+    patient_id: str | None
+    age: int | None
+    weight_kg: float | None
+    egfr: float | None
+    pregnant: bool
+    diagnoses: tuple[str, ...] = ()
+    catalogue_version_id: str | None = None
+    executed_at: datetime | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class InteractionFinding:
+    rule_id: str
+    rule_code: str
+    rule_version: str
+    ingredient_a: str
+    ingredient_b: str
+    additional_ingredients: tuple[str, ...]
+    involved_medication_names: tuple[str, ...]
+    involved_medication_ids: tuple[str, ...]
+    severity: str
+    clinical_significance: str
+    mechanism: str | None
+    evidence_quality: str
+    identity_confidence: float
+    uncertainty: bool
+    has_conflicting_evidence: bool
+    suggested_action: str
+    limitations: str
+    explanation: str
+    evidence_records: list[ClinicalEvidenceSpec] = field(default_factory=list)
+
+
+@dataclass(frozen=True, slots=True)
+class ClinicalFinding:
+    finding_id: str
+    issue_type: str
+    severity: str
+    rule_code: str
+    rule_version: str
+    title: str
+    summary: str
+    suggested_action: str
+    limitations: str
+    evidence_records: list[ClinicalEvidenceSpec] = field(default_factory=list)
+    metadata: dict[str, Any] = field(default_factory=dict)
+
+
+@dataclass(frozen=True, slots=True)
+class RuleExecutionTrace:
+    rule_code: str
+    rule_version: str
+    catalogue_version_id: str | None
+    evidence_ids: tuple[str, ...]
+    triggered: bool
+    executed_at: datetime

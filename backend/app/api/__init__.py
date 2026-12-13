@@ -11,6 +11,7 @@ from .patients import router as patients_router
 from .medications import router as medications_router
 from .reconciliation import router as reconciliation_router
 from .clinical import router as clinical_router
+from .clinical_intelligence import router as clinical_intelligence_router
 from .roles import router as roles_router
 
 router = APIRouter()
@@ -20,6 +21,7 @@ router.include_router(medications_router)
 router.include_router(catalogue_router)
 router.include_router(reconciliation_router)
 router.include_router(clinical_router)
+router.include_router(clinical_intelligence_router)
 router.include_router(assessments_router)
 router.include_router(alerts_router)
 router.include_router(dashboard_router)

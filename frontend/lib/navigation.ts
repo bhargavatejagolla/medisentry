@@ -57,8 +57,7 @@ export const NAV_SECTIONS: NavSection[] = [
         label: "Safety Intelligence",
         href: "/safety",
         icon: ShieldAlert,
-        available: false,
-        badge: "Planned",
+        available: true,
       },
       {
         id: "reviews",

@@ -55,7 +55,12 @@ from .safety import (
     AlertRow,
     AssessmentMedicationSnapshotRow,
     AssessmentRow,
+    ClinicalEvidenceRegistryRow,
     ClinicalEvidenceRow,
+    ClinicalRuleEvidenceRow,
+    ClinicalRuleRow,
+    ClinicalSourceRow,
+    DrugInteractionRuleRow,
 )
 
 __all__ = [
@@ -67,9 +72,14 @@ __all__ = [
     "Base",
     "CatalogueImportBatchRow",
     "CatalogueStagingRecordRow",
+    "ClinicalEvidenceRegistryRow",
     "ClinicalEvidenceRow",
     "ClinicalObservationRow",
+    "ClinicalRuleEvidenceRow",
+    "ClinicalRuleRow",
+    "ClinicalSourceRow",
     "DosageFormTermRow",
+    "DrugInteractionRuleRow",
     "MedicationAdministrationRow",
     "MedicationAliasEvidenceRow",
     "MedicationAliasRow",
