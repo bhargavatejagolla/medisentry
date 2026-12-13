@@ -158,6 +158,7 @@ export const AlertSchema = z.object({
   review_status: z.string(),
   review_reason: z.string().nullable(),
   version: z.number().optional(),
+  assigned_to_user_id: z.string().nullable().optional(),
   evidence_records: z.array(AlertEvidenceRecordSchema).optional(),
 });
 
@@ -289,6 +290,26 @@ export const DashboardSummarySchema = z.object({
   recent_alerts: z.array(DashboardAlertItemSchema),
   unresolved_queue: z.array(DashboardUnresolvedMedSchema),
   recent_patients: z.array(DashboardRecentPatientSchema),
+  operational_metrics: z
+    .object({
+      review_status_counts: z.record(z.number()),
+      resolution_rate_pct: z.number(),
+      avg_review_hours: z.number().nullable(),
+      assigned_to_me: z.number(),
+      unassigned_active: z.number(),
+    })
+    .optional(),
+  reassessment_queue: z
+    .array(
+      z.object({
+        patient_id: z.string(),
+        display_name: z.string(),
+        reason: z.string(),
+        latest_change_at: z.string(),
+        last_assessed_at: z.string().nullable(),
+      })
+    )
+    .optional(),
 });
 
 export type DashboardSummary = z.infer<typeof DashboardSummarySchema>;
@@ -385,6 +406,9 @@ export const ClinicalEvidenceSchema = z.object({
   limitations: z.string(),
   effective_date: z.string().nullable(),
   review_status: z.string(),
+  source_version: z.string().nullable().optional(),
+  expires_at: z.string().nullable().optional(),
+  freshness_status: z.string().optional(),
 });
 
 export const ExpandedMedicationSchema = z.object({
@@ -501,6 +525,147 @@ export const AlertReviewHistoryItemSchema = z.object({
   occurred_at: z.string().nullable().optional(),
 });
 
+export const AlertMedicationProvenanceSchema = z.object({
+  id: z.string(),
+  patient_medication_id: z.string().nullable(),
+  original_name: z.string(),
+  resolved_med_id: z.string().nullable(),
+  match_confidence: z.number().nullable(),
+  status: z.string(),
+  resolution_method: z.string().nullable().optional(),
+  resolution_status: z.string().nullable().optional(),
+  resolution_ambiguity: z.boolean().optional(),
+  catalogue_version_id: z.string().nullable().optional(),
+});
+
+export const AlertTimelineEventSchema = z.object({
+  id: z.string(),
+  event_type: z.enum(["review", "assignment", "audit"]),
+  action: z.string(),
+  actor_id: z.string().nullable().optional(),
+  actor_name: z.string().nullable().optional(),
+  actor_role: z.string().nullable().optional(),
+  summary: z.string(),
+  reason: z.string().nullable().optional(),
+  note: z.string().nullable().optional(),
+  occurred_at: z.string().nullable().optional(),
+});
+
+export const AssignableMemberSchema = z.object({
+  user_id: z.string(),
+  display_name: z.string(),
+  email: z.string().nullable().optional(),
+  role: z.string(),
+});
+
+export const AlertDetailSchema = AlertSchema.extend({
+  assigned_to_name: z.string().nullable().optional(),
+  assessment_id: z.string(),
+  patient_id: z.string(),
+  patient_summary: z
+    .object({
+      id: z.string(),
+      display_name: z.string().nullable().optional(),
+      preferred_name: z.string().nullable().optional(),
+      age: z.number().nullable().optional(),
+      egfr: z.number().nullable().optional(),
+      pregnant: z.boolean().optional(),
+      pregnancy_status: z.string().nullable().optional(),
+    })
+    .nullable()
+    .optional(),
+  assessment_summary: z
+    .object({
+      id: z.string(),
+      created_at: z.string().nullable().optional(),
+      reference_version: z.string(),
+      assessment_completeness: z.string(),
+      incomplete_reasons: z.array(z.string()),
+      failed_evaluators: z.array(z.string()),
+      catalogue_version_id: z.string().nullable().optional(),
+    })
+    .nullable()
+    .optional(),
+  medication_provenance: z.array(AlertMedicationProvenanceSchema),
+  rule_intelligence: z
+    .object({
+      rule_id: z.string(),
+      rule_code: z.string(),
+      version: z.string(),
+      rule_type: z.string(),
+      title: z.string(),
+      status: z.string(),
+      clinical_significance: z.string(),
+      is_retired: z.boolean(),
+      is_draft: z.boolean(),
+    })
+    .nullable()
+    .optional(),
+  evidence_intelligence: z.array(
+    z.object({
+      id: z.string(),
+      evidence_type: z.string(),
+      source_name: z.string(),
+      source_version: z.string().nullable().optional(),
+      locator: z.string().nullable().optional(),
+      summary_text: z.string(),
+      payload: z.record(z.unknown()).optional(),
+      evidence_code: z.string().nullable().optional(),
+      evidence_quality: z.string().nullable().optional(),
+      registry_status: z.string().nullable().optional(),
+      effective_date: z.string().nullable().optional(),
+      expires_at: z.string().nullable().optional(),
+      freshness_status: z.string(),
+      limitations: z.string().optional(),
+    })
+  ),
+  reviews: z.array(AlertReviewHistoryItemSchema),
+  timeline: z.array(AlertTimelineEventSchema).optional(),
+});
+
+export const WorkqueueAlertItemSchema = z.object({
+  id: z.string(),
+  assessment_id: z.string(),
+  patient_id: z.string(),
+  patient_display_name: z.string(),
+  title: z.string(),
+  severity: SeveritySchema,
+  issue_type: IssueTypeSchema,
+  rule_id: z.string(),
+  med_names: z.array(z.string()),
+  score: z.number(),
+  review_status: z.string(),
+  assigned_to_user_id: z.string().nullable().optional(),
+  assigned_to_name: z.string().nullable().optional(),
+  version: z.number(),
+  uncertainty: z.boolean(),
+  created_at: z.string().nullable().optional(),
+});
+
+export const WorkqueueGroupSchema = z.object({
+  group_key: z.string(),
+  group_label: z.string(),
+  count: z.number(),
+  highest_severity: SeveritySchema,
+  top_score: z.number(),
+  alerts: z.array(WorkqueueAlertItemSchema),
+});
+
+export const WorkqueueResponseSchema = z.object({
+  total_matching: z.number(),
+  group_by: z.string(),
+  fatigue_metrics: z.object({
+    raw_active_alerts: z.number(),
+    grouped_cluster_count: z.number(),
+    fatigue_reduction_pct: z.number(),
+    repeated_rule_clusters: z.number(),
+    assigned_to_me_count: z.number(),
+    unassigned_active_count: z.number(),
+  }),
+  items: z.array(WorkqueueAlertItemSchema),
+  groups: z.array(WorkqueueGroupSchema),
+});
+
 export const AssessmentComparisonSchema = z.object({
   baseline_id: z.string(),
   current_id: z.string(),
@@ -530,6 +695,9 @@ export type Severity = z.infer<typeof SeveritySchema>;
 export type IssueType = z.infer<typeof IssueTypeSchema>;
 export type Patient = z.infer<typeof PatientSchema>;
 export type Alert = z.infer<typeof AlertSchema>;
+export type AlertDetail = z.infer<typeof AlertDetailSchema>;
+export type WorkqueueResponse = z.infer<typeof WorkqueueResponseSchema>;
+export type WorkqueueAlertItem = z.infer<typeof WorkqueueAlertItemSchema>;
 export type Assessment = z.infer<typeof AssessmentSchema>;
 export type AssessmentHistoryItem = z.infer<typeof AssessmentHistoryItemSchema>;
 export type PatientCreate = z.input<typeof PatientCreateSchema>;

@@ -32,6 +32,8 @@ class ClinicalEvidenceSpec:
     effective_date: date | None
     review_status: str
     source_version: str | None = None
+    expires_at: date | None = None
+    freshness_status: str = "current"
 
 
 @dataclass(frozen=True, slots=True)

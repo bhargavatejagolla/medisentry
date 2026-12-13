@@ -61,11 +61,10 @@ export const NAV_SECTIONS: NavSection[] = [
       },
       {
         id: "reviews",
-        label: "Reviews",
-        href: "/reviews",
+        label: "Review Queue",
+        href: "/workqueue",
         icon: CheckSquare,
-        available: false,
-        badge: "Planned",
+        available: true,
       },
       {
         id: "monitoring",
@@ -156,6 +155,24 @@ export function getRouteMeta(pathname: string): {
         { label: "Patients", href: "/patients" },
         { label: "Assessment" },
         { label: "Record" },
+      ],
+    };
+  }
+  if (pathname.startsWith("/workqueue")) {
+    return {
+      title: "Clinical Review Queue",
+      breadcrumbs: [
+        { label: "MediSentry", href: "/" },
+        { label: "Review Queue" },
+      ],
+    };
+  }
+  if (pathname.startsWith("/alerts/")) {
+    return {
+      title: "Alert Investigation",
+      breadcrumbs: [
+        { label: "MediSentry", href: "/" },
+        { label: "Alert Investigation" },
       ],
     };
   }

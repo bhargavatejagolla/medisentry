@@ -586,6 +586,20 @@ export default function SafetyIntelligencePage() {
                       {ev.review_status}
                     </Badge>
                     <Badge variant="neutral">{ev.evidence_quality}</Badge>
+                    {ev.freshness_status && (
+                      <Badge
+                        variant={
+                          ev.freshness_status === "current"
+                            ? "success"
+                            : ev.freshness_status === "expired" ||
+                                ev.freshness_status === "retired"
+                              ? "danger"
+                              : "warning"
+                        }
+                      >
+                        {ev.freshness_status.replace("_", " ")}
+                      </Badge>
+                    )}
                   </div>
                   {ev.review_status === "draft" && (
                     <Button

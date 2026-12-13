@@ -87,6 +87,7 @@ class AlertRow(UUIDPrimaryKeyMixin, Base):
     __tablename__ = "alerts"
     __table_args__ = (
         Index("ix_alerts_assessment_severity", "assessment_id", "severity"),
+        Index("ix_alerts_assigned_to", "assigned_to_user_id"),
     )
 
     assessment_id: Mapped[str] = mapped_column(
@@ -121,9 +122,13 @@ class AlertRow(UUIDPrimaryKeyMixin, Base):
     version: Mapped[int] = mapped_column(
         Integer, default=1, server_default="1", nullable=False
     )
+    assigned_to_user_id: Mapped[str | None] = mapped_column(
+        GUID(), ForeignKey("profiles.id", ondelete="SET NULL"), nullable=True
+    )
 
     assessment: Mapped[AssessmentRow] = relationship(back_populates="alerts")
     reviews: Mapped[list[AlertReviewRow]] = relationship(back_populates="alert")
+    assignments: Mapped[list[AlertAssignmentRow]] = relationship(back_populates="alert")
     evidence_records: Mapped[list[ClinicalEvidenceRow]] = relationship(
         back_populates="alert"
     )
@@ -156,7 +161,7 @@ class AlertReviewRow(UUIDPrimaryKeyMixin, Base):
     __tablename__ = "alert_reviews"
     __table_args__ = (
         CheckConstraint(
-            "decision IN ('acknowledge', 'escalate', 'dismiss', 'reopen', 'resolve')",
+            "decision IN ('acknowledge', 'investigate', 'escalate', 'dismiss', 'reopen', 'resolve')",
             name="ck_alert_review_decision",
         ),
     )
@@ -181,6 +186,38 @@ class AlertReviewRow(UUIDPrimaryKeyMixin, Base):
     )
 
     alert: Mapped[AlertRow] = relationship(back_populates="reviews")
+
+
+class AlertAssignmentRow(UUIDPrimaryKeyMixin, Base):
+    """Append-only clinician assignment & reassignment history for alerts (Phase 6.3–6.4)."""
+
+    __tablename__ = "alert_assignments"
+    __table_args__ = (
+        Index("ix_alert_assignments_alert_assigned", "alert_id", "assigned_at"),
+        Index("ix_alert_assignments_assignee", "assigned_to_user_id"),
+    )
+
+    alert_id: Mapped[str] = mapped_column(
+        GUID(), ForeignKey("alerts.id", ondelete="RESTRICT"), nullable=False
+    )
+    assigned_to_user_id: Mapped[str | None] = mapped_column(
+        GUID(), ForeignKey("profiles.id", ondelete="SET NULL"), nullable=True
+    )
+    assigned_by_user_id: Mapped[str | None] = mapped_column(
+        GUID(), ForeignKey("profiles.id", ondelete="SET NULL"), nullable=True
+    )
+    previous_assignee_id: Mapped[str | None] = mapped_column(
+        GUID(), ForeignKey("profiles.id", ondelete="SET NULL"), nullable=True
+    )
+    reason: Mapped[str | None] = mapped_column(Text, nullable=True)
+    assigned_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        default=utcnow,
+        server_default=func.now(),
+        nullable=False,
+    )
+
+    alert: Mapped[AlertRow] = relationship(back_populates="assignments")
 
 
 class ClinicalSourceRow(UUIDPrimaryKeyMixin, CreatedAtMixin, Base):

@@ -13,6 +13,7 @@ from .reconciliation import router as reconciliation_router
 from .clinical import router as clinical_router
 from .clinical_intelligence import router as clinical_intelligence_router
 from .roles import router as roles_router
+from .workqueue import router as workqueue_router
 
 router = APIRouter()
 router.include_router(auth_router)
@@ -28,3 +29,4 @@ router.include_router(dashboard_router)
 router.include_router(documents_router)
 router.include_router(audit_router)
 router.include_router(roles_router)
+router.include_router(workqueue_router)

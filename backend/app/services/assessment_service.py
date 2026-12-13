@@ -13,7 +13,31 @@ from sqlalchemy.orm import Session, selectinload
 
 from ..authorization.permissions import AuthorizationContext
 from ..clinical.engine import run_clinical_orchestration
-from ..db.models import (AlertReviewRow, AlertRow, AssessmentMedicationSnapshotRow, AssessmentRow, AuditEventRow, ClinicalEvidenceRow, ClinicalObservationRow, MedicationReconciliationSessionRow, PatientAccessRow, PatientAllergyRow, PatientCareTeamRow, PatientConditionRow, PatientEncounterRow, PatientIdentifierRow, PatientMedicationRow, PatientRow)
+from ..clinical.evidence import compute_evidence_freshness
+from ..db.models import (
+    AlertAssignmentRow,
+    AlertReviewRow,
+    AlertRow,
+    AssessmentMedicationSnapshotRow,
+    AssessmentRow,
+    AuditEventRow,
+    ClinicalEvidenceRegistryRow,
+    ClinicalEvidenceRow,
+    ClinicalObservationRow,
+    ClinicalRuleRow,
+    MedicationReconciliationSessionRow,
+    OrganizationMembershipRow,
+    PatientAccessRow,
+    PatientAllergyRow,
+    PatientCareTeamRow,
+    PatientConditionRow,
+    PatientEncounterRow,
+    PatientIdentifierRow,
+    PatientMedicationRow,
+    PatientRow,
+    ProfileRow,
+    RoleRow,
+)
 from ..domain.enums import MedSource, MedStatus
 from ..domain.reference import ReferenceData, load_reference
 from ..domain.schemas import Patient, PatientMedicationInput
@@ -87,6 +111,7 @@ def _serialize_alert(row: AlertRow) -> dict[str, Any]:
         "review_status": row.review_status,
         "review_reason": row.review_reason,
         "version": getattr(row, "version", 1),
+        "assigned_to_user_id": getattr(row, "assigned_to_user_id", None),
         "evidence_records": [
             {
                 "id": ev.id,
@@ -878,6 +903,7 @@ class ReviewConflictError(ValueError):
 
 _ACTION_STATUS = {
     "acknowledge": "acknowledged",
+    "investigate": "under_investigation",
     "escalate": "escalated",
     "dismiss": "dismissed",
     "resolve": "resolved",
@@ -885,9 +911,10 @@ _ACTION_STATUS = {
 }
 
 _ALLOWED_TRANSITIONS: dict[str, set[str]] = {
-    "open": {"acknowledge", "escalate", "dismiss", "resolve"},
-    "acknowledged": {"escalate", "resolve", "dismiss", "reopen"},
-    "escalated": {"acknowledge", "resolve", "dismiss", "reopen"},
+    "open": {"acknowledge", "investigate", "escalate", "dismiss", "resolve"},
+    "under_investigation": {"acknowledge", "escalate", "dismiss", "resolve", "reopen"},
+    "acknowledged": {"investigate", "escalate", "resolve", "dismiss", "reopen"},
+    "escalated": {"investigate", "acknowledge", "resolve", "dismiss", "reopen"},
     "resolved": {"reopen"},
     "dismissed": {"reopen"},
 }
@@ -1000,6 +1027,435 @@ def review_alert(
         "review_reason": row.review_reason,
         "version": row.version,
         "reviewed_at": row.reviewed_at.isoformat() if row.reviewed_at else None,
+    }
+
+
+def _profile_name_map(db: Session, user_ids: set[str]) -> dict[str, str]:
+    clean_ids = {uid for uid in user_ids if uid}
+    if not clean_ids:
+        return {}
+    rows = db.scalars(select(ProfileRow).where(ProfileRow.id.in_(clean_ids))).all()
+    return {r.id: (r.display_name or r.email or r.id) for r in rows}
+
+
+def list_assignable_members(
+    db: Session,
+    context: AuthorizationContext,
+) -> list[dict[str, Any]]:
+    """Return active organization members eligible to be assigned safety alerts."""
+    rows = db.execute(
+        select(
+            ProfileRow.id,
+            ProfileRow.display_name,
+            ProfileRow.email,
+            RoleRow.name,
+        )
+        .join(OrganizationMembershipRow, OrganizationMembershipRow.user_id == ProfileRow.id)
+        .join(RoleRow, RoleRow.id == OrganizationMembershipRow.role_id)
+        .where(
+            OrganizationMembershipRow.organization_id == str(context.organization_id),
+            OrganizationMembershipRow.status == "active",
+            ProfileRow.status == "active",
+        )
+        .order_by(ProfileRow.display_name.asc(), ProfileRow.email.asc())
+    ).all()
+    return [
+        {
+            "user_id": r[0],
+            "display_name": r[1] or r[2] or r[0],
+            "email": r[2],
+            "role": r[3],
+        }
+        for r in rows
+    ]
+
+
+def assign_alert(
+    db: Session,
+    alert_id: str,
+    assigned_to_user_id: str | None,
+    reason: str | None,
+    context: AuthorizationContext,
+    *,
+    expected_version: int | None = None,
+) -> dict[str, Any] | None:
+    """Assign or reassign an alert to an active organization member with append-only history."""
+    from ..authorization.patient_access import patient_access_exists
+
+    stmt = (
+        select(AlertRow)
+        .join(AssessmentRow, AssessmentRow.id == AlertRow.assessment_id)
+        .join(PatientRow, PatientRow.id == AssessmentRow.patient_id)
+        .where(
+            AlertRow.id == alert_id,
+            PatientRow.organization_id == str(context.organization_id),
+            patient_access_exists(context, PatientRow.id, "write"),
+        )
+    )
+    row = db.scalar(stmt)
+    if row is None:
+        return None
+
+    target_user_id = str(assigned_to_user_id).strip() if assigned_to_user_id else None
+    if target_user_id:
+        member = db.scalar(
+            select(OrganizationMembershipRow.id).where(
+                OrganizationMembershipRow.user_id == target_user_id,
+                OrganizationMembershipRow.organization_id == str(context.organization_id),
+                OrganizationMembershipRow.status == "active",
+            )
+        )
+        if member is None:
+            raise ValueError("Target assignee is not an active member of this organization.")
+
+    current_version = getattr(row, "version", 1)
+    if expected_version is not None and current_version != expected_version:
+        raise ReviewConflictError(
+            f"Alert was modified concurrently (expected version {expected_version}, current {current_version})."
+        )
+
+    previous_assignee_id = getattr(row, "assigned_to_user_id", None)
+    clean_reason = reason.strip() if reason and reason.strip() else None
+    now = datetime.now(UTC)
+
+    res = db.execute(
+        update(AlertRow)
+        .where(AlertRow.id == row.id, AlertRow.version == current_version)
+        .values(
+            assigned_to_user_id=target_user_id,
+            version=current_version + 1,
+        )
+    )
+    if cast(CursorResult[Any], res).rowcount == 0:
+        raise ReviewConflictError("Alert was modified concurrently by another clinician.")
+
+    db.add(
+        AlertAssignmentRow(
+            alert_id=row.id,
+            assigned_to_user_id=target_user_id,
+            assigned_by_user_id=str(context.user_id),
+            previous_assignee_id=previous_assignee_id,
+            reason=clean_reason,
+            assigned_at=now,
+        )
+    )
+    patient_id = db.scalar(
+        select(AssessmentRow.patient_id).where(AssessmentRow.id == row.assessment_id)
+    )
+    db.add(
+        AuditEventRow(
+            organization_id=str(context.organization_id),
+            patient_id=patient_id,
+            actor_user_id=str(context.user_id),
+            action="assign" if target_user_id else "unassign",
+            target_type="alert",
+            target_id=row.id,
+            details_json=json.dumps(
+                {
+                    "previous_assignee_id": previous_assignee_id,
+                    "assigned_to_user_id": target_user_id,
+                    "reason": clean_reason,
+                    "assessment_id": row.assessment_id,
+                }
+            ),
+            occurred_at=now,
+        )
+    )
+    db.commit()
+
+    names = _profile_name_map(db, {x for x in (target_user_id, previous_assignee_id) if x})
+    return {
+        "id": row.id,
+        "assigned_to_user_id": target_user_id,
+        "assigned_to_name": names.get(target_user_id) if target_user_id else None,
+        "previous_assignee_id": previous_assignee_id,
+        "version": current_version + 1,
+        "assigned_at": now.isoformat(),
+    }
+
+
+def get_alert_timeline(
+    db: Session,
+    alert_id: str,
+    context: AuthorizationContext | None = None,
+) -> list[dict[str, Any]] | None:
+    """Return combined chronological timeline of reviews, assignments, and audit events for an alert."""
+    stmt = select(AlertRow).where(AlertRow.id == alert_id)
+    if context is not None:
+        from ..authorization.patient_access import patient_access_exists
+
+        stmt = (
+            stmt.join(AssessmentRow, AssessmentRow.id == AlertRow.assessment_id)
+            .join(PatientRow, PatientRow.id == AssessmentRow.patient_id)
+            .where(
+                PatientRow.organization_id == str(context.organization_id),
+                patient_access_exists(context, PatientRow.id, "read"),
+            )
+        )
+    alert = db.scalar(stmt)
+    if alert is None:
+        return None
+
+    reviews = list(
+        db.scalars(select(AlertReviewRow).where(AlertReviewRow.alert_id == alert_id)).all()
+    )
+    assignments = list(
+        db.scalars(select(AlertAssignmentRow).where(AlertAssignmentRow.alert_id == alert_id)).all()
+    )
+    audit_stmt = select(AuditEventRow).where(
+        AuditEventRow.target_type == "alert",
+        AuditEventRow.target_id == alert_id,
+    )
+    if context is not None:
+        audit_stmt = audit_stmt.where(AuditEventRow.organization_id == str(context.organization_id))
+    audits = list(db.scalars(audit_stmt).all())
+
+    user_ids: set[str] = set()
+    for r in reviews:
+        if r.reviewer_id:
+            user_ids.add(r.reviewer_id)
+    for a in assignments:
+        for uid in (a.assigned_to_user_id, a.assigned_by_user_id, a.previous_assignee_id):
+            if uid:
+                user_ids.add(uid)
+    for ev in audits:
+        if ev.actor_user_id:
+            user_ids.add(ev.actor_user_id)
+    names = _profile_name_map(db, user_ids)
+
+    events: list[dict[str, Any]] = []
+    for r in reviews:
+        events.append(
+            {
+                "id": f"review:{r.id}",
+                "event_type": "review",
+                "action": r.decision,
+                "actor_id": r.reviewer_id,
+                "actor_name": names.get(r.reviewer_id) if r.reviewer_id else None,
+                "actor_role": r.reviewer_role,
+                "summary": f"{r.decision} ({r.previous_status or '—'} → {r.new_status or '—'})",
+                "reason": r.reason,
+                "note": r.note,
+                "occurred_at": r.occurred_at.isoformat() if r.occurred_at else None,
+            }
+        )
+    for a in assignments:
+        target_name = names.get(a.assigned_to_user_id) if a.assigned_to_user_id else "Unassigned"
+        events.append(
+            {
+                "id": f"assignment:{a.id}",
+                "event_type": "assignment",
+                "action": "assign" if a.assigned_to_user_id else "unassign",
+                "actor_id": a.assigned_by_user_id,
+                "actor_name": names.get(a.assigned_by_user_id) if a.assigned_by_user_id else None,
+                "actor_role": None,
+                "summary": f"Assigned to {target_name}",
+                "reason": a.reason,
+                "note": None,
+                "occurred_at": a.assigned_at.isoformat() if a.assigned_at else None,
+            }
+        )
+    for ev in audits:
+        if ev.action in ("review", "assign", "unassign"):
+            continue
+        events.append(
+            {
+                "id": f"audit:{ev.id}",
+                "event_type": "audit",
+                "action": ev.action,
+                "actor_id": ev.actor_user_id,
+                "actor_name": names.get(ev.actor_user_id) if ev.actor_user_id else None,
+                "actor_role": None,
+                "summary": f"{ev.action} ({ev.outcome})",
+                "reason": None,
+                "note": None,
+                "occurred_at": ev.occurred_at.isoformat() if ev.occurred_at else None,
+            }
+        )
+
+    events.sort(key=lambda item: item["occurred_at"] or "")
+    return events
+
+
+def get_alert_detail(
+    db: Session,
+    alert_id: str,
+    context: AuthorizationContext | None = None,
+) -> dict[str, Any] | None:
+    """Return full alert investigation bundle: alert, provenance, rule, evidence freshness, and review history."""
+    stmt = (
+        select(AlertRow)
+        .options(
+            selectinload(AlertRow.evidence_records),
+            selectinload(AlertRow.reviews),
+            selectinload(AlertRow.assessment).selectinload(AssessmentRow.patient),
+            selectinload(AlertRow.assessment).selectinload(AssessmentRow.medication_snapshots),
+        )
+        .where(AlertRow.id == alert_id)
+    )
+    if context is not None:
+        from ..authorization.patient_access import patient_access_exists
+
+        stmt = (
+            stmt.join(AssessmentRow, AssessmentRow.id == AlertRow.assessment_id)
+            .join(PatientRow, PatientRow.id == AssessmentRow.patient_id)
+            .where(
+                PatientRow.organization_id == str(context.organization_id),
+                patient_access_exists(context, PatientRow.id, "read"),
+            )
+        )
+    alert = db.scalar(stmt)
+    if alert is None:
+        return None
+
+    assessment = alert.assessment
+    patient = assessment.patient if assessment else None
+    summary_obj = json.loads(assessment.summary_json) if assessment else {}
+
+    serialized = _serialize_alert(alert)
+    med_ids_set = set(serialized["med_ids"])
+    med_names_lower = {n.lower() for n in serialized["med_names"]}
+
+    snapshots_payload: list[dict[str, Any]] = []
+    if assessment:
+        for snap in assessment.medication_snapshots:
+            snap_meta = json.loads(snap.snapshot_json or "{}")
+            matches_alert = (
+                (snap.resolved_med_id and snap.resolved_med_id in med_ids_set)
+                or (snap.patient_medication_id and snap.patient_medication_id in med_ids_set)
+                or snap.original_name.lower() in med_names_lower
+            )
+            if not med_ids_set or matches_alert:
+                snapshots_payload.append(
+                    {
+                        "id": snap.id,
+                        "patient_medication_id": snap.patient_medication_id,
+                        "original_name": snap.original_name,
+                        "resolved_med_id": snap.resolved_med_id,
+                        "match_confidence": snap.match_confidence,
+                        "status": snap.status,
+                        "resolution_method": snap_meta.get("resolution_method"),
+                        "resolution_status": snap_meta.get("resolution_status"),
+                        "resolution_ambiguity": bool(snap_meta.get("resolution_ambiguity", False)),
+                        "catalogue_version_id": snap_meta.get("catalogue_version_id"),
+                    }
+                )
+
+    rule_row = db.scalar(
+        select(ClinicalRuleRow)
+        .where(ClinicalRuleRow.rule_code == alert.rule_id)
+        .order_by(ClinicalRuleRow.created_at.desc())
+    )
+    rule_intelligence = (
+        {
+            "rule_id": rule_row.id,
+            "rule_code": rule_row.rule_code,
+            "version": rule_row.version,
+            "rule_type": rule_row.rule_type,
+            "title": rule_row.title,
+            "status": rule_row.status,
+            "clinical_significance": rule_row.clinical_significance,
+            "is_retired": rule_row.status == "retired",
+            "is_draft": rule_row.status == "draft",
+        }
+        if rule_row is not None
+        else None
+    )
+
+    evidence_intelligence: list[dict[str, Any]] = []
+    for ev in alert.evidence_records:
+        payload = json.loads(ev.payload_json or "{}")
+        ev_code = payload.get("evidence_code")
+        reg_row = None
+        if ev_code:
+            reg_row = db.scalar(
+                select(ClinicalEvidenceRegistryRow).where(
+                    ClinicalEvidenceRegistryRow.evidence_code == str(ev_code)
+                )
+            )
+        freshness_status = (
+            compute_evidence_freshness(reg_row.review_status, reg_row.expires_at)
+            if reg_row is not None
+            else "unverified"
+        )
+        evidence_intelligence.append(
+            {
+                "id": ev.id,
+                "evidence_type": ev.evidence_type,
+                "source_name": ev.source_name,
+                "source_version": ev.source_version,
+                "locator": ev.locator,
+                "summary_text": ev.summary_text,
+                "payload": payload,
+                "evidence_code": ev_code,
+                "evidence_quality": reg_row.evidence_quality if reg_row else payload.get("evidence_quality"),
+                "registry_status": reg_row.review_status if reg_row else None,
+                "effective_date": reg_row.effective_date.isoformat() if reg_row and reg_row.effective_date else None,
+                "expires_at": reg_row.expires_at.isoformat() if reg_row and reg_row.expires_at else None,
+                "freshness_status": freshness_status,
+                "limitations": reg_row.limitations if reg_row else "",
+            }
+        )
+
+    ordered_reviews = sorted(
+        alert.reviews,
+        key=lambda r: r.occurred_at or datetime.min.replace(tzinfo=UTC),
+    )
+    assigned_id = getattr(alert, "assigned_to_user_id", None)
+    assigned_name = _profile_name_map(db, {assigned_id} if assigned_id else set()).get(assigned_id or "")
+    timeline = get_alert_timeline(db, alert.id, context) or []
+
+    return {
+        **serialized,
+        "assigned_to_user_id": assigned_id,
+        "assigned_to_name": assigned_name,
+        "assessment_id": alert.assessment_id,
+        "patient_id": assessment.patient_id if assessment else "",
+        "patient_summary": (
+            {
+                "id": patient.id,
+                "display_name": patient.display_name,
+                "preferred_name": patient.preferred_name,
+                "age": patient.age,
+                "egfr": patient.egfr,
+                "pregnant": patient.pregnant,
+                "pregnancy_status": patient.pregnancy_status,
+            }
+            if patient is not None
+            else None
+        ),
+        "assessment_summary": (
+            {
+                "id": assessment.id,
+                "created_at": assessment.created_at.isoformat() if assessment.created_at else None,
+                "reference_version": assessment.reference_version,
+                "assessment_completeness": summary_obj.get("assessment_completeness", "complete"),
+                "incomplete_reasons": summary_obj.get("incomplete_reasons", []),
+                "failed_evaluators": summary_obj.get("failed_evaluators", []),
+                "catalogue_version_id": summary_obj.get("catalogue_version_id"),
+            }
+            if assessment is not None
+            else None
+        ),
+        "medication_provenance": snapshots_payload,
+        "rule_intelligence": rule_intelligence,
+        "evidence_intelligence": evidence_intelligence,
+        "reviews": [
+            {
+                "id": r.id,
+                "alert_id": r.alert_id,
+                "reviewer_id": r.reviewer_id,
+                "reviewer_role": r.reviewer_role,
+                "decision": r.decision,
+                "previous_status": r.previous_status,
+                "new_status": r.new_status,
+                "reason": r.reason,
+                "note": r.note,
+                "occurred_at": r.occurred_at.isoformat() if r.occurred_at else None,
+            }
+            for r in ordered_reviews
+        ],
+        "timeline": timeline,
     }
 
 

@@ -2,7 +2,11 @@ import { z } from "zod";
 import { createClient } from "@/lib/supabase/client";
 import { getActiveOrganizationId } from "@/lib/active-organization";
 import {
+  AlertDetailSchema,
   AlertReviewHistoryItemSchema,
+  AlertTimelineEventSchema,
+  AssignableMemberSchema,
+  WorkqueueResponseSchema,
   AliasSuggestionSchema,
   AssessmentComparisonSchema,
   AssessmentHistoryItemSchema,
@@ -238,7 +242,7 @@ export const api = {
 
   reviewAlert: (
     alertId: string,
-    action: "acknowledge" | "escalate" | "dismiss" | "resolve" | "reopen",
+    action: "acknowledge" | "investigate" | "escalate" | "dismiss" | "resolve" | "reopen",
     reason?: string,
     note?: string,
     expectedVersion?: number
@@ -263,6 +267,67 @@ export const api = {
         }),
       }
     ),
+
+  listAssignableMembers: () =>
+    req(`/alerts/assignable-members`, z.array(AssignableMemberSchema)),
+
+  assignAlert: (
+    alertId: string,
+    assignedToUserId: string | null,
+    reason?: string,
+    expectedVersion?: number
+  ) =>
+    req(
+      `/alerts/${encodeURIComponent(alertId)}/assign`,
+      z.object({
+        id: z.string(),
+        assigned_to_user_id: z.string().nullable(),
+        assigned_to_name: z.string().nullable().optional(),
+        previous_assignee_id: z.string().nullable().optional(),
+        version: z.number(),
+        assigned_at: z.string(),
+      }),
+      {
+        method: "POST",
+        body: JSON.stringify({
+          assigned_to_user_id: assignedToUserId,
+          reason,
+          expected_version: expectedVersion,
+        }),
+      }
+    ),
+
+  getAlertTimeline: (alertId: string) =>
+    req(
+      `/alerts/${encodeURIComponent(alertId)}/timeline`,
+      z.array(AlertTimelineEventSchema)
+    ),
+
+  getAlertDetail: (alertId: string) =>
+    req(`/alerts/${encodeURIComponent(alertId)}`, AlertDetailSchema),
+
+  getWorkqueue: (params?: {
+    status?: string;
+    severity?: string;
+    issue_type?: string;
+    assigned_to?: string;
+    patient_id?: string;
+    group_by?: "none" | "rule" | "patient" | "issue_type";
+    limit?: number;
+    offset?: number;
+  }) => {
+    const qs = new URLSearchParams();
+    if (params?.status) qs.set("status", params.status);
+    if (params?.severity) qs.set("severity", params.severity);
+    if (params?.issue_type) qs.set("issue_type", params.issue_type);
+    if (params?.assigned_to) qs.set("assigned_to", params.assigned_to);
+    if (params?.patient_id) qs.set("patient_id", params.patient_id);
+    if (params?.group_by) qs.set("group_by", params.group_by);
+    if (params?.limit) qs.set("limit", String(params.limit));
+    if (params?.offset) qs.set("offset", String(params.offset));
+    const suffix = qs.toString() ? `?${qs.toString()}` : "";
+    return req(`/workqueue${suffix}`, WorkqueueResponseSchema);
+  },
 
   getAlertReviewHistory: (alertId: string) =>
     req(`/alerts/${alertId}/reviews`, z.array(AlertReviewHistoryItemSchema)),

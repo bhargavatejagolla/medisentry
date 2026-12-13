@@ -398,6 +398,91 @@ export default function DashboardPage() {
           </CardContent>
         </Card>
       </div>
+
+      {/* Phase 6.8–6.9 Operational Review & Continuous Reassessment */}
+      {(data.operational_metrics || (data.reassessment_queue && data.reassessment_queue.length > 0)) && (
+        <div className="grid gap-6 lg:grid-cols-2">
+          {data.operational_metrics && (
+            <Card>
+              <CardHeader>
+                <div className="flex items-center justify-between gap-2">
+                  <div>
+                    <CardTitle>Review Operations</CardTitle>
+                    <CardDescription>
+                      Live alert resolution rate, turnaround, and queue ownership.
+                    </CardDescription>
+                  </div>
+                  <Button asChild size="sm" variant="outline">
+                    <Link href="/workqueue">Open queue</Link>
+                  </Button>
+                </div>
+              </CardHeader>
+              <CardContent className="grid grid-cols-2 gap-3 text-xs sm:grid-cols-4">
+                <div className="rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--surface-sunken)] p-3">
+                  <div className="text-[var(--foreground-muted)]">Resolution Rate</div>
+                  <div className="mt-1 text-lg font-bold text-[var(--foreground)]">
+                    {data.operational_metrics.resolution_rate_pct}%
+                  </div>
+                </div>
+                <div className="rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--surface-sunken)] p-3">
+                  <div className="text-[var(--foreground-muted)]">Avg Turnaround</div>
+                  <div className="mt-1 text-lg font-bold text-[var(--foreground)]">
+                    {data.operational_metrics.avg_review_hours !== null
+                      ? `${data.operational_metrics.avg_review_hours}h`
+                      : "—"}
+                  </div>
+                </div>
+                <div className="rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--surface-sunken)] p-3">
+                  <div className="text-[var(--foreground-muted)]">Assigned to Me</div>
+                  <div className="mt-1 text-lg font-bold text-[var(--foreground)]">
+                    {data.operational_metrics.assigned_to_me}
+                  </div>
+                </div>
+                <div className="rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--surface-sunken)] p-3">
+                  <div className="text-[var(--foreground-muted)]">Unassigned Active</div>
+                  <div className="mt-1 text-lg font-bold text-[var(--foreground)]">
+                    {data.operational_metrics.unassigned_active}
+                  </div>
+                </div>
+              </CardContent>
+            </Card>
+          )}
+
+          <Card>
+            <CardHeader>
+              <CardTitle>Reassessment Needed</CardTitle>
+              <CardDescription>
+                Patients with clinical or medication changes since their last safety assessment.
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-2.5">
+              {!data.reassessment_queue || data.reassessment_queue.length === 0 ? (
+                <div className="rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--surface-sunken)] p-4 text-center text-xs text-[var(--foreground-muted)]">
+                  All assessed patients are up to date with their latest clinical changes.
+                </div>
+              ) : (
+                data.reassessment_queue.map((item) => (
+                  <Link
+                    key={item.patient_id}
+                    href={`/patients/${item.patient_id}`}
+                    className="flex items-center justify-between gap-2 rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--surface-raised)] p-3 transition-colors hover:border-[var(--primary)]"
+                  >
+                    <div className="min-w-0">
+                      <div className="truncate text-sm font-medium text-[var(--foreground)]">
+                        {item.display_name}
+                      </div>
+                      <div className="mt-0.5 truncate text-xs text-[var(--foreground-muted)]">
+                        {item.reason}
+                      </div>
+                    </div>
+                    <Badge variant="warning">Reassess</Badge>
+                  </Link>
+                ))
+              )}
+            </CardContent>
+          </Card>
+        </div>
+      )}
     </motion.div>
   );
 }

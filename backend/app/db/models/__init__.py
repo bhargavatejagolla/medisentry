@@ -51,6 +51,7 @@ from .patient import (
     PatientRow,
 )
 from .safety import (
+    AlertAssignmentRow,
     AlertReviewRow,
     AlertRow,
     AssessmentMedicationSnapshotRow,
@@ -64,6 +65,7 @@ from .safety import (
 )
 
 __all__ = [
+    "AlertAssignmentRow",
     "AlertReviewRow",
     "AlertRow",
     "AssessmentMedicationSnapshotRow",

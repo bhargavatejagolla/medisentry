@@ -7,12 +7,19 @@ from typing import Any
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session, selectinload
 
-from ..db.models import AlertRow, AssessmentRow, PatientMedicationRow, PatientRow
+from ..db.models import (
+    AlertRow,
+    AssessmentRow,
+    ClinicalObservationRow,
+    PatientConditionRow,
+    PatientMedicationRow,
+    PatientRow,
+)
 from ..authorization.patient_access import patient_access_exists
 from ..authorization.permissions import AuthorizationContext
 from ..domain.enums import Severity
 
-_OPEN_STATUSES = ("open", "escalated")
+_OPEN_STATUSES = ("open", "under_investigation", "escalated")
 
 
 def get_dashboard_summary(db: Session, context: AuthorizationContext | None = None) -> dict[str, Any]:
@@ -146,6 +153,107 @@ def get_dashboard_summary(db: Session, context: AuthorizationContext | None = No
         for p in recent_patient_rows
     ]
 
+    # Operational review metrics (Phase 6.8)
+    all_accessible_alerts = db.scalars(
+        select(AlertRow)
+        .join(AssessmentRow, AssessmentRow.id == AlertRow.assessment_id)
+        .where(AssessmentRow.patient_id.in_(select(accessible_patient_ids.c.id)))
+        .options(selectinload(AlertRow.assessment))
+    ).all()
+    status_counts = {
+        "open": 0,
+        "under_investigation": 0,
+        "escalated": 0,
+        "acknowledged": 0,
+        "resolved": 0,
+        "dismissed": 0,
+    }
+    turnaround_hours: list[float] = []
+    assigned_to_me = 0
+    unassigned_active = 0
+    caller_uid = str(context.user_id) if context is not None else None
+    for a in all_accessible_alerts:
+        if a.review_status in status_counts:
+            status_counts[a.review_status] += 1
+        if a.review_status in _OPEN_STATUSES:
+            assignee = getattr(a, "assigned_to_user_id", None)
+            if caller_uid and assignee == caller_uid:
+                assigned_to_me += 1
+            elif not assignee:
+                unassigned_active += 1
+        if a.reviewed_at is not None and a.assessment and a.assessment.created_at is not None:
+            delta_h = (a.reviewed_at - a.assessment.created_at).total_seconds() / 3600.0
+            if delta_h >= 0:
+                turnaround_hours.append(delta_h)
+
+    total_alerts = len(all_accessible_alerts)
+    handled_alerts = (
+        status_counts["acknowledged"]
+        + status_counts["resolved"]
+        + status_counts["dismissed"]
+    )
+    resolution_rate_pct = (
+        round((handled_alerts / total_alerts) * 100.0, 1) if total_alerts > 0 else 0.0
+    )
+    avg_review_hours = (
+        round(sum(turnaround_hours) / len(turnaround_hours), 1)
+        if turnaround_hours
+        else None
+    )
+
+    # Continuous assessment / change intelligence queue (Phase 6.9)
+    all_patients_for_reassess = db.scalars(
+        select(PatientRow).where(PatientRow.id.in_(select(accessible_patient_ids.c.id)))
+    ).all()
+    reassessment_queue: list[dict[str, Any]] = []
+    for p in all_patients_for_reassess:
+        last_assessed_at = db.scalar(
+            select(func.max(AssessmentRow.created_at)).where(AssessmentRow.patient_id == p.id)
+        )
+        latest_med_at = db.scalar(
+            select(func.max(PatientMedicationRow.updated_at)).where(
+                PatientMedicationRow.patient_id == p.id
+            )
+        )
+        latest_obs_at = db.scalar(
+            select(func.max(ClinicalObservationRow.recorded_at)).where(
+                ClinicalObservationRow.patient_id == p.id
+            )
+        )
+        latest_cond_at = db.scalar(
+            select(func.max(PatientConditionRow.recorded_at)).where(
+                PatientConditionRow.patient_id == p.id
+            )
+        )
+        change_points: list[tuple[datetime, str]] = []
+        if latest_med_at is not None:
+            change_points.append((latest_med_at, "Medication list updated"))
+        if latest_obs_at is not None:
+            change_points.append((latest_obs_at, "Clinical observation recorded"))
+        if latest_cond_at is not None:
+            change_points.append((latest_cond_at, "Condition/diagnosis updated"))
+
+        if not change_points:
+            continue
+        latest_change_at, reason_text = max(change_points, key=lambda pair: pair[0])
+        if last_assessed_at is None or latest_change_at > last_assessed_at:
+            reassessment_queue.append(
+                {
+                    "patient_id": p.id,
+                    "display_name": p.display_name or p.preferred_name or p.id,
+                    "reason": (
+                        "Never assessed since clinical records added"
+                        if last_assessed_at is None
+                        else f"{reason_text} after last assessment"
+                    ),
+                    "latest_change_at": latest_change_at.isoformat(),
+                    "last_assessed_at": (
+                        last_assessed_at.isoformat() if last_assessed_at else None
+                    ),
+                }
+            )
+    reassessment_queue.sort(key=lambda item: item["latest_change_at"], reverse=True)
+
     return {
         "counts": {
             "patients": patients_count,
@@ -161,4 +269,12 @@ def get_dashboard_summary(db: Session, context: AuthorizationContext | None = No
         "recent_alerts": recent_alerts_payload,
         "unresolved_queue": unresolved_queue,
         "recent_patients": recent_patients,
+        "operational_metrics": {
+            "review_status_counts": status_counts,
+            "resolution_rate_pct": resolution_rate_pct,
+            "avg_review_hours": avg_review_hours,
+            "assigned_to_me": assigned_to_me,
+            "unassigned_active": unassigned_active,
+        },
+        "reassessment_queue": reassessment_queue[:6],
     }

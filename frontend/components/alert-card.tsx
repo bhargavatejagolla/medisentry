@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/api";
 import { queryKeys } from "@/lib/query/keys";
@@ -57,7 +58,7 @@ export function AlertCard({
 
   const review = useMutation({
     mutationFn: (payload: {
-      action: "acknowledge" | "escalate" | "dismiss" | "resolve" | "reopen";
+      action: "acknowledge" | "investigate" | "escalate" | "dismiss" | "resolve" | "reopen";
       reason?: string;
     }) => api.reviewAlert(alert.id, payload.action, payload.reason, undefined, alert.version),
     onSuccess: (res) => {
@@ -89,7 +90,7 @@ export function AlertCard({
         ? "border-[var(--color-moderate)]"
         : "border-[var(--color-border)]";
 
-  const reviewed = alert.review_status !== "open";
+  const reviewed = alert.review_status !== "open" && alert.review_status !== "under_investigation";
 
   const submitDismiss = () => {
     const trimmed = reason.trim();
@@ -187,6 +188,16 @@ export function AlertCard({
           >
             Acknowledge
           </Button>
+          {alert.review_status !== "under_investigation" && (
+            <Button
+              size="sm"
+              variant="secondary"
+              onClick={() => review.mutate({ action: "investigate" })}
+              disabled={review.isPending}
+            >
+              Investigate
+            </Button>
+          )}
           <Button
             size="sm"
             variant="secondary"
@@ -225,6 +236,9 @@ export function AlertCard({
           >
             {expanded ? "Hide details" : "Explain & history"}
           </Button>
+          <Button size="sm" variant="outline" asChild>
+            <Link href={`/alerts/${alert.id}`}>Investigate</Link>
+          </Button>
         </div>
       ) : (
         <div className="mt-3 flex flex-wrap gap-2">
@@ -249,6 +263,9 @@ export function AlertCard({
             }}
           >
             {expanded ? "Hide details" : "Explain & history"}
+          </Button>
+          <Button size="sm" variant="outline" asChild>
+            <Link href={`/alerts/${alert.id}`}>Investigate</Link>
           </Button>
         </div>
       )}
