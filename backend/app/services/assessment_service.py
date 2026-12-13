@@ -11,9 +11,8 @@ from sqlalchemy import func, or_, select, text
 from sqlalchemy.orm import Session, selectinload
 
 from ..authorization.permissions import AuthorizationContext
-from ..clinical.evidence import seed_default_clinical_evidence_and_interactions
 from ..clinical.interactions import evaluate_ingredient_interactions, expand_patient_medications
-from ..db.models import (AlertReviewRow, AlertRow, AssessmentRow, AuditEventRow, ClinicalEvidenceRow, ClinicalObservationRow, MedicationReconciliationSessionRow, PatientAccessRow, PatientAllergyRow, PatientCareTeamRow, PatientConditionRow, PatientEncounterRow, PatientIdentifierRow, PatientMedicationRow, PatientRow)
+from ..db.models import (AlertReviewRow, AlertRow, AssessmentMedicationSnapshotRow, AssessmentRow, AuditEventRow, ClinicalEvidenceRow, ClinicalObservationRow, MedicationReconciliationSessionRow, PatientAccessRow, PatientAllergyRow, PatientCareTeamRow, PatientConditionRow, PatientEncounterRow, PatientIdentifierRow, PatientMedicationRow, PatientRow)
 from ..domain.enums import MedSource, MedStatus
 from ..domain.reference import ReferenceData, load_reference
 from ..domain.schemas import Patient, PatientMedicationInput
@@ -564,27 +563,43 @@ def run_and_persist_assessment(
         )
         db.add(alert_row)
 
-    # Phase 5.1-5.2: Evaluate governed ingredient-level interactions and persist ClinicalEvidenceRow
-    seed_default_clinical_evidence_and_interactions(db)
+    # Phase 5.1-5.2: Evaluate governed ingredient-level interactions and persist ClinicalEvidenceRow + snapshots
     expanded = expand_patient_medications(db, list(patient_row.medications))
     gov_findings = evaluate_ingredient_interactions(db, expanded)
-    existing_pairs = {
-        frozenset(n.lower() for n in a.med_names)
+    existing_rule_pairs = {
+        (a.rule_id, frozenset(n.lower() for n in a.med_names))
         for a in result.alerts
         if a.issue_type.value == "interaction"
     }
-    added_high = 0
-    added_mod = 0
+    for exp in expanded:
+        db.add(
+            AssessmentMedicationSnapshotRow(
+                assessment_id=assessment_row.id,
+                patient_medication_id=exp.patient_medication_id,
+                original_name=exp.original_name,
+                resolved_med_id=exp.product_id or exp.concept_id,
+                match_confidence=exp.identity_confidence,
+                status=exp.status,
+                snapshot_json=json.dumps(
+                    {
+                        "ingredients": list(exp.ingredients),
+                        "concept_id": exp.concept_id,
+                        "product_id": exp.product_id,
+                        "resolution_method": exp.resolution_method,
+                        "is_ambiguous": exp.is_ambiguous,
+                        "rule_versions": sorted({f.rule_version for f in gov_findings}),
+                    }
+                ),
+            )
+        )
+
     for finding in gov_findings:
         pair_key = frozenset(n.lower() for n in finding.involved_medication_names)
-        if pair_key in existing_pairs:
+        dedup_key = (finding.rule_code, pair_key)
+        if dedup_key in existing_rule_pairs:
             continue
-        existing_pairs.add(pair_key)
-        sev_score = 90.0 if finding.severity == "high" else 60.0
-        if finding.severity == "high":
-            added_high += 1
-        elif finding.severity == "moderate":
-            added_mod += 1
+        existing_rule_pairs.add(dedup_key)
+        sev_score = 90.0 if finding.severity == "high" else (60.0 if finding.severity == "moderate" else 30.0)
 
         gov_alert = AlertRow(
             assessment_id=assessment_row.id,
@@ -633,12 +648,15 @@ def run_and_persist_assessment(
                 )
             )
 
-    if added_high or added_mod:
-        s_dict = json.loads(assessment_row.summary_json)
-        s_dict["total_alerts"] = int(s_dict.get("total_alerts", 0)) + added_high + added_mod
-        s_dict["high"] = int(s_dict.get("high", 0)) + added_high
-        s_dict["moderate"] = int(s_dict.get("moderate", 0)) + added_mod
-        assessment_row.summary_json = json.dumps(s_dict)
+    db.flush()
+    persisted_alerts = list(db.scalars(select(AlertRow).where(AlertRow.assessment_id == assessment_row.id)).all())
+    s_dict = json.loads(assessment_row.summary_json)
+    s_dict["total_alerts"] = len(persisted_alerts)
+    s_dict["high"] = sum(1 for a in persisted_alerts if a.severity == "high")
+    s_dict["moderate"] = sum(1 for a in persisted_alerts if a.severity == "moderate")
+    s_dict["low"] = sum(1 for a in persisted_alerts if a.severity == "low")
+    s_dict["review_recommended"] = sum(1 for a in persisted_alerts if a.uncertainty)
+    assessment_row.summary_json = json.dumps(s_dict)
 
     db.commit()
     if context is not None:

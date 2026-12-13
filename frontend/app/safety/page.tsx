@@ -224,10 +224,20 @@ export default function SafetyIntelligencePage() {
                         <span className="font-medium text-[var(--foreground)]">
                           {exp.original_name}
                         </span>
-                        <Badge variant={exp.is_unresolved ? "warning" : "success"}>
+                        <Badge
+                          variant={
+                            exp.is_unresolved ||
+                            exp.is_ambiguous ||
+                            exp.resolution_method === "user_supplied_unverified"
+                              ? "warning"
+                              : "success"
+                          }
+                        >
                           {exp.is_unresolved
                             ? "Unresolved"
-                            : `Confidence ${exp.identity_confidence.toFixed(2)}`}
+                            : exp.resolution_method === "user_supplied_unverified"
+                              ? "Unverified (user-supplied)"
+                              : `Confidence ${exp.identity_confidence.toFixed(2)}`}
                         </Badge>
                       </div>
                       <div className="mt-1.5 text-[var(--muted)]">

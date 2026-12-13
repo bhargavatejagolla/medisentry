@@ -9,9 +9,8 @@ from app.auth.dependencies import get_current_user
 from app.auth.schemas import AuthenticatedUser
 from app.clinical.contracts import ExpandedMedication
 from app.clinical.evidence import (
+    ClinicalEvidenceError,
     approve_evidence_record,
-    list_clinical_sources,
-    list_evidence_records,
     seed_default_clinical_evidence_and_interactions,
 )
 from app.clinical.interactions import evaluate_ingredient_interactions, expand_patient_medications
@@ -35,6 +34,7 @@ from app.db.models.medication import (
 )
 from app.db.models.patient import PatientRow
 from app.db.models.safety import (
+    AssessmentMedicationSnapshotRow,
     ClinicalEvidenceRegistryRow,
     ClinicalRuleEvidenceRow,
     ClinicalRuleRow,
@@ -73,6 +73,8 @@ def test_governed_evidence_lifecycle_blocks_draft_until_approved() -> None:
             organization="Hospital P&T",
             source_name="Local Formulary Note",
             source_type="guideline",
+            publication_version="2026.1",
+            permitted_use="Internal clinical decision support.",
             review_status="approved",
         )
         db.add(src)
@@ -176,7 +178,7 @@ def test_combo_expansion_no_self_interaction_and_discontinued_skipped() -> None:
     factory = _mem_session_factory()
     db = factory()
     try:
-        seed_default_clinical_evidence_and_interactions(db)
+        seed_default_clinical_evidence_and_interactions(db, auto_approve=True)
         src = db.scalar(select(ClinicalSourceRow).limit(1))
         assert src is not None
 
@@ -344,6 +346,7 @@ def test_assessment_persists_governed_ddi_and_evidence_records() -> None:
     factory = _mem_session_factory()
     db = factory()
     try:
+        seed_default_clinical_evidence_and_interactions(db, auto_approve=True)
         org = OrganizationRow(slug="clinic-assess", name="Clinic Assess")
         db.add(org)
         db.flush()
@@ -387,6 +390,11 @@ def test_assessment_persists_governed_ddi_and_evidence_records() -> None:
         loaded_ddi = next(a for a in loaded["alerts"] if a["rule_id"] == "DDI-WARFARIN-NSAID")
         assert len(loaded_ddi["evidence_records"]) >= 1
         assert loaded_ddi["evidence_records"][0]["source_name"]
+        # Summary counts must reconcile against persisted alerts and snapshots must be stored
+        assert loaded["summary"]["total_alerts"] == len(loaded["alerts"])
+        assert loaded["summary"]["high"] == sum(1 for a in loaded["alerts"] if a["severity"] == "high")
+        snaps = list(db.scalars(select(AssessmentMedicationSnapshotRow)).all())
+        assert len(snaps) == 2
     finally:
         db.close()
 
@@ -432,6 +440,23 @@ def test_clinical_intelligence_api_endpoints_and_rbac() -> None:
         client = TestClient(app)
         headers = {"X-Organization-Id": str(org.id)}
 
+        # Read-only endpoints must NOT auto-seed an empty database
+        sources_empty = client.get("/clinical/sources", headers=headers)
+        assert sources_empty.status_code == 200
+        assert sources_empty.json() == []
+
+        ev_empty = client.get("/clinical/evidence", headers=headers)
+        assert ev_empty.status_code == 200
+        assert ev_empty.json() == []
+
+        # Default demo seed creates draft records (not auto-approved)
+        s2 = factory()
+        try:
+            seed_default_clinical_evidence_and_interactions(s2, auto_approve=False)
+            s2.commit()
+        finally:
+            s2.close()
+
         sources_res = client.get("/clinical/sources", headers=headers)
         assert sources_res.status_code == 200
         assert len(sources_res.json()) >= 1
@@ -439,6 +464,35 @@ def test_clinical_intelligence_api_endpoints_and_rbac() -> None:
         ev_res = client.get("/clinical/evidence", headers=headers)
         assert ev_res.status_code == 200
         assert len(ev_res.json()) >= 1
+        assert all(item["review_status"] == "draft" for item in ev_res.json())
+
+        # Draft evidence/rules must NOT fire on /clinical/interactions/evaluate
+        draft_eval = client.post(
+            "/clinical/interactions/evaluate",
+            headers=headers,
+            json={
+                "medications": [
+                    {"name": "Warfarin 5mg", "ingredients": ["warfarin"]},
+                    {"name": "Ibuprofen 400mg", "ingredients": ["ibuprofen"]},
+                ]
+            },
+        )
+        assert draft_eval.status_code == 200
+        assert draft_eval.json()["findings"] == []
+
+        # Approve demo fixtures explicitly and verify user-supplied ingredients remain marked unverified/uncertain
+        s3 = factory()
+        try:
+            seed_default_clinical_evidence_and_interactions(s3, auto_approve=True)
+            for ev in s3.scalars(select(ClinicalEvidenceRegistryRow)).all():
+                ev.review_status = "approved"
+            for r in s3.scalars(select(ClinicalRuleRow)).all():
+                r.status = "approved"
+            for d in s3.scalars(select(DrugInteractionRuleRow)).all():
+                d.evidence_status = "approved"
+            s3.commit()
+        finally:
+            s3.close()
 
         eval_res = client.post(
             "/clinical/interactions/evaluate",
@@ -454,7 +508,50 @@ def test_clinical_intelligence_api_endpoints_and_rbac() -> None:
         body = eval_res.json()
         assert len(body["findings"]) >= 1
         assert body["findings"][0]["rule_code"] == "DDI-WARFARIN-NSAID"
+        assert body["findings"][0]["uncertainty"] is True
+        assert body["expanded_medications"][0]["identity_confidence"] == 0.0
+        assert body["expanded_medications"][0]["resolution_method"] == "user_supplied_unverified"
         assert "not establish that the medication list is safe" in body["disclaimer"]
     finally:
         app.dependency_overrides.clear()
+        db.close()
+
+
+def test_approve_evidence_requires_provenance_and_approved_source() -> None:
+    factory = _mem_session_factory()
+    db = factory()
+    try:
+        org = OrganizationRow(slug="clinic-prov", name="Clinic Prov")
+        reviewer = ProfileRow(display_name="Dr. Prov", status="active")
+        draft_src = ClinicalSourceRow(
+            source_code="UNAPPROVED-SRC",
+            organization="External",
+            source_name="Unapproved Source",
+            source_type="guideline",
+            publication_version="1.0",
+            permitted_use="Reference",
+            review_status="draft",
+        )
+        db.add_all([org, reviewer, draft_src])
+        db.flush()
+
+        ev = ClinicalEvidenceRegistryRow(
+            evidence_code="EV-UNAPPROVED-SRC",
+            source_id=draft_src.id,
+            locator="Sec 1",
+            summary_text="Test evidence",
+            evidence_quality="moderate",
+            applicable_concepts_json='["warfarin"]',
+            limitations="",
+            review_status="draft",
+        )
+        db.add(ev)
+        db.flush()
+
+        try:
+            approve_evidence_record(db, str(ev.id), reviewed_by=str(reviewer.id), organization_id=str(org.id))
+            raise AssertionError("Expected ClinicalEvidenceError for unapproved source")
+        except ClinicalEvidenceError as exc:
+            assert "source is not approved" in str(exc)
+    finally:
         db.close()

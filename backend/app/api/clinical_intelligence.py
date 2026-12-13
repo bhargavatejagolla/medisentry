@@ -44,8 +44,6 @@ def get_sources(
     db: Session = Depends(get_db),
 ) -> list[dict[str, Any]]:
     bind_rls_context(db, context, "patient.read")
-    seed_default_clinical_evidence_and_interactions(db)
-    db.commit()
     return [asdict(s) for s in list_clinical_sources(db)]
 
 
@@ -58,9 +56,19 @@ def get_evidence_list(
     db: Session = Depends(get_db),
 ) -> list[dict[str, Any]]:
     bind_rls_context(db, context, "patient.read")
-    seed_default_clinical_evidence_and_interactions(db)
-    db.commit()
     return [asdict(e) for e in list_evidence_records(db, review_status=review_status, query=q, limit=limit)]
+
+
+@router.post("/demo-seed")
+def seed_demo_fixtures(
+    context: AuthorizationContext = Depends(require_permission("organization.manage")),
+    db: Session = Depends(get_db),
+) -> dict[str, Any]:
+    """Explicitly seed draft demonstration clinical sources/evidence/rules (never auto-approved)."""
+    bind_rls_context(db, context, "organization.manage")
+    seed_default_clinical_evidence_and_interactions(db, auto_approve=False)
+    db.commit()
+    return {"status": "seeded_draft", "auto_approved": False}
 
 
 @router.get("/evidence/{evidence_id}")
@@ -133,8 +141,6 @@ def evaluate_interactions(
     db: Session = Depends(get_db),
 ) -> dict[str, Any]:
     bind_rls_context(db, context, "patient.read")
-    seed_default_clinical_evidence_and_interactions(db)
-    db.commit()
 
     explicit_expanded: list[ExpandedMedication] = []
     to_resolve: list[tuple[int, PatientMedicationRow]] = []
@@ -149,10 +155,10 @@ def evaluate_interactions(
                     concept_id=None,
                     product_id=None,
                     ingredients=tuple(" ".join(i.strip().lower().split()) for i in item.ingredients if i.strip()),
-                    identity_confidence=1.0,
+                    identity_confidence=0.0,
                     is_unresolved=False,
-                    is_ambiguous=False,
-                    resolution_method="explicit_ingredients",
+                    is_ambiguous=True,
+                    resolution_method="user_supplied_unverified",
                 )
             )
         else:

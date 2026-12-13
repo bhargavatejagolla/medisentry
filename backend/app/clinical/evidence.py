@@ -113,6 +113,17 @@ def approve_evidence_record(
         raise ClinicalEvidenceError(f"Evidence record not found: {evidence_id}")
     if row.review_status == "retired":
         raise ClinicalEvidenceError("Cannot approve a retired evidence record.")
+    if row.source is None or row.source.review_status != "approved":
+        raise ClinicalEvidenceError("Cannot approve evidence whose clinical source is not approved.")
+    if not (row.source.publication_version or "").strip():
+        raise ClinicalEvidenceError("Cannot approve evidence without a source publication_version.")
+    if not (row.source.permitted_use or "").strip():
+        raise ClinicalEvidenceError("Cannot approve evidence without source permitted_use metadata.")
+    if not (row.locator or "").strip():
+        raise ClinicalEvidenceError("Cannot approve evidence without an exact source locator.")
+    concepts = json.loads(row.applicable_concepts_json or "[]")
+    if not isinstance(concepts, list) or not concepts:
+        raise ClinicalEvidenceError("Cannot approve evidence without applicable_concepts.")
 
     row.review_status = "approved"
     row.reviewed_by = reviewed_by
@@ -261,8 +272,13 @@ _DEFAULT_INTERACTIONS: tuple[dict[str, Any], ...] = (
 )
 
 
-def seed_default_clinical_evidence_and_interactions(db: Session) -> None:
-    """Idempotently seed governed clinical sources, approved evidence, and core DDI rules."""
+def seed_default_clinical_evidence_and_interactions(
+    db: Session,
+    *,
+    auto_approve: bool = False,
+) -> None:
+    """Idempotently seed demo clinical sources, evidence, and DDI rules (draft by default)."""
+    target_status = "approved" if auto_approve else "draft"
     sources_by_code = {r.source_code: r for r in db.scalars(select(ClinicalSourceRow)).all()}
     for s in _DEFAULT_SOURCES:
         if s["source_code"] not in sources_by_code:
@@ -289,7 +305,7 @@ def seed_default_clinical_evidence_and_interactions(db: Session) -> None:
                 applicable_concepts_json=json.dumps([item["ingredient_a"], item["ingredient_b"]]),
                 limitations=item["limitations"],
                 effective_date=date(2026, 1, 1),
-                review_status="approved",
+                review_status=target_status,
             )
             db.add(ev)
             db.flush()
@@ -307,7 +323,7 @@ def seed_default_clinical_evidence_and_interactions(db: Session) -> None:
                 severity=item["severity"],
                 clinical_significance=item["clinical_significance"],
                 suggested_action=item["suggested_action"],
-                status="approved",
+                status=target_status,
             )
             db.add(rule)
             db.flush()
@@ -328,7 +344,10 @@ def seed_default_clinical_evidence_and_interactions(db: Session) -> None:
                     mechanism=item["mechanism"],
                     suggested_action=item["suggested_action"],
                     limitations=item["limitations"],
-                    evidence_status="approved",
+                    evidence_status=target_status,
                 )
             )
     db.flush()
+
+
+seed_demo_clinical_evidence_and_interactions = seed_default_clinical_evidence_and_interactions

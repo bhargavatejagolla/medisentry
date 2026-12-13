@@ -18,6 +18,7 @@ from app.db.models.medication import (
 from app.db.models.safety import (
     ClinicalEvidenceRegistryRow,
     ClinicalRuleEvidenceRow,
+    ClinicalSourceRow,
     DrugInteractionRuleRow,
 )
 from app.domain.reference import ReferenceData, load_reference
@@ -157,10 +158,12 @@ def _load_approved_rule_evidence(db: Session, rule_ids: list[str]) -> dict[str, 
     stmt = (
         select(ClinicalRuleEvidenceRow.rule_id, ClinicalEvidenceRegistryRow)
         .join(ClinicalEvidenceRegistryRow, ClinicalRuleEvidenceRow.evidence_id == ClinicalEvidenceRegistryRow.id)
+        .join(ClinicalSourceRow, ClinicalEvidenceRegistryRow.source_id == ClinicalSourceRow.id)
         .options(joinedload(ClinicalEvidenceRegistryRow.source))
         .where(
             ClinicalRuleEvidenceRow.rule_id.in_(rule_ids),
             ClinicalEvidenceRegistryRow.review_status == "approved",
+            ClinicalSourceRow.review_status == "approved",
         )
     )
     out: dict[str, list[ClinicalEvidenceSpec]] = {}
@@ -218,12 +221,18 @@ def evaluate_ingredient_interactions(
     for ddi in rules:
         if ddi.rule is None or ddi.rule.status != "approved":
             continue
-        ev_list = evidence_by_rule.get(ddi.rule_id, [])
-        # Completion gate: rules without approved evidence cannot silently produce authoritative findings
+        extra_ings = tuple(_norm_ing(x) for x in json.loads(ddi.additional_ingredients_json or "[]") if x)
+        rule_ings = {ddi.ingredient_a_key, ddi.ingredient_b_key, *extra_ings}
+        raw_ev_list = evidence_by_rule.get(ddi.rule_id, [])
+        ev_list = [
+            ev
+            for ev in raw_ev_list
+            if ev.applicable_concepts and any(_norm_ing(c) in rule_ings for c in ev.applicable_concepts)
+        ]
+        # Completion gate: rules without approved, applicable evidence cannot produce authoritative findings
         if not ev_list:
             continue
 
-        extra_ings = tuple(_norm_ing(x) for x in json.loads(ddi.additional_ingredients_json or "[]") if x)
         if any(x not in entries_by_ing for x in extra_ings):
             continue
 
@@ -252,7 +261,12 @@ def evaluate_ingredient_interactions(
         med_names = tuple(m.original_name for m in involved_list)
         med_ids = tuple(m.patient_medication_id or f"entry-{m.entry_index}" for m in involved_list)
         min_conf = min(m.identity_confidence for m in involved_list)
-        uncertainty = any(m.is_ambiguous or m.identity_confidence < 0.88 for m in involved_list)
+        uncertainty = any(
+            m.is_ambiguous
+            or m.identity_confidence < 0.88
+            or m.resolution_method == "user_supplied_unverified"
+            for m in involved_list
+        )
         best_quality = ev_list[0].evidence_quality
 
         ing_set = frozenset([ddi.ingredient_a_key, ddi.ingredient_b_key, *extra_ings])
