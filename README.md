@@ -39,3 +39,10 @@ When the real HC-04 reference files arrive:
 
 Groq lives ONLY in `backend/app/intelligence/groq_client.py` for optional explainer prose formatting (off by default).
 Set `GROQ_ENABLED=true` and `GROQ_API_KEY=...` to enable. If Groq fails or drops facts, the deterministic template is used.
+
+## Phase 3 — Patient Intelligence
+
+Phase 3 audit and domain architecture documents:
+
+- [Phase 3.0 — Existing System Audit & Gap Analysis](docs/phase-3/PHASE-3.0-EXISTING-SYSTEM-AUDIT.md)
+- [Phase 3.1 — Patient Domain Architecture & Workflow Design](docs/phase-3/PHASE-3.1-PATIENT-DOMAIN-ARCHITECTURE.md)
