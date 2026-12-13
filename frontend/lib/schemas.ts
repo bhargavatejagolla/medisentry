@@ -294,6 +294,7 @@ export const DashboardSummarySchema = z.object({
     .object({
       review_status_counts: z.record(z.number()),
       resolution_rate_pct: z.number(),
+      closure_rate_pct: z.number().optional(),
       avg_review_hours: z.number().nullable(),
       assigned_to_me: z.number(),
       unassigned_active: z.number(),

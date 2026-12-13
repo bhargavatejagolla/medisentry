@@ -5,7 +5,7 @@ import json
 from collections import defaultdict
 from typing import Any
 
-from sqlalchemy import case, func, select
+from sqlalchemy import case, func, or_, select, tuple_
 from sqlalchemy.orm import Session, selectinload
 
 from ..authorization.patient_access import patient_access_exists
@@ -122,18 +122,61 @@ def get_workqueue(
         or 0
     )
 
-    page_stmt = (
-        select(AlertRow)
-        .join(AssessmentRow, AssessmentRow.id == AlertRow.assessment_id)
-        .where(*filters)
-        .options(
-            selectinload(AlertRow.assessment).selectinload(AssessmentRow.patient)
+    total_groups = 0
+    if group_by in ("rule", "patient", "issue_type"):
+        group_cols: tuple[Any, ...]
+        if group_by == "rule":
+            group_cols = (AssessmentRow.patient_id, AlertRow.rule_id)
+        elif group_by == "patient":
+            group_cols = (AssessmentRow.patient_id,)
+        else:
+            group_cols = (AlertRow.issue_type,)
+
+        grouped_keys = db.execute(
+            select(*group_cols, func.max(AlertRow.score).label("top_score"))
+            .join(AssessmentRow, AssessmentRow.id == AlertRow.assessment_id)
+            .where(*filters)
+            .group_by(*group_cols)
+            .order_by(func.max(AlertRow.score).desc())
+        ).all()
+        total_groups = len(grouped_keys)
+        paged_keys = grouped_keys[offset : offset + limit]
+
+        if not paged_keys:
+            page_rows = []
+        else:
+            if group_by == "rule":
+                key_filter = tuple_(AssessmentRow.patient_id, AlertRow.rule_id).in_(
+                    [(r[0], r[1]) for r in paged_keys]
+                )
+            elif group_by == "patient":
+                key_filter = AssessmentRow.patient_id.in_([r[0] for r in paged_keys])
+            else:
+                key_filter = AlertRow.issue_type.in_([r[0] for r in paged_keys])
+
+            page_stmt = (
+                select(AlertRow)
+                .join(AssessmentRow, AssessmentRow.id == AlertRow.assessment_id)
+                .where(*filters, key_filter)
+                .options(
+                    selectinload(AlertRow.assessment).selectinload(AssessmentRow.patient)
+                )
+                .order_by(AlertRow.score.desc(), AlertRow.id.asc())
+            )
+            page_rows = list(db.scalars(page_stmt).all())
+    else:
+        page_stmt = (
+            select(AlertRow)
+            .join(AssessmentRow, AssessmentRow.id == AlertRow.assessment_id)
+            .where(*filters)
+            .options(
+                selectinload(AlertRow.assessment).selectinload(AssessmentRow.patient)
+            )
+            .order_by(AlertRow.score.desc(), AlertRow.id.asc())
+            .offset(offset)
+            .limit(limit)
         )
-        .order_by(AlertRow.score.desc(), AlertRow.id.asc())
-        .offset(offset)
-        .limit(limit)
-    )
-    page_rows = list(db.scalars(page_stmt).all())
+        page_rows = list(db.scalars(page_stmt).all())
 
     assignee_ids = {
         getattr(a, "assigned_to_user_id", None)
@@ -221,7 +264,7 @@ def get_workqueue(
 
     return {
         "total_matching": total_matching,
-        "total_groups": len(groups),
+        "total_groups": total_groups,
         "limit": limit,
         "offset": offset,
         "group_by": group_by,

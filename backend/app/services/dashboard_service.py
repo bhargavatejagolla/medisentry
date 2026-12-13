@@ -202,11 +202,16 @@ def get_dashboard_summary(db: Session, context: AuthorizationContext | None = No
 
     # Operational metric definitions:
     # - resolution_rate_pct: (alerts with review_status == 'resolved') / (total accessible alerts) * 100
+    # - closure_rate_pct: (alerts with review_status in ('resolved', 'dismissed')) / (total accessible alerts) * 100
     # - avg_review_hours: mean hours from assessment.created_at to alert.reviewed_at across reviewed alerts
     total_alerts = len(all_accessible_alerts)
     resolved_alerts = status_counts["resolved"]
+    closed_alerts = status_counts["resolved"] + status_counts["dismissed"]
     resolution_rate_pct = (
         round((resolved_alerts / total_alerts) * 100.0, 1) if total_alerts > 0 else 0.0
+    )
+    closure_rate_pct = (
+        round((closed_alerts / total_alerts) * 100.0, 1) if total_alerts > 0 else 0.0
     )
     avg_review_hours = (
         round(sum(turnaround_hours) / len(turnaround_hours), 1)
@@ -244,11 +249,11 @@ def get_dashboard_summary(db: Session, context: AuthorizationContext | None = No
                 .where(PatientMedicationRow.patient_id == p.id)
             )
         )
-        latest_med_audit_at = _as_utc(
+        latest_clinical_audit_at = _as_utc(
             db.scalar(
                 select(func.max(AuditEventRow.occurred_at)).where(
                     AuditEventRow.patient_id == p.id,
-                    AuditEventRow.target_type == "medication",
+                    AuditEventRow.target_type.in_(("medication", "observation", "condition")),
                     AuditEventRow.action.in_(("create", "update", "discontinue", "delete")),
                 )
             )
@@ -272,8 +277,8 @@ def get_dashboard_summary(db: Session, context: AuthorizationContext | None = No
             change_points.append((latest_med_at, "Medication list updated"))
         if latest_med_change_at is not None:
             change_points.append((latest_med_change_at, "Medication status changed"))
-        if latest_med_audit_at is not None:
-            change_points.append((latest_med_audit_at, "Medication record modified or removed"))
+        if latest_clinical_audit_at is not None:
+            change_points.append((latest_clinical_audit_at, "Clinical record modified or removed"))
         if latest_obs_at is not None:
             change_points.append((latest_obs_at, "Clinical observation recorded"))
         if latest_cond_at is not None:
@@ -318,6 +323,7 @@ def get_dashboard_summary(db: Session, context: AuthorizationContext | None = No
         "operational_metrics": {
             "review_status_counts": status_counts,
             "resolution_rate_pct": resolution_rate_pct,
+            "closure_rate_pct": closure_rate_pct,
             "avg_review_hours": avg_review_hours,
             "assigned_to_me": assigned_to_me,
             "unassigned_active": unassigned_active,

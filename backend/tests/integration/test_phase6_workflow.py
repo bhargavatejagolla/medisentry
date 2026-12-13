@@ -253,6 +253,15 @@ def test_phase6_investigation_assignment_workqueue_and_dashboard() -> None:
         assert any(k.startswith(f"{patient_id}::") for k in group_keys)
         assert any(k.startswith(f"{created2['id']}::") for k in group_keys)
 
+        # Grouped pagination paginates by group without splitting clusters and preserves total_groups
+        wq_page1 = workqueue_service.get_workqueue(db, ctx_a, status="active", group_by="patient", limit=1, offset=0)
+        wq_page2 = workqueue_service.get_workqueue(db, ctx_a, status="active", group_by="patient", limit=1, offset=1)
+        assert wq_page1["total_groups"] == 2
+        assert wq_page2["total_groups"] == 2
+        assert len(wq_page1["groups"]) == 1
+        assert len(wq_page2["groups"]) == 1
+        assert wq_page1["groups"][0]["group_key"] != wq_page2["groups"][0]["group_key"]
+
         # Assignable members excludes read-only reviewer without alert.review permission
         assignable = assessment_service.list_assignable_members(db, ctx_a)
         assignable_names = {m["display_name"] for m in assignable}
@@ -334,8 +343,22 @@ def test_reassessment_edge_cases_deletes_status_changes_and_backdated() -> None:
             )
         )
         db.commit()
-        s3 = dashboard_service.get_dashboard_summary(db, ctx_a)
-        assert any(item["patient_id"] == pid2 for item in s3["reassessment_queue"])
+        # Backdated clinical observation (older observed_at) entered TODAY (recorded_at > assessment)
+        # MUST trigger reassessment so newly entered historical data is not missed!
+        db.add(
+            ClinicalObservationRow(
+                organization_id=str(ctx_a.organization_id),
+                patient_id=pid2,
+                observation_type="egfr",
+                value_numeric=24.0,
+                unit="mL/min/1.73m2",
+                observed_at=datetime.now(UTC) - timedelta(days=14),
+                recorded_at=datetime.now(UTC) + timedelta(minutes=5),
+            )
+        )
+        db.commit()
+        s4 = dashboard_service.get_dashboard_summary(db, ctx_a)
+        assert any(item["patient_id"] == pid2 for item in s4["reassessment_queue"])
     finally:
         db.close()
 
