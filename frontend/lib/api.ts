@@ -130,6 +130,17 @@ export const api = {
       body: JSON.stringify(payload),
     }),
 
+  listPatientMedications: (patientId: string) =>
+    req(`/patients/${patientId}/medications`, z.array(z.record(z.unknown()))),
+  createPatientMedication: (patientId: string, payload: Record<string, unknown>) =>
+    req(`/patients/${patientId}/medications`, z.record(z.unknown()), { method: "POST", body: JSON.stringify(payload) }),
+  updatePatientMedication: (patientId: string, medicationId: string, payload: Record<string, unknown>) =>
+    req(`/patients/${patientId}/medications/${medicationId}`, z.record(z.unknown()), { method: "PATCH", body: JSON.stringify(payload) }),
+  discontinuePatientMedication: (patientId: string, medicationId: string, reason: string) =>
+    req(`/patients/${patientId}/medications/${medicationId}/discontinue?reason=${encodeURIComponent(reason)}`, z.record(z.unknown()), { method: "POST" }),
+  getPatientMedicationHistory: (patientId: string, medicationId: string) =>
+    req(`/patients/${patientId}/medications/${medicationId}/history`, z.array(z.record(z.unknown()))),
+
   getPatientClinicalContext: (patientId: string) =>
     req(`/patients/${patientId}/clinical-context`, z.object({
       patient_id: z.string(), allergy_knowledge_status: z.string(),

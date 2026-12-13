@@ -22,6 +22,7 @@ class IssueType(str, Enum):
 class MedStatus(str, Enum):
     ACTIVE = "active"
     DISCONTINUED = "discontinued"
+    ON_HOLD = "on_hold"
     HISTORICAL = "historical"
     UNKNOWN = "unknown"
 

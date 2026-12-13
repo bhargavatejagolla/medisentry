@@ -1,11 +1,12 @@
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import date, datetime
 from typing import TYPE_CHECKING
 
 from sqlalchemy import (
     Boolean,
     CheckConstraint,
+    Date,
     DateTime,
     Float,
     ForeignKey,
@@ -129,6 +130,10 @@ class PatientMedicationRow(UUIDPrimaryKeyMixin, TimestampMixin, Base):
             name="ck_patient_meds_resolution_status",
         ),
         Index("ix_patient_meds_patient_status", "patient_id", "status"),
+        Index("ix_patient_meds_patient_dates", "patient_id", "start_date", "end_date"),
+        CheckConstraint("status IN ('active', 'discontinued', 'on_hold', 'unknown', 'historical')", name="ck_patient_meds_status"),
+        CheckConstraint("medication_kind IN ('prescribed', 'reported', 'administered', 'unknown')", name="ck_patient_meds_kind"),
+        CheckConstraint("verification_status IN ('unknown', 'unconfirmed', 'verified', 'rejected')", name="ck_patient_meds_verification"),
     )
 
     patient_id: Mapped[str] = mapped_column(
@@ -150,6 +155,15 @@ class PatientMedicationRow(UUIDPrimaryKeyMixin, TimestampMixin, Base):
     status: Mapped[str] = mapped_column(String(32), default="unknown", nullable=False)
     source: Mapped[str] = mapped_column(String(32), default="patient", nullable=False)
     verified: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    medication_kind: Mapped[str] = mapped_column(String(32), default="reported", nullable=False)
+    start_date: Mapped[date | None] = mapped_column(Date, nullable=True)
+    end_date: Mapped[date | None] = mapped_column(Date, nullable=True)
+    effective_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    prescribed_by: Mapped[str | None] = mapped_column(GUID(), ForeignKey("profiles.id", ondelete="SET NULL"), nullable=True)
+    recorded_by: Mapped[str | None] = mapped_column(GUID(), ForeignKey("profiles.id", ondelete="SET NULL"), nullable=True)
+    verification_status: Mapped[str] = mapped_column(String(32), default="unknown", nullable=False)
+    discontinued_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    discontinuation_reason: Mapped[str | None] = mapped_column(Text, nullable=True)
 
     resolved_med_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
     resolution_confidence: Mapped[float | None] = mapped_column(Float, nullable=True)
