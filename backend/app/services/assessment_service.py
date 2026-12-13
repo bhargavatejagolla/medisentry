@@ -40,6 +40,7 @@ def _serialize_patient(row: PatientRow) -> dict[str, Any]:
         "weight_kg": row.weight_kg,
         "egfr": row.egfr,
         "pregnant": row.pregnant,
+        "pregnancy_status": row.pregnancy_status,
         "diagnoses": json.loads(row.diagnoses_json),
         "identifiers": [
             {"id": item.id, "type": item.identifier_type, "value": item.identifier_value}
@@ -167,7 +168,8 @@ def create_patient(
         age=_patient_age(dob) if dob else payload.get("age"),
         weight_kg=payload.get("weight_kg"),
         egfr=payload.get("egfr"),
-        pregnant=bool(payload.get("pregnant", False)),
+        pregnant=bool(payload.get("pregnant", False)) or payload.get("pregnancy_status") == "pregnant",
+        pregnancy_status=payload.get("pregnancy_status", "pregnant" if payload.get("pregnant") else "unknown"),
         diagnoses_json=json.dumps(payload.get("diagnoses", [])),
         organization_id=organization_id,
         created_by=actor_id,
@@ -268,6 +270,14 @@ def update_patient(
     row = require_patient_access(db, context, patient_id, "write")
     if row.archived_at is not None:
         raise HTTPException(status_code=409, detail="Archived patient records cannot be edited; restore the record first")
+    if payload.get("allergy_status") == "no_known_allergies":
+        active_allergy = db.scalar(select(PatientAllergyRow.id).where(
+            PatientAllergyRow.patient_id == patient_id,
+            PatientAllergyRow.clinical_status == "active",
+            PatientAllergyRow.verification_status != "refuted",
+        ).limit(1))
+        if active_allergy is not None:
+            raise HTTPException(status_code=409, detail="Resolve or refute active allergy records before marking no known allergies")
     if "display_name" in payload:
         name = str(payload["display_name"] or "").strip()
         if not name:
@@ -284,9 +294,13 @@ def update_patient(
         row.date_of_birth = dob
         if dob:
             row.age = _patient_age(dob)
-    for field in ("age", "weight_kg", "egfr", "pregnant", "allergy_status"):
+    for field in ("age", "weight_kg", "egfr", "pregnant", "pregnancy_status", "allergy_status"):
         if field in payload and not (field == "age" and "date_of_birth" in payload and row.date_of_birth):
             setattr(row, field, payload[field])
+    if payload.get("pregnancy_status") == "pregnant":
+        row.pregnant = True
+    elif payload.get("pregnancy_status") in {"not_pregnant", "not_applicable"}:
+        row.pregnant = False
     from ..audit.service import record_event
     record_event(db, action="update", target_type="patient", target_id=row.id,
         actor_id=str(context.user_id), organization_id=str(context.organization_id),

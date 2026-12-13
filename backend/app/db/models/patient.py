@@ -34,6 +34,10 @@ class PatientRow(UUIDPrimaryKeyMixin, TimestampMixin, Base):
             "allergy_status IN ('unknown', 'no_known_allergies', 'known_allergies')",
             name="ck_patients_allergy_status",
         ),
+        CheckConstraint(
+            "pregnancy_status IN ('unknown', 'pregnant', 'not_pregnant', 'not_applicable')",
+            name="ck_patients_pregnancy_status",
+        ),
         Index("ix_patients_org_created", "organization_id", "created_at"),
         Index("ix_patients_org_display_name", "organization_id", "display_name"),
         Index("ix_patients_org_archived_created", "organization_id", "archived_at", "created_at"),
@@ -53,6 +57,7 @@ class PatientRow(UUIDPrimaryKeyMixin, TimestampMixin, Base):
     weight_kg: Mapped[float | None] = mapped_column(Float, nullable=True)
     egfr: Mapped[float | None] = mapped_column(Float, nullable=True)
     pregnant: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    pregnancy_status: Mapped[str] = mapped_column(String(32), default="unknown", nullable=False)
     diagnoses_json: Mapped[str] = mapped_column(Text, default="[]", nullable=False)
     allergy_status: Mapped[str] = mapped_column(
         String(32), default="unknown", nullable=False
@@ -119,6 +124,9 @@ class PatientConditionRow(UUIDPrimaryKeyMixin, Base):
     patient_id: Mapped[str] = mapped_column(
         GUID(), ForeignKey("patients.id", ondelete="RESTRICT"), nullable=False
     )
+    encounter_id: Mapped[str | None] = mapped_column(
+        GUID(), ForeignKey("patient_encounters.id", ondelete="SET NULL"), nullable=True
+    )
     condition_name: Mapped[str] = mapped_column(String(255), nullable=False)
     code_system: Mapped[str | None] = mapped_column(String(64), nullable=True)
     code: Mapped[str | None] = mapped_column(String(64), nullable=True)
@@ -135,6 +143,10 @@ class PatientConditionRow(UUIDPrimaryKeyMixin, Base):
     onset_at: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True), nullable=True
     )
+    resolved_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    notes: Mapped[str | None] = mapped_column(Text, nullable=True)
     recorded_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),
         default=utcnow,
@@ -160,6 +172,9 @@ class PatientAllergyRow(UUIDPrimaryKeyMixin, Base):
     patient_id: Mapped[str] = mapped_column(
         GUID(), ForeignKey("patients.id", ondelete="RESTRICT"), nullable=False
     )
+    encounter_id: Mapped[str | None] = mapped_column(
+        GUID(), ForeignKey("patient_encounters.id", ondelete="SET NULL"), nullable=True
+    )
     substance: Mapped[str] = mapped_column(String(255), nullable=False)
     reaction: Mapped[str | None] = mapped_column(Text, nullable=True)
     severity: Mapped[str] = mapped_column(String(32), default="unknown", nullable=False)
@@ -173,6 +188,8 @@ class PatientAllergyRow(UUIDPrimaryKeyMixin, Base):
     recorded_by: Mapped[str | None] = mapped_column(
         GUID(), ForeignKey("profiles.id", ondelete="SET NULL"), nullable=True
     )
+    onset_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    notes: Mapped[str | None] = mapped_column(Text, nullable=True)
     recorded_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),
         default=utcnow,
@@ -195,6 +212,9 @@ class ClinicalObservationRow(UUIDPrimaryKeyMixin, Base):
     patient_id: Mapped[str] = mapped_column(
         GUID(), ForeignKey("patients.id", ondelete="RESTRICT"), nullable=False
     )
+    encounter_id: Mapped[str | None] = mapped_column(
+        GUID(), ForeignKey("patient_encounters.id", ondelete="SET NULL"), nullable=True
+    )
     observation_type: Mapped[str] = mapped_column(String(64), nullable=False)
     value_numeric: Mapped[float | None] = mapped_column(Float, nullable=True)
     value_text: Mapped[str | None] = mapped_column(Text, nullable=True)
@@ -212,12 +232,16 @@ class ClinicalObservationRow(UUIDPrimaryKeyMixin, Base):
     recorded_by: Mapped[str | None] = mapped_column(
         GUID(), ForeignKey("profiles.id", ondelete="SET NULL"), nullable=True
     )
+    interpretation: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    verification_status: Mapped[str] = mapped_column(String(32), default="unconfirmed", nullable=False)
+    notes: Mapped[str | None] = mapped_column(Text, nullable=True)
 
     patient: Mapped[PatientRow] = relationship(back_populates="observations")
 
 
 class PatientEncounterRow(UUIDPrimaryKeyMixin, Base):
     __tablename__ = "patient_encounters"
+    __table_args__ = (Index("ix_patient_encounters_patient_started", "patient_id", "started_at"),)
 
     organization_id: Mapped[str] = mapped_column(
         GUID(), ForeignKey("organizations.id", ondelete="RESTRICT"), nullable=False
@@ -234,6 +258,15 @@ class PatientEncounterRow(UUIDPrimaryKeyMixin, Base):
     )
     clinician_id: Mapped[str | None] = mapped_column(
         GUID(), ForeignKey("profiles.id", ondelete="SET NULL"), nullable=True
+    )
+    encounter_status: Mapped[str] = mapped_column(String(32), default="completed", nullable=False)
+    reason: Mapped[str | None] = mapped_column(Text, nullable=True)
+    summary: Mapped[str | None] = mapped_column(Text, nullable=True)
+    recorded_by: Mapped[str | None] = mapped_column(
+        GUID(), ForeignKey("profiles.id", ondelete="SET NULL"), nullable=True
+    )
+    recorded_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utcnow, server_default=func.now(), nullable=False
     )
 
 

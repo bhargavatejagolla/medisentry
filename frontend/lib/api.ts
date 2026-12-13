@@ -130,6 +130,40 @@ export const api = {
       body: JSON.stringify(payload),
     }),
 
+  getPatientClinicalContext: (patientId: string) =>
+    req(`/patients/${patientId}/clinical-context`, z.object({
+      patient_id: z.string(), allergy_knowledge_status: z.string(),
+      conditions: z.array(z.record(z.unknown())), allergies: z.array(z.record(z.unknown())),
+      observations: z.array(z.record(z.unknown())), context_completeness: z.record(z.boolean()),
+    })),
+
+  createPatientCondition: (patientId: string, payload: Record<string, unknown>) =>
+    req(`/patients/${patientId}/conditions`, z.record(z.unknown()), { method: "POST", body: JSON.stringify(payload) }),
+  updatePatientCondition: (patientId: string, conditionId: string, payload: Record<string, unknown>) =>
+    req(`/patients/${patientId}/conditions/${conditionId}`, z.record(z.unknown()), { method: "PATCH", body: JSON.stringify(payload) }),
+  createPatientAllergy: (patientId: string, payload: Record<string, unknown>) =>
+    req(`/patients/${patientId}/allergies`, z.record(z.unknown()), { method: "POST", body: JSON.stringify(payload) }),
+  updatePatientAllergy: (patientId: string, allergyId: string, payload: Record<string, unknown>) =>
+    req(`/patients/${patientId}/allergies/${allergyId}`, z.record(z.unknown()), { method: "PATCH", body: JSON.stringify(payload) }),
+  createPatientObservation: (patientId: string, payload: Record<string, unknown>) =>
+    req(`/patients/${patientId}/observations`, z.record(z.unknown()), { method: "POST", body: JSON.stringify(payload) }),
+
+  getPatientTimeline: (patientId: string) =>
+    req(`/patients/${patientId}/timeline`, z.object({
+      patient_id: z.string(), events: z.array(z.object({
+        id: z.string(), type: z.string(), occurred_at: z.string(), title: z.string(),
+        description: z.string().nullable().optional(), status: z.string().optional(),
+        verification_status: z.string().optional(), source: z.string().optional(),
+      })), total_returned: z.number(), chronology: z.string(),
+    })),
+
+  createPatientEncounter: (patientId: string, payload: Record<string, unknown>) =>
+    req(`/patients/${patientId}/encounters`, z.object({
+      id: z.string(), encounter_type: z.string(), started_at: z.string(), ended_at: z.string().nullable(),
+      clinician_id: z.string().nullable(), encounter_status: z.string(), reason: z.string().nullable(),
+      summary: z.string().nullable(), recorded_by: z.string().nullable(), recorded_at: z.string(),
+    }), { method: "POST", body: JSON.stringify(payload) }),
+
   runAssessment: (patientId: string) =>
     req(`/assessments/patients/${patientId}`, AssessmentSchema, {
       method: "POST",

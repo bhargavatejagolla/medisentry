@@ -92,6 +92,7 @@ export const PatientSchema = z.object({
   weight_kg: z.number().nullable(),
   egfr: z.number().nullable(),
   pregnant: z.boolean(),
+  pregnancy_status: z.enum(["unknown", "pregnant", "not_pregnant", "not_applicable"]).optional(),
   diagnoses: z.array(z.string()),
   medications: z.array(PatientMedicationSchema),
   created_at: z.string().nullable(),

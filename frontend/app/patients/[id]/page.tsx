@@ -10,6 +10,8 @@ import { formatDate } from "@/lib/utils";
 import { DetailSkeleton } from "@/components/feedback/page-skeleton";
 import { ErrorPanel } from "@/components/feedback/error-panel";
 import { PatientDocuments } from "@/components/patient-documents";
+import { PatientClinicalHistory } from "@/components/patient-clinical-history";
+import { PatientContextManager } from "@/components/patient-context-manager";
 import { useToast } from "@/components/feedback/toast-provider";
 import { Badge, Button, Card, CardContent, Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui";
 
@@ -91,7 +93,7 @@ export default function PatientDetailPage() {
           <div className="grid gap-3 sm:grid-cols-3">
             <div><div className="type-small text-[var(--foreground-muted)]">Weight</div><div className="type-data mt-1 text-base">{p.weight_kg != null ? `${p.weight_kg} kg` : "Not recorded"}</div></div>
             <div><div className="type-small text-[var(--foreground-muted)]">Renal function (eGFR)</div><div className="type-data mt-1 text-base">{p.egfr ?? "Not recorded"}</div></div>
-            <div><div className="type-small text-[var(--foreground-muted)]">Pregnancy context</div><div className="type-data mt-1 text-base">{p.pregnant ? "Reported pregnant" : "Not reported"}</div></div>
+            <div><div className="type-small text-[var(--foreground-muted)]">Pregnancy context</div><div className="type-data mt-1 text-base">{p.pregnancy_status?.replaceAll("_", " ") ?? (p.pregnant ? "Pregnant" : "Unknown / not recorded")}</div></div>
           </div>
           <div className="border-t border-[var(--border)] pt-3"><div className="type-small text-[var(--foreground-muted)]">Allergy knowledge state</div><div className="mt-1 text-sm font-medium">{summary?.allergy_status?.replaceAll("_", " ") ?? "Unknown"}</div><p className="type-small mt-1 text-[var(--foreground-muted)]">Unknown allergies must not be interpreted as no known allergies.</p></div>
           <div className="border-t border-[var(--border)] pt-3"><h3 className="type-label mb-2">Diagnoses and conditions</h3>{context?.conditions?.length ? <div className="flex flex-wrap gap-2">{context.conditions.map((condition) => <Badge key={condition.id} variant={condition.status === "active" ? "info" : "neutral"}>{condition.name} · {condition.status}</Badge>)}</div> : <p className="text-sm text-[var(--foreground-muted)]">{p.diagnoses.length ? p.diagnoses.join(", ") : "No structured diagnoses recorded."}</p>}</div>
@@ -114,6 +116,8 @@ export default function PatientDetailPage() {
 
       {context?.observations?.length ? <Card><CardContent className="space-y-3 p-5"><h2 className="type-h2">Recent clinical observations</h2><div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{context.observations.map((observation) => <div key={observation.id} className="rounded-[var(--radius-md)] bg-[var(--surface-raised)] p-3"><div className="type-small text-[var(--foreground-muted)]">{observation.type.replaceAll("_", " ")}</div><div className="type-data mt-1 text-lg font-semibold">{observation.value_numeric ?? observation.value_text ?? "—"} {observation.unit ?? ""}</div><div className="type-small mt-1 text-[var(--foreground-muted)]">{formatDate(observation.observed_at)}</div></div>)}</div></CardContent></Card> : null}
 
+      <PatientContextManager patientId={id!} readOnly={p.status === "archived"} />
+      <PatientClinicalHistory patientId={id!} readOnly={p.status === "archived"} />
       <PatientDocuments patientId={id!} />
       <Card><CardContent className="space-y-3 p-5"><h2 className="type-h2">Assessment history</h2>{history.isLoading && <p className="type-small text-[var(--foreground-muted)]">Loading history…</p>}{history.error && <ErrorPanel error={history.error} title="Unable to load assessment history" onRetry={() => history.refetch()} />}{history.data?.length === 0 && <p className="text-sm text-[var(--foreground-muted)]">No assessments yet. Run a medication safety assessment when sufficient medication information is available.</p>}{history.data?.map((h) => <Link key={h.id} href={`/assessments/${h.id}`} className="flex flex-wrap items-center justify-between gap-2 rounded-[var(--radius-md)] border border-[var(--border)] p-3 transition-colors hover:border-[var(--primary)]"><div><div className="text-sm font-medium">Assessment {h.id.slice(0, 8)}</div><div className="type-small text-[var(--foreground-muted)]">{formatDate(h.created_at)}</div></div><div className="type-data text-xs text-[var(--foreground-muted)]">{h.summary.high} high · {h.summary.moderate} moderate · {h.summary.review_recommended + h.summary.low} lower priority</div></Link>)}</CardContent></Card>
     </div>

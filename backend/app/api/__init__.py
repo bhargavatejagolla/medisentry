@@ -7,11 +7,13 @@ from .dashboard import router as dashboard_router
 from .documents import router as documents_router
 from .audit import router as audit_router
 from .patients import router as patients_router
+from .clinical import router as clinical_router
 from .roles import router as roles_router
 
 router = APIRouter()
 router.include_router(auth_router)
 router.include_router(patients_router)
+router.include_router(clinical_router)
 router.include_router(assessments_router)
 router.include_router(alerts_router)
 router.include_router(dashboard_router)

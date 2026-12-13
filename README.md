@@ -50,3 +50,7 @@ Phase 3 audit and domain architecture documents:
 ## Current implementation
 
 - Phase 3.2–3.3: Patient registration, organization-scoped identity, patient registry, profile aggregate and clinical workspace integration. See `docs/phase-3/PHASE-3.2-3.3-PATIENT-REGISTRY-AND-WORKSPACE.md`.
+
+### Phase 3.4–3.5 — Clinical Context & History
+
+See [`docs/phase-3/PHASE-3.4-3.5-CLINICAL-CONTEXT-AND-HISTORY.md`](docs/phase-3/PHASE-3.4-3.5-CLINICAL-CONTEXT-AND-HISTORY.md) for structured diagnoses, allergies, observations, pregnancy knowledge state, encounter management, clinical timeline APIs, migration 0007 and verification notes.

@@ -32,6 +32,7 @@ class PatientCreateRequest(BaseModel):
     weight_kg: float | None = Field(default=None, gt=0, le=500)
     egfr: float | None = Field(default=None, ge=0, le=250)
     pregnant: bool = False
+    pregnancy_status: Literal["unknown", "pregnant", "not_pregnant", "not_applicable"] = "unknown"
     diagnoses: list[str] = Field(default_factory=list, max_length=100)
     identifiers: list[PatientIdentifierInput] = Field(default_factory=list, max_length=10)
     medications: list[PatientMedicationInput] = Field(default_factory=list, max_length=100)
@@ -47,6 +48,7 @@ class PatientUpdateRequest(BaseModel):
     weight_kg: float | None = Field(default=None, gt=0, le=500)
     egfr: float | None = Field(default=None, ge=0, le=250)
     pregnant: bool | None = None
+    pregnancy_status: Literal["unknown", "pregnant", "not_pregnant", "not_applicable"] | None = None
     allergy_status: Literal["unknown", "no_known_allergies", "known_allergies"] | None = None
 
 
