@@ -56,7 +56,10 @@ def compare_assessments(
     context: AuthorizationContext = Depends(require_permission("assessment.read")),
     db: Session = Depends(get_db),
 ) -> dict[str, Any]:
-    diff = assessment_service.compare_assessments(db, baseline_id, current_id, context)
+    try:
+        diff = assessment_service.compare_assessments(db, baseline_id, current_id, context)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
     if diff is None:
         raise HTTPException(status_code=404, detail="One or both assessments not found")
     return diff

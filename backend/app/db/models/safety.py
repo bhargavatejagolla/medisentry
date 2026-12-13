@@ -11,6 +11,7 @@ from sqlalchemy import (
     Float,
     ForeignKey,
     Index,
+    Integer,
     String,
     Text,
     UniqueConstraint,
@@ -117,6 +118,9 @@ class AlertRow(UUIDPrimaryKeyMixin, Base):
     closed_at: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True), nullable=True
     )
+    version: Mapped[int] = mapped_column(
+        Integer, default=1, server_default="1", nullable=False
+    )
 
     assessment: Mapped[AssessmentRow] = relationship(back_populates="alerts")
     reviews: Mapped[list[AlertReviewRow]] = relationship(back_populates="alert")
@@ -164,7 +168,11 @@ class AlertReviewRow(UUIDPrimaryKeyMixin, Base):
         GUID(), ForeignKey("profiles.id", ondelete="SET NULL"), nullable=True
     )
     decision: Mapped[str] = mapped_column(String(32), nullable=False)
+    previous_status: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    new_status: Mapped[str | None] = mapped_column(String(32), nullable=True)
     reason: Mapped[str | None] = mapped_column(Text, nullable=True)
+    note: Mapped[str | None] = mapped_column(Text, nullable=True)
+    reviewer_role: Mapped[str | None] = mapped_column(String(64), nullable=True)
     occurred_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),
         default=utcnow,

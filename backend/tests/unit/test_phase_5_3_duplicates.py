@@ -130,7 +130,7 @@ def test_total_daily_dose_ceiling_and_assessment_persistence() -> None:
         assert dose_alert["reasoning"]["daily_limit_mg"] == 4000.0
         assert result["summary"]["total_alerts"] == len(result["alerts"])
 
-        ev_rows = list(db.scalars(select(ClinicalEvidenceRow).where(ClinicalEvidenceRow.evidence_type == "duplicate_therapy_analysis")).all())
+        ev_rows = list(db.scalars(select(ClinicalEvidenceRow).where(ClinicalEvidenceRow.evidence_type == "engine_generated_explanation")).all())
         assert len(ev_rows) >= 1
     finally:
         db.close()

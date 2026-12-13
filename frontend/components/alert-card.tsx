@@ -43,14 +43,23 @@ export function AlertCard({
   const [reason, setReason] = useState("");
   const [reasonError, setReasonError] = useState("");
   const [expanded, setExpanded] = useState(false);
-  const [historyItems, setHistoryItems] = useState<Array<{ id: string; decision: string; reason?: string | null; occurred_at?: string | null }> | null>(null);
+  const [historyItems, setHistoryItems] = useState<Array<{
+    id: string;
+    decision: string;
+    previous_status?: string | null;
+    new_status?: string | null;
+    reason?: string | null;
+    note?: string | null;
+    reviewer_role?: string | null;
+    occurred_at?: string | null;
+  }> | null>(null);
   const [historyLoading, setHistoryLoading] = useState(false);
 
   const review = useMutation({
     mutationFn: (payload: {
       action: "acknowledge" | "escalate" | "dismiss" | "resolve" | "reopen";
       reason?: string;
-    }) => api.reviewAlert(alert.id, payload.action, payload.reason),
+    }) => api.reviewAlert(alert.id, payload.action, payload.reason, undefined, alert.version),
     onSuccess: (res) => {
       qc.invalidateQueries({ queryKey: queryKeys.assessments.detail(assessmentId) });
       qc.invalidateQueries({ queryKey: queryKeys.dashboard.summary });
@@ -274,7 +283,12 @@ export function AlertCard({
               <ul className="mt-1 space-y-1">
                 {historyItems.map((h) => (
                   <li key={h.id}>
-                    {h.decision} {h.reason ? `(${h.reason})` : ""} — {h.occurred_at ? new Date(h.occurred_at).toLocaleString() : ""}
+                    <strong>{h.decision}</strong>
+                    {h.previous_status && h.new_status ? ` (${h.previous_status} → ${h.new_status})` : ""}
+                    {h.reviewer_role ? ` · ${h.reviewer_role}` : ""}
+                    {h.reason ? ` · Reason: ${h.reason}` : ""}
+                    {h.note ? ` · Note: ${h.note}` : ""} —{" "}
+                    {h.occurred_at ? new Date(h.occurred_at).toLocaleString() : ""}
                   </li>
                 ))}
               </ul>

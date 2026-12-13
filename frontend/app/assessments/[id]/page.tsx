@@ -9,6 +9,7 @@ import { queryKeys } from "@/lib/query/keys";
 import { AlertCard } from "@/components/alert-card";
 import { MetricCard } from "@/components/metric-card";
 import { PolypharmacyPanel } from "@/components/polypharmacy-panel";
+import { RelationshipGraph } from "@/components/relationship-graph";
 import { DetailSkeleton } from "@/components/feedback/page-skeleton";
 import { ErrorPanel } from "@/components/feedback/error-panel";
 
@@ -174,28 +175,7 @@ export default function AssessmentPage() {
         </div>
       )}
 
-      {a.alerts.length > 0 && (
-        <div className="rounded-[var(--radius-lg)] border border-[var(--border)] bg-[var(--surface)] p-4 text-xs">
-          <div className="font-semibold text-[var(--foreground)]">
-            Supported medication & risk relationships ({a.alerts.length} rule-backed edges)
-          </div>
-          <div className="mt-2.5 flex flex-wrap gap-2">
-            {a.alerts.map((al) => (
-              <div
-                key={`rel-${al.id}`}
-                className="rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--surface-1)] px-3 py-2"
-              >
-                <span className="font-medium text-[var(--foreground)]">
-                  {al.med_names.join(" ↔ ")}
-                </span>{" "}
-                <span className="text-[var(--foreground-muted)]">
-                  — {al.issue_type} ({al.severity}, {al.rule_id})
-                </span>
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
+      <RelationshipGraph alerts={a.alerts} />
 
       {historyQ.data && historyQ.data.filter((h) => h.id !== a.id).length > 0 && (
         <div className="rounded-[var(--radius-lg)] border border-[var(--border)] bg-[var(--surface)] p-4 text-xs">

@@ -157,6 +157,7 @@ export const AlertSchema = z.object({
   reasoning: z.record(z.unknown()),
   review_status: z.string(),
   review_reason: z.string().nullable(),
+  version: z.number().optional(),
   evidence_records: z.array(AlertEvidenceRecordSchema).optional(),
 });
 
@@ -480,8 +481,12 @@ export const AlertReviewHistoryItemSchema = z.object({
   id: z.string(),
   alert_id: z.string(),
   reviewer_id: z.string().nullable().optional(),
+  reviewer_role: z.string().nullable().optional(),
   decision: z.string(),
+  previous_status: z.string().nullable().optional(),
+  new_status: z.string().nullable().optional(),
   reason: z.string().nullable().optional(),
+  note: z.string().nullable().optional(),
   occurred_at: z.string().nullable().optional(),
 });
 

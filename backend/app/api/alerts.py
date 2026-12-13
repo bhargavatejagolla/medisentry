@@ -18,6 +18,7 @@ class AlertReviewRequest(BaseModel):
     action: Literal["acknowledge", "escalate", "dismiss", "resolve", "reopen"]
     reason: str | None = None
     note: str | None = None
+    expected_version: int | None = None
 
 
 @router.post("/{alert_id}/review")
@@ -28,8 +29,16 @@ def review_alert(
 ) -> dict[str, Any]:
     try:
         updated = assessment_service.review_alert(
-            db, alert_id, payload.action, payload.reason, context, note=payload.note
+            db,
+            alert_id,
+            payload.action,
+            payload.reason,
+            context,
+            note=payload.note,
+            expected_version=payload.expected_version,
         )
+    except assessment_service.ReviewConflictError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     if updated is None:

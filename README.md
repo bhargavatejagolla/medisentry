@@ -68,6 +68,14 @@ See `docs/phase-3/PHASE-3.6-3.7-MEDICATION-MANAGEMENT-AND-PROVENANCE.md` for the
 - [Phase 4.0–4.1 Medication Intelligence Audit & Canonical Catalogue Architecture](docs/phase-4/PHASE-4.0-4.1-MEDICATION-INTELLIGENCE-ARCHITECTURE.md)
 - Migration `0010_medication_catalogue` adds version provenance, typed medication concepts, ingredient composition, manufacturers, product metadata and versioned external identifiers.
 
+## Phase 5 — Clinical Intelligence & Safety Platform
+
+- [Phase 5 Audit](docs/phase-5/PHASE_5_AUDIT.md) and [Phase 5-A Foundation Audit](docs/phase-5/PHASE_5A_FOUNDATION_AUDIT.md)
+- Migrations `0016_clinical_evidence_ddi` and `0017_review_history_and_rls` add governed clinical sources, evidence registry, versioned rules, DDI rules, alert optimistic-concurrency versioning, structured append-only review history, and PostgreSQL RLS policies.
+- Unified deterministic orchestrator (`backend/app/clinical/engine/orchestrator.py`) executes context (`context.py`), ingredient-aware DDI (`interactions.py`), duplicate therapy & daily dose ceilings (`duplicates.py`), renal/dose safety (`renal.py`), patient-context contraindications (`contraindications.py`), polypharmacy & monitoring (`polypharmacy.py`), and 6-dimension prioritization (`prioritizer.py`).
+- Clinician UI includes `/safety` (Interaction, Duplicate & Renal Safety Workspace + Governed Evidence Explorer) and `/assessments/[id]` (immutable context & polypharmacy snapshots, interactive `RelationshipGraph`, assessment comparison, and structured alert review timeline).
+- **Important limitation:** Built-in demonstration rules and curated product-layer rules require formal clinical governance/approval before production clinical deployment; passing automated tests does not constitute independent clinical validation.
+
 ## Official HC-04 Pipeline & Submission Reproduction
 
 The isolated competition pipeline lives in `backend/app/h4/` and reads the official reference tables from `dataset/new/H4_Medication_Safety_Checker/data/` without using any training labels at inference time.

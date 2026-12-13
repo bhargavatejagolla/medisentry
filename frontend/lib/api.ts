@@ -240,7 +240,8 @@ export const api = {
     alertId: string,
     action: "acknowledge" | "escalate" | "dismiss" | "resolve" | "reopen",
     reason?: string,
-    note?: string
+    note?: string,
+    expectedVersion?: number
   ) =>
     req(
       `/alerts/${alertId}/review`,
@@ -249,11 +250,17 @@ export const api = {
         previous_status: z.string().optional(),
         review_status: z.string(),
         review_reason: z.string().nullable(),
+        version: z.number().optional(),
         reviewed_at: z.string().nullable(),
       }),
       {
         method: "POST",
-        body: JSON.stringify({ action, reason, note }),
+        body: JSON.stringify({
+          action,
+          reason,
+          note,
+          expected_version: expectedVersion,
+        }),
       }
     ),
 

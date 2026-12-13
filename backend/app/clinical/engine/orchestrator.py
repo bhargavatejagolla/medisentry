@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import UTC, datetime
+from time import perf_counter
 
 from sqlalchemy.orm import Session
 
@@ -38,6 +39,8 @@ class ClinicalOrchestrationResult:
     unified_findings: list[UnifiedClinicalFinding]
     traces: list[RuleExecutionTrace]
     executed_at: str
+    is_incomplete: bool = False
+    incomplete_reasons: tuple[str, ...] = ()
 
 
 def run_clinical_orchestration(
@@ -53,11 +56,204 @@ def run_clinical_orchestration(
 
     context = build_clinical_patient_context(db, patient_row, reference_time=now)
     expanded = expand_patient_medications(db, med_rows, catalogue_version_id=catalogue_version_id)
+    active_expanded = [m for m in expanded if m.status not in ("discontinued", "historical")]
 
-    interactions = evaluate_ingredient_interactions(db, expanded)
-    duplicates = evaluate_duplicate_therapies(db, expanded, med_rows=med_rows)
-    renal = evaluate_renal_dose_safety(context, expanded, med_rows=med_rows)
-    contraindications = evaluate_patient_contraindications(context, expanded, med_rows=med_rows)
+    unified: list[UnifiedClinicalFinding] = []
+    traces: list[RuleExecutionTrace] = []
+    incomplete_reasons: list[str] = []
+
+    # 1. Interactions
+    interactions: list[InteractionFinding] = []
+    t0 = perf_counter()
+    try:
+        if len(active_expanded) < 2:
+            traces.append(
+                RuleExecutionTrace(
+                    rule_code="EVALUATOR-INTERACTIONS",
+                    rule_version="5.2.0",
+                    catalogue_version_id=catalogue_version_id,
+                    evidence_ids=(),
+                    triggered=False,
+                    executed_at=now,
+                    domain="interaction",
+                    outcome="skipped",
+                    required_inputs=("active_medications>=2",),
+                    duration_ms=round((perf_counter() - t0) * 1000, 3),
+                    skipped_reason="Fewer than 2 active medications to evaluate pairwise interactions.",
+                )
+            )
+        else:
+            interactions = evaluate_ingredient_interactions(db, expanded)
+            dur = round((perf_counter() - t0) * 1000, 3)
+            if not interactions:
+                traces.append(
+                    RuleExecutionTrace(
+                        rule_code="EVALUATOR-INTERACTIONS",
+                        rule_version="5.2.0",
+                        catalogue_version_id=catalogue_version_id,
+                        evidence_ids=(),
+                        triggered=False,
+                        executed_at=now,
+                        domain="interaction",
+                        outcome="not_triggered",
+                        required_inputs=("active_medications>=2", "approved_evidence"),
+                        duration_ms=dur,
+                    )
+                )
+    except Exception as exc:
+        incomplete_reasons.append(f"interaction_evaluator_failed: {exc}")
+        traces.append(
+            RuleExecutionTrace(
+                rule_code="EVALUATOR-INTERACTIONS",
+                rule_version="5.2.0",
+                catalogue_version_id=catalogue_version_id,
+                evidence_ids=(),
+                triggered=False,
+                executed_at=now,
+                domain="interaction",
+                outcome="failed",
+                required_inputs=("active_medications>=2",),
+                duration_ms=round((perf_counter() - t0) * 1000, 3),
+                error_message=str(exc),
+            )
+        )
+
+    # 2. Duplicates
+    duplicates: list[DuplicateTherapyFinding] = []
+    t0 = perf_counter()
+    try:
+        if len(active_expanded) < 2:
+            traces.append(
+                RuleExecutionTrace(
+                    rule_code="EVALUATOR-DUPLICATES",
+                    rule_version="5.3.0",
+                    catalogue_version_id=catalogue_version_id,
+                    evidence_ids=(),
+                    triggered=False,
+                    executed_at=now,
+                    domain="duplicate",
+                    outcome="skipped",
+                    required_inputs=("active_medications>=2",),
+                    duration_ms=round((perf_counter() - t0) * 1000, 3),
+                    skipped_reason="Fewer than 2 active medications to evaluate duplicates.",
+                )
+            )
+        else:
+            duplicates = evaluate_duplicate_therapies(db, expanded, med_rows=med_rows)
+            dur = round((perf_counter() - t0) * 1000, 3)
+            if not duplicates:
+                traces.append(
+                    RuleExecutionTrace(
+                        rule_code="EVALUATOR-DUPLICATES",
+                        rule_version="5.3.0",
+                        catalogue_version_id=catalogue_version_id,
+                        evidence_ids=(),
+                        triggered=False,
+                        executed_at=now,
+                        domain="duplicate",
+                        outcome="not_triggered",
+                        required_inputs=("active_medications>=2",),
+                        duration_ms=dur,
+                    )
+                )
+    except Exception as exc:
+        incomplete_reasons.append(f"duplicate_evaluator_failed: {exc}")
+        traces.append(
+            RuleExecutionTrace(
+                rule_code="EVALUATOR-DUPLICATES",
+                rule_version="5.3.0",
+                catalogue_version_id=catalogue_version_id,
+                evidence_ids=(),
+                triggered=False,
+                executed_at=now,
+                domain="duplicate",
+                outcome="failed",
+                required_inputs=("active_medications>=2",),
+                duration_ms=round((perf_counter() - t0) * 1000, 3),
+                error_message=str(exc),
+            )
+        )
+
+    # 3. Renal
+    renal: list[RenalDoseFinding] = []
+    t0 = perf_counter()
+    try:
+        renal = evaluate_renal_dose_safety(context, expanded, med_rows=med_rows)
+        dur = round((perf_counter() - t0) * 1000, 3)
+        if not renal:
+            traces.append(
+                RuleExecutionTrace(
+                    rule_code="EVALUATOR-RENAL",
+                    rule_version="5.5.0",
+                    catalogue_version_id=catalogue_version_id,
+                    evidence_ids=(),
+                    triggered=False,
+                    executed_at=now,
+                    domain="renal",
+                    outcome="not_triggered",
+                    required_inputs=("active_medications", "egfr"),
+                    duration_ms=dur,
+                )
+            )
+    except Exception as exc:
+        incomplete_reasons.append(f"renal_evaluator_failed: {exc}")
+        traces.append(
+            RuleExecutionTrace(
+                rule_code="EVALUATOR-RENAL",
+                rule_version="5.5.0",
+                catalogue_version_id=catalogue_version_id,
+                evidence_ids=(),
+                triggered=False,
+                executed_at=now,
+                domain="renal",
+                outcome="failed",
+                required_inputs=("active_medications", "egfr"),
+                duration_ms=round((perf_counter() - t0) * 1000, 3),
+                error_message=str(exc),
+            )
+        )
+
+    # 4. Contraindications (allergy, pregnancy, age/weight, condition)
+    contraindications: list[UnifiedClinicalFinding] = []
+    t0 = perf_counter()
+    try:
+        contraindications = evaluate_patient_contraindications(context, expanded, med_rows=med_rows)
+        dur = round((perf_counter() - t0) * 1000, 3)
+        if not contraindications:
+            traces.append(
+                RuleExecutionTrace(
+                    rule_code="EVALUATOR-CONTRAINDICATIONS",
+                    rule_version="5.6.0",
+                    catalogue_version_id=catalogue_version_id,
+                    evidence_ids=(),
+                    triggered=False,
+                    executed_at=now,
+                    domain="contraindication",
+                    outcome="not_triggered",
+                    required_inputs=("allergies", "pregnancy_status", "age", "active_diagnoses"),
+                    duration_ms=dur,
+                )
+            )
+    except Exception as exc:
+        incomplete_reasons.append(f"contraindication_evaluator_failed: {exc}")
+        traces.append(
+            RuleExecutionTrace(
+                rule_code="EVALUATOR-CONTRAINDICATIONS",
+                rule_version="5.6.0",
+                catalogue_version_id=catalogue_version_id,
+                evidence_ids=(),
+                triggered=False,
+                executed_at=now,
+                domain="contraindication",
+                outcome="failed",
+                required_inputs=("allergies", "pregnancy_status", "age", "active_diagnoses"),
+                duration_ms=round((perf_counter() - t0) * 1000, 3),
+                error_message=str(exc),
+            )
+        )
+
+    # 5. Polypharmacy
+    t0 = perf_counter()
     polypharmacy = build_polypharmacy_intelligence(
         context,
         expanded,
@@ -65,9 +261,20 @@ def run_clinical_orchestration(
         duplicates=duplicates,
         contraindications=contraindications,
     )
-
-    unified: list[UnifiedClinicalFinding] = []
-    traces: list[RuleExecutionTrace] = []
+    traces.append(
+        RuleExecutionTrace(
+            rule_code="EVALUATOR-POLYPHARMACY",
+            rule_version="5.7.0",
+            catalogue_version_id=catalogue_version_id,
+            evidence_ids=(),
+            triggered=polypharmacy.is_polypharmacy,
+            executed_at=now,
+            domain="polypharmacy",
+            outcome="triggered" if polypharmacy.is_polypharmacy else "not_triggered",
+            required_inputs=("active_medications", "age"),
+            duration_ms=round((perf_counter() - t0) * 1000, 3),
+        )
+    )
 
     for f in interactions:
         fid = f"DDI:{f.rule_code}:{'+'.join(f.involved_medication_ids)}"
@@ -224,4 +431,6 @@ def run_clinical_orchestration(
         unified_findings=prioritized,
         traces=traces,
         executed_at=now.isoformat(),
+        is_incomplete=bool(incomplete_reasons),
+        incomplete_reasons=tuple(incomplete_reasons),
     )

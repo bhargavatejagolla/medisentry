@@ -137,7 +137,7 @@ def test_renal_assessment_persistence_and_api_endpoint() -> None:
         renal_alerts = [a for a in result["alerts"] if a["issue_type"] == "renal"]
         assert any(a["rule_id"] == "RENAL-METFORMIN-LT30" for a in renal_alerts)
         assert result["summary"]["total_alerts"] == len(result["alerts"])
-        ev_rows = list(db.scalars(select(ClinicalEvidenceRow).where(ClinicalEvidenceRow.evidence_type == "renal_dose_analysis")).all())
+        ev_rows = list(db.scalars(select(ClinicalEvidenceRow).where(ClinicalEvidenceRow.evidence_type == "engine_generated_explanation")).all())
         assert len(ev_rows) >= 1
 
         def override_db():

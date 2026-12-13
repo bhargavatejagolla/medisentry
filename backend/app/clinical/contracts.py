@@ -207,4 +207,8 @@ class RuleExecutionTrace:
     triggered: bool
     executed_at: datetime
     domain: str = "clinical"
+    outcome: str = "triggered"  # triggered | not_triggered | skipped | failed
+    required_inputs: tuple[str, ...] = ()
+    duration_ms: float = 0.0
     skipped_reason: str | None = None
+    error_message: str | None = None

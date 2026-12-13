@@ -4,10 +4,11 @@ import json
 from datetime import UTC, date, datetime
 from functools import lru_cache
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 from uuid import UUID
 
-from sqlalchemy import func, or_, select, text
+from sqlalchemy import func, or_, select, text, update
+from sqlalchemy.engine import CursorResult
 from sqlalchemy.orm import Session, selectinload
 
 from ..authorization.permissions import AuthorizationContext
@@ -85,6 +86,7 @@ def _serialize_alert(row: AlertRow) -> dict[str, Any]:
         "reasoning": json.loads(row.reasoning_json),
         "review_status": row.review_status,
         "review_reason": row.review_reason,
+        "version": getattr(row, "version", 1),
         "evidence_records": [
             {
                 "id": ev.id,
@@ -574,7 +576,9 @@ def run_and_persist_assessment(
         (a.issue_type.value, a.rule_id, frozenset(n.lower() for n in a.med_names))
         for a in result.alerts
     }
+    med_rows_by_id = {str(m.id): m for m in patient_row.medications if m.id}
     for exp in expanded:
+        src_med = med_rows_by_id.get(exp.patient_medication_id or "")
         db.add(
             AssessmentMedicationSnapshotRow(
                 assessment_id=assessment_row.id,
@@ -590,6 +594,9 @@ def run_and_persist_assessment(
                         "product_id": exp.product_id,
                         "resolution_method": exp.resolution_method,
                         "is_ambiguous": exp.is_ambiguous,
+                        "strength": src_med.strength if src_med else None,
+                        "dose": src_med.dose if src_med else None,
+                        "frequency": src_med.frequency if src_med else None,
                         "rule_versions": sorted({f.rule_version for f in orch.unified_findings}),
                     }
                 ),
@@ -655,35 +662,33 @@ def run_and_persist_assessment(
                     ClinicalEvidenceRow(
                         assessment_id=assessment_row.id,
                         alert_id=alert_row.id,
-                        evidence_type="governed_ddi_evidence",
+                        evidence_type="governed_clinical_evidence",
                         source_name=ev.source_name,
                         source_version=uf.rule_version,
                         locator=ev.locator,
                         summary_text=ev.summary_text,
                         payload_json=json.dumps(
                             {
+                                "evidence_id": ev.evidence_id,
                                 "evidence_code": ev.evidence_code,
                                 "evidence_quality": ev.evidence_quality,
+                                "review_status": ev.review_status,
                                 "limitations": ev.limitations,
                             }
                         ),
                     )
                 )
         else:
-            ev_type_map = {
-                "duplicate": "duplicate_therapy_analysis",
-                "renal": "renal_dose_analysis",
-            }
             db.add(
                 ClinicalEvidenceRow(
                     assessment_id=assessment_row.id,
                     alert_id=alert_row.id,
-                    evidence_type=ev_type_map.get(uf.domain, f"{uf.domain}_analysis"),
-                    source_name=f"MediSentry {uf.domain.replace('_', ' ').title()} Engine",
+                    evidence_type="engine_generated_explanation",
+                    source_name=f"MediSentry {uf.domain.replace('_', ' ').title()} Engine (Internal Rule Explanation)",
                     source_version=uf.rule_version,
                     locator=uf.rule_code,
                     summary_text=uf.explanation,
-                    payload_json=json.dumps(uf.metadata),
+                    payload_json=json.dumps({"internal_explanation_only": True, **uf.metadata}),
                 )
             )
 
@@ -713,6 +718,20 @@ def run_and_persist_assessment(
         "disclaimer": orch.polypharmacy_report.disclaimer,
     }
     s_dict["rule_traces_count"] = len(orch.traces)
+    s_dict["assessment_completeness"] = "partial_incomplete" if orch.is_incomplete else "complete"
+    s_dict["incomplete_reasons"] = list(orch.incomplete_reasons)
+    if orch.is_incomplete:
+        assessment_row.no_issue_statement = (
+            "Assessment incomplete due to partial evaluator failure; cannot establish absence of medication safety risks."
+        )
+    s_dict["rule_versions"] = sorted({t.rule_version for t in orch.traces})
+    s_dict["evidence_versions"] = sorted(
+        {
+            ev.evidence_code
+            for f in orch.unified_findings
+            for ev in f.evidence_records
+        }
+    )
     s_dict["clinical_context"] = {
         "demographics": {
             "age": clinical_ctx.demographics.age,
@@ -722,7 +741,35 @@ def run_and_persist_assessment(
             "pregnancy_status": clinical_ctx.demographics.pregnancy_status,
         },
         "allergy_status": clinical_ctx.allergy_status,
+        "allergies": [
+            {
+                "substance": al.substance,
+                "reaction": al.reaction,
+                "severity": al.severity,
+                "clinical_status": al.clinical_status,
+                "verification_status": al.verification_status,
+            }
+            for al in (*clinical_ctx.active_allergies, *clinical_ctx.inactive_or_unconfirmed_allergies)
+        ],
         "active_diagnoses": [d.condition_name for d in clinical_ctx.active_diagnoses],
+        "conditions": [
+            {
+                "condition_name": d.condition_name,
+                "clinical_status": d.clinical_status,
+                "verification_status": d.verification_status,
+            }
+            for d in (*clinical_ctx.active_diagnoses, *clinical_ctx.inactive_or_resolved_diagnoses)
+        ],
+        "observations": [
+            {
+                "observation_type": o.observation_type,
+                "value_numeric": o.value_numeric,
+                "unit": o.unit,
+                "observed_at": o.observed_at,
+                "is_stale": o.is_stale,
+            }
+            for o in clinical_ctx.observations
+        ],
         "data_quality": {
             "missing_context": list(clinical_ctx.data_quality.missing_context),
             "stale_observations": list(clinical_ctx.data_quality.stale_observations),
@@ -778,12 +825,24 @@ def get_patient_history(db: Session, patient_id: str, context: AuthorizationCont
     ]
 
 
+class ReviewConflictError(ValueError):
+    """Raised when an alert review collides with a concurrent update."""
+
+
 _ACTION_STATUS = {
     "acknowledge": "acknowledged",
     "escalate": "escalated",
     "dismiss": "dismissed",
     "resolve": "resolved",
     "reopen": "open",
+}
+
+_ALLOWED_TRANSITIONS: dict[str, set[str]] = {
+    "open": {"acknowledge", "escalate", "dismiss", "resolve"},
+    "acknowledged": {"escalate", "resolve", "dismiss", "reopen"},
+    "escalated": {"acknowledge", "resolve", "dismiss", "reopen"},
+    "resolved": {"reopen"},
+    "dismissed": {"reopen"},
 }
 
 
@@ -795,6 +854,7 @@ def review_alert(
     context: AuthorizationContext | None = None,
     *,
     note: str | None = None,
+    expected_version: int | None = None,
 ) -> dict[str, Any] | None:
     stmt = select(AlertRow).where(AlertRow.id == alert_id)
     if context is not None:
@@ -803,7 +863,7 @@ def review_alert(
             PatientRow, PatientRow.id == AssessmentRow.patient_id
         ).where(
             PatientRow.organization_id == str(context.organization_id),
-            patient_access_exists(context, PatientRow.id, "read"),
+            patient_access_exists(context, PatientRow.id, "write"),
         )
     row = db.scalar(stmt)
     if row is None:
@@ -811,28 +871,52 @@ def review_alert(
     status = _ACTION_STATUS.get(action)
     if status is None:
         raise ValueError(f"Unsupported review action: {action}")
+    prev_status = row.review_status
+    allowed = _ALLOWED_TRANSITIONS.get(prev_status, set())
+    if action not in allowed:
+        raise ValueError(
+            f"Invalid review transition: cannot '{action}' an alert in state '{prev_status}'."
+        )
     if action == "dismiss" and not (reason and reason.strip()):
         raise ValueError("Reason is required when dismissing an alert.")
 
-    prev_status = row.review_status
+    current_version = getattr(row, "version", 1)
+    if expected_version is not None and current_version != expected_version:
+        raise ReviewConflictError(
+            f"Alert was modified concurrently (expected version {expected_version}, current {current_version})."
+        )
+
     clean_reason = reason.strip() if reason and reason.strip() else None
     clean_note = note.strip() if note and note.strip() else None
-    combined_reason = (
-        f"{clean_reason} | Note: {clean_note}"
-        if (clean_reason and clean_note)
-        else (clean_reason or clean_note)
-    )
+    now = datetime.now(UTC)
 
-    row.review_status = status
-    row.review_reason = combined_reason
-    row.reviewed_at = datetime.now(UTC)
+    res = db.execute(
+        update(AlertRow)
+        .where(AlertRow.id == row.id, AlertRow.version == current_version)
+        .values(
+            review_status=status,
+            review_reason=clean_reason or clean_note,
+            reviewed_by=str(context.user_id) if context is not None else None,
+            reviewed_at=now,
+            closed_at=now if status in ("resolved", "dismissed") else None,
+            version=current_version + 1,
+        )
+    )
+    if cast(CursorResult[Any], res).rowcount == 0:
+        raise ReviewConflictError("Alert was modified concurrently by another reviewer.")
+
+    reviewer_role = ",".join(sorted(context.role_keys)) if (context is not None and context.role_keys) else None
     if context is not None:
         db.add(AlertReviewRow(
             alert_id=row.id,
             reviewer_id=str(context.user_id),
             decision=action,
-            reason=combined_reason,
-            occurred_at=row.reviewed_at,
+            previous_status=prev_status,
+            new_status=status,
+            reason=clean_reason,
+            note=clean_note,
+            reviewer_role=reviewer_role,
+            occurred_at=now,
         ))
         db.add(AuditEventRow(
             organization_id=str(context.organization_id),
@@ -848,9 +932,11 @@ def review_alert(
                     "new_status": status,
                     "reason": clean_reason,
                     "note": clean_note,
+                    "reviewer_role": reviewer_role,
                     "assessment_id": row.assessment_id,
                     "rule_id": row.rule_id,
                     "reference_version": row.reference_version,
+                    "version": current_version + 1,
                 }
             ),
         ))
@@ -865,6 +951,7 @@ def review_alert(
         "previous_status": prev_status,
         "review_status": row.review_status,
         "review_reason": row.review_reason,
+        "version": row.version,
         "reviewed_at": row.reviewed_at.isoformat() if row.reviewed_at else None,
     }
 
@@ -898,8 +985,12 @@ def get_alert_review_history(
             "id": r.id,
             "alert_id": r.alert_id,
             "reviewer_id": r.reviewer_id,
+            "reviewer_role": r.reviewer_role,
             "decision": r.decision,
+            "previous_status": r.previous_status,
+            "new_status": r.new_status,
             "reason": r.reason,
+            "note": r.note,
             "occurred_at": r.occurred_at.isoformat() if r.occurred_at else None,
         }
         for r in reviews
@@ -947,20 +1038,52 @@ def compare_assessments(
     curr = get_assessment(db, current_id, context)
     if base is None or curr is None:
         return None
+    if base["patient_id"] != curr["patient_id"]:
+        raise ValueError("Cannot compare assessments belonging to different patients.")
 
-    def _sig(a: dict[str, Any]) -> tuple[str, str, tuple[str, ...]]:
-        return (
-            str(a.get("issue_type")),
-            str(a.get("rule_id")),
-            tuple(sorted(str(n).lower() for n in a.get("med_names", []))),
-        )
+    def _index_alerts(alerts: list[dict[str, Any]]) -> dict[tuple[Any, ...], dict[str, Any]]:
+        counts: dict[tuple[Any, ...], int] = {}
+        indexed: dict[tuple[Any, ...], dict[str, Any]] = {}
+        for a in alerts:
+            med_ids = tuple(sorted(str(x) for x in a.get("med_ids", [])))
+            med_names = tuple(sorted(str(n).lower() for n in a.get("med_names", [])))
+            base_sig = (str(a.get("issue_type")), str(a.get("rule_id")), med_ids or med_names)
+            occ = counts.get(base_sig, 0)
+            counts[base_sig] = occ + 1
+            indexed[(*base_sig, occ)] = a
+        return indexed
 
-    base_map = {_sig(a): a for a in base["alerts"]}
-    curr_map = {_sig(a): a for a in curr["alerts"]}
+    base_map = _index_alerts(base["alerts"])
+    curr_map = _index_alerts(curr["alerts"])
 
     new_findings = [a for k, a in curr_map.items() if k not in base_map]
     resolved_findings = [a for k, a in base_map.items() if k not in curr_map]
-    persistent_findings = [a for k, a in curr_map.items() if k in base_map]
+    persistent_findings: list[dict[str, Any]] = []
+    changed_findings: list[dict[str, Any]] = []
+    for k, curr_a in curr_map.items():
+        if k not in base_map:
+            continue
+        base_a = base_map[k]
+        persistent_findings.append(curr_a)
+        if (
+            base_a.get("severity") != curr_a.get("severity")
+            or base_a.get("uncertainty") != curr_a.get("uncertainty")
+            or base_a.get("reference_version") != curr_a.get("reference_version")
+        ):
+            changed_findings.append(
+                {
+                    "rule_id": curr_a.get("rule_id"),
+                    "med_names": curr_a.get("med_names"),
+                    "previous_severity": base_a.get("severity"),
+                    "current_severity": curr_a.get("severity"),
+                    "previous_version": base_a.get("reference_version"),
+                    "current_version": curr_a.get("reference_version"),
+                    "previous_uncertainty": base_a.get("uncertainty"),
+                    "current_uncertainty": curr_a.get("uncertainty"),
+                }
+            )
+
+    uncertain_findings = [a for a in curr["alerts"] if a.get("uncertainty")]
 
     base_snaps = {
         s.original_name.strip().lower()
@@ -982,6 +1105,14 @@ def compare_assessments(
         "new_findings": new_findings,
         "resolved_findings": resolved_findings,
         "persistent_findings": persistent_findings,
+        "changed_findings": changed_findings,
+        "uncertain_findings": uncertain_findings,
+        "version_changes": {
+            "baseline_rule_versions": base["summary"].get("rule_versions", []),
+            "current_rule_versions": curr["summary"].get("rule_versions", []),
+            "baseline_evidence_versions": base["summary"].get("evidence_versions", []),
+            "current_evidence_versions": curr["summary"].get("evidence_versions", []),
+        },
         "medications_added": sorted(curr_snaps - base_snaps),
         "medications_removed": sorted(base_snaps - curr_snaps),
     }
