@@ -51,6 +51,7 @@ def _to_evidence_spec(row: ClinicalEvidenceRegistryRow) -> ClinicalEvidenceSpec:
         limitations=row.limitations,
         effective_date=row.effective_date,
         review_status=row.review_status,
+        source_version=row.source.publication_version if row.source else None,
     )
 
 

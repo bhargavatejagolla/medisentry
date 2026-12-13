@@ -86,6 +86,30 @@ export default function AssessmentPage() {
         {a.disclaimer}
       </div>
 
+      {a.assessment_completeness === "partial_incomplete" && (
+        <div
+          role="alert"
+          className="rounded-[var(--radius-lg)] border border-[var(--danger)] bg-[var(--surface)] p-4 text-xs"
+        >
+          <div className="font-semibold text-[var(--danger)]">
+            Incomplete Assessment Warning — Not All Safety Evaluators Completed
+          </div>
+          <p className="mt-1 text-[var(--foreground-muted)]">
+            One or more safety evaluators failed during this assessment. Do not interpret missing alerts as absence of clinical risk.
+          </p>
+          {a.failed_evaluators && a.failed_evaluators.length > 0 && (
+            <ul className="mt-2 list-disc pl-4 text-[var(--foreground-muted)]">
+              {a.failed_evaluators.map((fe) => (
+                <li key={fe.rule_code}>
+                  <strong className="text-[var(--foreground)]">{fe.domain}</strong> ({fe.rule_code})
+                  {fe.error ? `: ${fe.error}` : ""}
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      )}
+
       {a.clinical_context && (
         <div className="rounded-[var(--radius-lg)] border border-[var(--border)] bg-[var(--surface)] p-4 text-xs">
           <div className="font-semibold text-[var(--foreground)]">
@@ -200,24 +224,31 @@ export default function AssessmentPage() {
             </select>
           </div>
           {compareQ.data && (
-            <div className="mt-3 grid grid-cols-1 gap-2 text-[var(--foreground-muted)] md:grid-cols-3">
-              <div className="rounded-[var(--radius-sm)] border border-[var(--border)] bg-[var(--surface-1)] p-2.5">
-                <strong className="text-[var(--foreground)]">New findings:</strong>{" "}
-                {compareQ.data.new_findings.length}
-                {compareQ.data.medications_added.length > 0 && (
-                  <div className="mt-1">Meds added: {compareQ.data.medications_added.join(", ")}</div>
-                )}
-              </div>
-              <div className="rounded-[var(--radius-sm)] border border-[var(--border)] bg-[var(--surface-1)] p-2.5">
-                <strong className="text-[var(--foreground)]">Resolved findings:</strong>{" "}
-                {compareQ.data.resolved_findings.length}
-                {compareQ.data.medications_removed.length > 0 && (
-                  <div className="mt-1">Meds removed: {compareQ.data.medications_removed.join(", ")}</div>
-                )}
-              </div>
-              <div className="rounded-[var(--radius-sm)] border border-[var(--border)] bg-[var(--surface-1)] p-2.5">
-                <strong className="text-[var(--foreground)]">Persistent findings:</strong>{" "}
-                {compareQ.data.persistent_findings.length}
+            <div className="mt-3 space-y-2">
+              {compareQ.data.is_incomplete_comparison && (
+                <div className="rounded-[var(--radius-sm)] border border-[var(--danger)] bg-[var(--surface-1)] p-2.5 text-[var(--danger)]">
+                  Warning: At least one compared assessment is incomplete ({compareQ.data.baseline_completeness} vs {compareQ.data.current_completeness}); missing findings may reflect failed evaluators rather than resolved risks.
+                </div>
+              )}
+              <div className="grid grid-cols-1 gap-2 text-[var(--foreground-muted)] md:grid-cols-3">
+                <div className="rounded-[var(--radius-sm)] border border-[var(--border)] bg-[var(--surface-1)] p-2.5">
+                  <strong className="text-[var(--foreground)]">New findings:</strong>{" "}
+                  {compareQ.data.new_findings.length}
+                  {compareQ.data.medications_added.length > 0 && (
+                    <div className="mt-1">Meds added: {compareQ.data.medications_added.join(", ")}</div>
+                  )}
+                </div>
+                <div className="rounded-[var(--radius-sm)] border border-[var(--border)] bg-[var(--surface-1)] p-2.5">
+                  <strong className="text-[var(--foreground)]">Resolved findings:</strong>{" "}
+                  {compareQ.data.resolved_findings.length}
+                  {compareQ.data.medications_removed.length > 0 && (
+                    <div className="mt-1">Meds removed: {compareQ.data.medications_removed.join(", ")}</div>
+                  )}
+                </div>
+                <div className="rounded-[var(--radius-sm)] border border-[var(--border)] bg-[var(--surface-1)] p-2.5">
+                  <strong className="text-[var(--foreground)]">Persistent findings:</strong>{" "}
+                  {compareQ.data.persistent_findings.length}
+                </div>
               </div>
             </div>
           )}
@@ -229,7 +260,9 @@ export default function AssessmentPage() {
         {a.alerts.length === 0 ? (
           <div className="rounded-[var(--radius-lg)] border border-[var(--border)] bg-[var(--surface)] p-8 text-center">
             <div className="text-sm text-[var(--foreground)]">
-              {a.no_issue_statement}
+              {a.assessment_completeness === "partial_incomplete"
+                ? "Assessment incomplete — required safety evaluators did not finish; no safe-state claim can be made."
+                : a.no_issue_statement}
             </div>
           </div>
         ) : (

@@ -110,6 +110,9 @@ def _serialize_assessment(row: AssessmentRow) -> dict[str, Any]:
         "reference_version": row.reference_version,
         "summary": summary_obj,
         "clinical_context": summary_obj.get("clinical_context"),
+        "assessment_completeness": summary_obj.get("assessment_completeness", "complete"),
+        "incomplete_reasons": summary_obj.get("incomplete_reasons", []),
+        "failed_evaluators": summary_obj.get("failed_evaluators", []),
         "unresolved_medications": json.loads(row.unresolved_json),
         "polypharmacy_review": (
             json.loads(row.polypharmacy_json) if row.polypharmacy_json else None
@@ -584,20 +587,33 @@ def run_and_persist_assessment(
                 assessment_id=assessment_row.id,
                 patient_medication_id=exp.patient_medication_id,
                 original_name=exp.original_name,
-                resolved_med_id=exp.product_id or exp.concept_id,
+                resolved_med_id=exp.product_id or exp.concept_id or (src_med.resolved_med_id if src_med else None),
                 match_confidence=exp.identity_confidence,
                 status=exp.status,
                 snapshot_json=json.dumps(
                     {
+                        "patient_medication_id": exp.patient_medication_id,
+                        "original_name": exp.original_name,
+                        "normalized_name": src_med.normalized_name if src_med else None,
                         "ingredients": list(exp.ingredients),
                         "concept_id": exp.concept_id,
                         "product_id": exp.product_id,
+                        "resolved_med_id": exp.product_id or exp.concept_id or (src_med.resolved_med_id if src_med else None),
                         "resolution_method": exp.resolution_method,
+                        "resolution_confidence": exp.identity_confidence,
                         "is_ambiguous": exp.is_ambiguous,
                         "strength": src_med.strength if src_med else None,
                         "dose": src_med.dose if src_med else None,
                         "frequency": src_med.frequency if src_med else None,
-                        "rule_versions": sorted({f.rule_version for f in orch.unified_findings}),
+                        "route": src_med.route if src_med else None,
+                        "source": src_med.source if src_med else None,
+                        "verification_status": src_med.verification_status if src_med else None,
+                        "medication_kind": src_med.medication_kind if src_med else None,
+                        "status": exp.status,
+                        "start_date": src_med.start_date.isoformat() if (src_med and src_med.start_date) else None,
+                        "end_date": src_med.end_date.isoformat() if (src_med and src_med.end_date) else None,
+                        "discontinued_at": src_med.discontinued_at.isoformat() if (src_med and src_med.discontinued_at) else None,
+                        "discontinuation_reason": src_med.discontinuation_reason if src_med else None,
                     }
                 ),
             )
@@ -720,16 +736,45 @@ def run_and_persist_assessment(
     s_dict["rule_traces_count"] = len(orch.traces)
     s_dict["assessment_completeness"] = "partial_incomplete" if orch.is_incomplete else "complete"
     s_dict["incomplete_reasons"] = list(orch.incomplete_reasons)
+    s_dict["failed_evaluators"] = [
+        {"rule_code": t.rule_code, "domain": t.domain, "error": t.error_message}
+        for t in orch.traces
+        if t.outcome == "failed"
+    ]
     if orch.is_incomplete:
         assessment_row.no_issue_statement = (
             "Assessment incomplete due to partial evaluator failure; cannot establish absence of medication safety risks."
         )
+    s_dict["rule_manifest"] = {t.rule_code: t.rule_version for t in orch.traces}
     s_dict["rule_versions"] = sorted({t.rule_version for t in orch.traces})
+    evidence_manifest: list[dict[str, Any]] = []
+    seen_ev_pairs: set[tuple[str, str]] = set()
+    for uf in orch.unified_findings:
+        for ev in uf.evidence_records:
+            ev_key = (uf.rule_code, ev.evidence_id)
+            if ev_key in seen_ev_pairs:
+                continue
+            seen_ev_pairs.add(ev_key)
+            evidence_manifest.append(
+                {
+                    "evidence_id": ev.evidence_id,
+                    "evidence_code": ev.evidence_code,
+                    "source_id": ev.source_id,
+                    "source_name": ev.source_name,
+                    "source_version": ev.source_version,
+                    "locator": ev.locator,
+                    "review_status": ev.review_status,
+                    "evidence_quality": ev.evidence_quality,
+                    "rule_id": uf.rule_code,
+                    "rule_version": uf.rule_version,
+                    "limitations": ev.limitations,
+                }
+            )
+    s_dict["evidence_manifest"] = evidence_manifest
     s_dict["evidence_versions"] = sorted(
         {
-            ev.evidence_code
-            for f in orch.unified_findings
-            for ev in f.evidence_records
+            f"{m['source_name']}@{m['source_version'] or 'unversioned'}"
+            for m in evidence_manifest
         }
     )
     s_dict["clinical_context"] = {
@@ -1041,49 +1086,73 @@ def compare_assessments(
     if base["patient_id"] != curr["patient_id"]:
         raise ValueError("Cannot compare assessments belonging to different patients.")
 
-    def _index_alerts(alerts: list[dict[str, Any]]) -> dict[tuple[Any, ...], dict[str, Any]]:
-        counts: dict[tuple[Any, ...], int] = {}
-        indexed: dict[tuple[Any, ...], dict[str, Any]] = {}
+    def _base_sig(a: dict[str, Any]) -> tuple[Any, ...]:
+        med_ids = tuple(sorted(str(x) for x in a.get("med_ids", [])))
+        med_names = tuple(sorted(str(n).lower() for n in a.get("med_names", [])))
+        reasoning = a.get("reasoning") or {}
+        ingredients = tuple(sorted(str(x).lower() for x in reasoning.get("ingredients", [])))
+        ctx_tag = str(
+            reasoning.get("matched_diagnosis")
+            or reasoning.get("allergy_substance")
+            or reasoning.get("renal_category")
+            or reasoning.get("duplicate_category")
+            or ""
+        )
+        return (str(a.get("issue_type")), str(a.get("rule_id")), med_ids or med_names, ingredients, ctx_tag)
+
+    def _group_alerts(alerts: list[dict[str, Any]]) -> dict[tuple[Any, ...], list[dict[str, Any]]]:
+        grouped: dict[tuple[Any, ...], list[dict[str, Any]]] = {}
         for a in alerts:
-            med_ids = tuple(sorted(str(x) for x in a.get("med_ids", [])))
-            med_names = tuple(sorted(str(n).lower() for n in a.get("med_names", [])))
-            base_sig = (str(a.get("issue_type")), str(a.get("rule_id")), med_ids or med_names)
-            occ = counts.get(base_sig, 0)
-            counts[base_sig] = occ + 1
-            indexed[(*base_sig, occ)] = a
-        return indexed
+            grouped.setdefault(_base_sig(a), []).append(a)
+        return grouped
 
-    base_map = _index_alerts(base["alerts"])
-    curr_map = _index_alerts(curr["alerts"])
+    base_groups = _group_alerts(base["alerts"])
+    curr_groups = _group_alerts(curr["alerts"])
 
-    new_findings = [a for k, a in curr_map.items() if k not in base_map]
-    resolved_findings = [a for k, a in base_map.items() if k not in curr_map]
+    new_findings: list[dict[str, Any]] = []
+    resolved_findings: list[dict[str, Any]] = []
     persistent_findings: list[dict[str, Any]] = []
     changed_findings: list[dict[str, Any]] = []
-    for k, curr_a in curr_map.items():
-        if k not in base_map:
-            continue
-        base_a = base_map[k]
-        persistent_findings.append(curr_a)
-        if (
-            base_a.get("severity") != curr_a.get("severity")
-            or base_a.get("uncertainty") != curr_a.get("uncertainty")
-            or base_a.get("reference_version") != curr_a.get("reference_version")
-        ):
-            changed_findings.append(
-                {
-                    "rule_id": curr_a.get("rule_id"),
-                    "med_names": curr_a.get("med_names"),
-                    "previous_severity": base_a.get("severity"),
-                    "current_severity": curr_a.get("severity"),
-                    "previous_version": base_a.get("reference_version"),
-                    "current_version": curr_a.get("reference_version"),
-                    "previous_uncertainty": base_a.get("uncertainty"),
-                    "current_uncertainty": curr_a.get("uncertainty"),
-                }
-            )
+    ambiguous_uncertain: list[dict[str, Any]] = []
 
-    uncertain_findings = [a for a in curr["alerts"] if a.get("uncertainty")]
+    for sig in sorted(set(base_groups.keys()) | set(curr_groups.keys()), key=str):
+        b_list = base_groups.get(sig, [])
+        c_list = curr_groups.get(sig, [])
+        if not b_list:
+            new_findings.extend(c_list)
+        elif not c_list:
+            resolved_findings.extend(b_list)
+        elif len(b_list) == 1 and len(c_list) == 1:
+            base_a, curr_a = b_list[0], c_list[0]
+            persistent_findings.append(curr_a)
+            if (
+                base_a.get("severity") != curr_a.get("severity")
+                or base_a.get("uncertainty") != curr_a.get("uncertainty")
+                or base_a.get("reference_version") != curr_a.get("reference_version")
+                or len(base_a.get("evidence_records", [])) != len(curr_a.get("evidence_records", []))
+            ):
+                changed_findings.append(
+                    {
+                        "rule_id": curr_a.get("rule_id"),
+                        "med_names": curr_a.get("med_names"),
+                        "previous_severity": base_a.get("severity"),
+                        "current_severity": curr_a.get("severity"),
+                        "previous_version": base_a.get("reference_version"),
+                        "current_version": curr_a.get("reference_version"),
+                        "previous_uncertainty": base_a.get("uncertainty"),
+                        "current_uncertainty": curr_a.get("uncertainty"),
+                    }
+                )
+        else:
+            # Multiplicity mismatch or multiple same-signature findings: classify reliably as uncertain
+            paired = min(len(b_list), len(c_list))
+            persistent_findings.extend(c_list[:paired])
+            ambiguous_uncertain.extend(c_list[paired:])
+            ambiguous_uncertain.extend(b_list[paired:])
+
+    uncertain_findings = list(ambiguous_uncertain) + [
+        a for a in curr["alerts"] if a.get("uncertainty") and a not in ambiguous_uncertain
+    ]
 
     base_snaps = {
         s.original_name.strip().lower()
@@ -1098,10 +1167,16 @@ def compare_assessments(
         ).all()
     }
 
+    base_comp = base["summary"].get("assessment_completeness", "complete")
+    curr_comp = curr["summary"].get("assessment_completeness", "complete")
+
     return {
         "baseline_id": baseline_id,
         "current_id": current_id,
         "patient_id": curr["patient_id"],
+        "is_incomplete_comparison": base_comp != "complete" or curr_comp != "complete",
+        "baseline_completeness": base_comp,
+        "current_completeness": curr_comp,
         "new_findings": new_findings,
         "resolved_findings": resolved_findings,
         "persistent_findings": persistent_findings,

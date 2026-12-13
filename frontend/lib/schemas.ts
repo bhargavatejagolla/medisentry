@@ -211,6 +211,17 @@ export const AssessmentSchema = z.object({
   reference_version: z.string(),
   summary: AssessmentSummarySchema,
   clinical_context: ClinicalContextSnapshotSchema.nullable().optional(),
+  assessment_completeness: z.string().optional(),
+  incomplete_reasons: z.array(z.string()).optional(),
+  failed_evaluators: z
+    .array(
+      z.object({
+        rule_code: z.string(),
+        domain: z.string(),
+        error: z.string().nullable().optional(),
+      })
+    )
+    .optional(),
   unresolved_medications: z.array(z.unknown()),
   polypharmacy_review: PolypharmacyReviewSchema.nullable().optional(),
   created_at: z.string().nullable(),
@@ -494,6 +505,9 @@ export const AssessmentComparisonSchema = z.object({
   baseline_id: z.string(),
   current_id: z.string(),
   patient_id: z.string(),
+  is_incomplete_comparison: z.boolean().optional(),
+  baseline_completeness: z.string().optional(),
+  current_completeness: z.string().optional(),
   new_findings: z.array(AlertSchema),
   resolved_findings: z.array(AlertSchema),
   persistent_findings: z.array(AlertSchema),

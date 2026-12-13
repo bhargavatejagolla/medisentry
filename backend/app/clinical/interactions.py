@@ -181,6 +181,7 @@ def _load_approved_rule_evidence(db: Session, rule_ids: list[str]) -> dict[str, 
                 limitations=ev.limitations,
                 effective_date=ev.effective_date,
                 review_status=ev.review_status,
+                source_version=ev.source.publication_version if ev.source else None,
             )
         )
     return out

@@ -1,5 +1,8 @@
 from __future__ import annotations
 
+import json
+from datetime import UTC, datetime
+
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine, select
 from sqlalchemy.orm import Session, sessionmaker
@@ -20,8 +23,17 @@ from app.db.models.identity import (
     RoleRow,
 )
 from app.db.models.medication import PatientMedicationRow
-from app.db.models.patient import PatientAllergyRow, PatientRow
-from app.db.models.safety import ClinicalEvidenceRow
+from app.db.models.patient import (
+    ClinicalObservationRow,
+    PatientAllergyRow,
+    PatientConditionRow,
+    PatientRow,
+)
+from app.db.models.safety import (
+    AlertRow,
+    AssessmentMedicationSnapshotRow,
+    ClinicalEvidenceRow,
+)
 from app.db.session import get_db
 from app.main import app
 from app.services.assessment_service import get_assessment, run_and_persist_assessment
@@ -145,6 +157,80 @@ def test_review_transitions_write_access_concurrency_and_cross_patient_compare()
         assert item["reason"] == "Held metformin"
         assert item["note"] == "Discussed with patient"
         assert item["reviewer_role"] == "clinician"
+
+        # Whitespace-only dismissal reason must fail 422 after reopen
+        assert client.post(f"/alerts/{alert_id}/review", headers=headers, json={"action": "reopen", "expected_version": 2}).status_code == 200
+        assert client.post(f"/alerts/{alert_id}/review", headers=headers, json={"action": "dismiss", "reason": "   ", "expected_version": 3}).status_code == 422
+
+        # Org member without access to p1 cannot read review history
+        no_access_user = ProfileRow(display_name="Dr. NoAccess", status="active")
+        db.add(no_access_user)
+        db.flush()
+        db.add(OrganizationMembershipRow(organization_id=org.id, user_id=no_access_user.id, role_id=role.id, status="active"))
+        db.commit()
+        active_user["id"] = str(no_access_user.id)
+        assert client.get(f"/alerts/{alert_id}/reviews", headers=headers).status_code == 404
+    finally:
+        app.dependency_overrides.clear()
+        db.close()
+
+
+def test_atomic_rollback_on_audit_failure(monkeypatch) -> None:
+    factory = _mem_session_factory()
+    db = factory()
+    try:
+        org = OrganizationRow(slug="clinic-atom", name="Clinic Atom")
+        user = ProfileRow(display_name="Dr. Atom", status="active")
+        role = RoleRow(name="clinician", description="Clinician")
+        p_rev = PermissionRow(code="alert.review", description="Review alerts")
+        db.add_all([org, user, role, p_rev])
+        db.flush()
+        db.add(RolePermissionRow(role_id=role.id, permission_id=p_rev.id))
+        db.add(OrganizationMembershipRow(organization_id=org.id, user_id=user.id, role_id=role.id, status="active"))
+        patient = PatientRow(organization_id=org.id, display_name="Atom Patient", age=70, egfr=22.0, pregnancy_status="not_pregnant", allergy_status="no_known_allergies")
+        db.add(patient)
+        db.flush()
+        db.add(PatientAccessRow(organization_id=org.id, patient_id=patient.id, user_id=user.id, access_level="write"))
+        db.add(PatientMedicationRow(patient_id=patient.id, original_name="Metformin 500mg", normalized_name="metformin", status="active"))
+        db.commit()
+
+        a1 = run_and_persist_assessment(db, str(patient.id))
+        assert a1 is not None
+        alert_id = a1["alerts"][0]["id"]
+
+        def override_db():
+            s = factory()
+            try:
+                yield s
+            finally:
+                s.close()
+
+        def override_user():
+            return AuthenticatedUser(id=str(user.id), email="atom@example.com", role="authenticated")
+
+        app.dependency_overrides[get_db] = override_db
+        app.dependency_overrides[get_current_user] = override_user
+
+        import app.services.assessment_service as svc_mod
+
+        def _fail_audit(*_args, **_kwargs):
+            raise RuntimeError("simulated audit write failure")
+
+        monkeypatch.setattr(svc_mod, "AuditEventRow", _fail_audit)
+        client = TestClient(app, raise_server_exceptions=False)
+        res = client.post(
+            f"/alerts/{alert_id}/review",
+            headers={"X-Organization-Id": str(org.id)},
+            json={"action": "acknowledge", "expected_version": 1},
+        )
+        assert res.status_code == 500
+
+        # Alert status and version must NOT have changed (atomic rollback)
+        db.expire_all()
+        alert_row = db.get(AlertRow, alert_id)
+        assert alert_row is not None
+        assert alert_row.review_status == "open"
+        assert alert_row.version == 1
     finally:
         app.dependency_overrides.clear()
         db.close()
@@ -159,8 +245,11 @@ def test_snapshot_immutability_evidence_distinction_and_partial_failure_traces(m
         patient = PatientRow(organization_id=org.id, display_name="Snap Patient", age=68, weight_kg=64.0, egfr=28.0, pregnancy_status="not_pregnant", allergy_status="known_allergies")
         db.add(patient)
         db.flush()
-        db.add(PatientAllergyRow(organization_id=org.id, patient_id=patient.id, substance="penicillin", severity="severe", clinical_status="active", verification_status="confirmed"))
-        db.add(PatientMedicationRow(patient_id=patient.id, original_name="Metformin 500mg", normalized_name="metformin", status="active"))
+        al = PatientAllergyRow(organization_id=org.id, patient_id=patient.id, substance="penicillin", reaction="anaphylaxis", severity="severe", clinical_status="active", verification_status="confirmed")
+        cond = PatientConditionRow(organization_id=org.id, patient_id=patient.id, condition_name="CKD Stage 4", clinical_status="active", verification_status="confirmed")
+        obs = ClinicalObservationRow(organization_id=org.id, patient_id=patient.id, observation_type="egfr", value_numeric=28.0, unit="mL/min/1.73m2", observed_at=datetime(2026, 12, 1, 10, 0, tzinfo=UTC))
+        med = PatientMedicationRow(patient_id=patient.id, original_name="Metformin 500mg", normalized_name="metformin", strength="500 mg", dose="500 mg", frequency="BD", route="oral", source="clinician", status="active")
+        db.add_all([al, cond, obs, med])
         db.commit()
 
         # Run initial assessment -> 1 med so interactions/duplicates traces are "skipped"
@@ -168,11 +257,25 @@ def test_snapshot_immutability_evidence_distinction_and_partial_failure_traces(m
         outcomes = {t.domain: t.outcome for t in orch_ok.traces}
         assert outcomes["interaction"] == "skipped"
         assert outcomes["duplicate"] == "skipped"
+        assert outcomes["context"] == "triggered"
+        assert outcomes["medication_expansion"] == "triggered"
+        assert outcomes["prioritizer"] == "triggered"
 
         persisted = run_and_persist_assessment(db, str(patient.id))
         assert persisted is not None
-        assert persisted["summary"]["assessment_completeness"] == "complete"
-        assert persisted["clinical_context"]["allergies"][0]["substance"] == "penicillin"
+        assert persisted["assessment_completeness"] == "complete"
+        assert persisted["summary"]["rule_manifest"]["EVALUATOR-RENAL"] == "5.5.0"
+        assert persisted["clinical_context"]["allergies"][0]["reaction"] == "anaphylaxis"
+        assert persisted["clinical_context"]["conditions"][0]["condition_name"] == "CKD Stage 4"
+        assert persisted["clinical_context"]["observations"][0]["value_numeric"] == 28.0
+
+        snap_row = db.scalar(select(AssessmentMedicationSnapshotRow).where(AssessmentMedicationSnapshotRow.assessment_id == persisted["id"]))
+        assert snap_row is not None
+        snap_data = json.loads(snap_row.snapshot_json)
+        assert snap_data["route"] == "oral"
+        assert snap_data["source"] == "clinician"
+        assert snap_data["dose"] == "500 mg"
+        assert snap_data["frequency"] == "BD"
 
         # Engine-generated explanation must NOT be labelled governed_clinical_evidence
         ev_types = {
@@ -181,21 +284,43 @@ def test_snapshot_immutability_evidence_distinction_and_partial_failure_traces(m
         }
         assert "engine_generated_explanation" in ev_types
 
-        # Mutate live patient eGFR -> historical assessment snapshot must remain immutable!
+        # Mutate live patient eGFR, med, allergy, condition, and observation -> historical snapshot remains immutable!
         patient.egfr = 90.0
+        med.dose = "1000 mg"
+        med.route = "iv"
+        med.frequency = "OD"
+        al.reaction = "mild rash"
+        al.verification_status = "refuted"
+        cond.clinical_status = "resolved"
+        obs.value_numeric = 90.0
         db.commit()
+
         reloaded = get_assessment(db, persisted["id"])
         assert reloaded is not None
         assert reloaded["clinical_context"]["demographics"]["egfr"] == 28.0
+        assert reloaded["clinical_context"]["allergies"][0]["reaction"] == "anaphylaxis"
+        assert reloaded["clinical_context"]["conditions"][0]["clinical_status"] == "active"
+        assert reloaded["clinical_context"]["observations"][0]["value_numeric"] == 28.0
+        reloaded_snap = json.loads(
+            db.scalar(select(AssessmentMedicationSnapshotRow).where(AssessmentMedicationSnapshotRow.assessment_id == persisted["id"])).snapshot_json  # type: ignore[union-attr]
+        )
+        assert reloaded_snap["dose"] == "500 mg"
+        assert reloaded_snap["route"] == "oral"
 
-        # Simulate partial evaluator failure -> assessment must be marked partial_incomplete
+        # Simulate failures in context builder, polypharmacy, and prioritizer -> partial_incomplete + sanitized reasons
         def _boom(*_args, **_kwargs):
-            raise RuntimeError("simulated renal failure")
+            raise RuntimeError("sensitive internal traceback detail")
 
         monkeypatch.setattr(orch_mod, "evaluate_renal_dose_safety", _boom)
+        monkeypatch.setattr(orch_mod, "build_polypharmacy_intelligence", _boom)
+        monkeypatch.setattr(orch_mod, "prioritize_clinical_findings", _boom)
         partial = run_and_persist_assessment(db, str(patient.id))
         assert partial is not None
-        assert partial["summary"]["assessment_completeness"] == "partial_incomplete"
+        assert partial["assessment_completeness"] == "partial_incomplete"
+        assert "renal_evaluator_failed" in partial["incomplete_reasons"]
+        assert "polypharmacy_evaluator_failed" in partial["incomplete_reasons"]
+        assert "prioritizer_failed" in partial["incomplete_reasons"]
+        assert "sensitive internal traceback" not in json.dumps(partial)
         assert "incomplete" in partial["no_issue_statement"].lower()
     finally:
         db.close()

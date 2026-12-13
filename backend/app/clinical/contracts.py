@@ -31,6 +31,7 @@ class ClinicalEvidenceSpec:
     limitations: str
     effective_date: date | None
     review_status: str
+    source_version: str | None = None
 
 
 @dataclass(frozen=True, slots=True)
