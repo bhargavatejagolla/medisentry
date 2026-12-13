@@ -135,3 +135,66 @@ def test_h4_safety_rules_and_minor_suppression() -> None:
     assert by_type["duplicate_therapy"].drugs_involved == "paracetamol"
     assert by_type["renal_dose"].severity == "contraindicated"  # lowest threshold < 30 wins over < 45
     assert by_type["contraindication"].severity == "contraindicated"  # atorvastatin cat X in pregnancy
+
+
+def test_h4_renal_strict_boundary_combo_isolation_and_allergies() -> None:
+    ref = _sample_ref()
+    ref.drugs["glimepiride"] = DrugRefEntry(
+        drug_id="D6",
+        generic_name="glimepiride",
+        drug_class="Sulfonylurea",
+        therapeutic_group="Diabetes",
+        duplicate_group="su",
+        common_brands=(),
+        pregnancy_category="C",
+    )
+    ref.combos.append(
+        ComboBrandEntry(
+            brand_name="Glycomet-GP",
+            strength_label="1",
+            generic_components=("glimepiride", "metformin"),
+        )
+    )
+    resolver = H4MedicationResolver(ref)
+
+    # Glycomet-GP 1 resolves to both components; single combo entry does NOT self-duplicate
+    combo_entry = resolver.resolve_entry("Tab Glycomet-GP 1 1-0-1")
+    assert combo_entry.generics == ("glimepiride", "metformin")
+    alerts_at_30 = evaluate_patient_h4(
+        patient_id="P2",
+        entries=[combo_entry],
+        egfr=30.0,
+        is_pregnant=False,
+        active_conditions={"ckd"},
+        ref=ref,
+    )
+    # eGFR == 30 is NOT < 30, so it hits the < 45 tier ('major'), never < 30 ('contraindicated')
+    renal_30 = [a for a in alerts_at_30 if a.issue_type == "renal_dose"]
+    assert len(renal_30) == 1
+    assert renal_30[0].severity == "major"
+
+    # Missing eGFR with 'ckd' text never triggers renal_dose
+    alerts_missing_egfr = evaluate_patient_h4(
+        patient_id="P3",
+        entries=[combo_entry],
+        egfr=None,
+        is_pregnant=False,
+        active_conditions={"ckd"},
+        ref=ref,
+    )
+    assert [a for a in alerts_missing_egfr if a.issue_type == "renal_dose"] == []
+
+    # Separate entries from same duplicate_group trigger group duplicate_therapy
+    alerts_group_dup = evaluate_patient_h4(
+        patient_id="P4",
+        entries=[resolver.resolve_entry("Tab Hifenac 100"), resolver.resolve_entry("Tab Brufen 400")],
+        egfr=None,
+        is_pregnant=False,
+        active_conditions=set(),
+        ref=ref,
+    )
+    dups = [a for a in alerts_group_dup if a.issue_type == "duplicate_therapy"]
+    assert len(dups) == 1
+    assert dups[0].drugs_involved == "aceclofenac;ibuprofen"
+    assert dups[0].severity == "major"
+

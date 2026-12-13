@@ -66,4 +66,24 @@ See `docs/phase-3/PHASE-3.6-3.7-MEDICATION-MANAGEMENT-AND-PROVENANCE.md` for the
 ## Phase 4 — Medication Intelligence
 
 - [Phase 4.0–4.1 Medication Intelligence Audit & Canonical Catalogue Architecture](docs/phase-4/PHASE-4.0-4.1-MEDICATION-INTELLIGENCE-ARCHITECTURE.md)
-- Migration `0010_medication_catalogue` adds version provenance, typed medication concepts, ingredient composition, manufacturers, product metadata and versioned external identifiers. The CSV-based evaluator resolver remains in place until the later catalogue ingestion/resolver integration subphases.
+- Migration `0010_medication_catalogue` adds version provenance, typed medication concepts, ingredient composition, manufacturers, product metadata and versioned external identifiers.
+
+## Official HC-04 Pipeline & Submission Reproduction
+
+The isolated competition pipeline lives in `backend/app/h4/` and reads the official reference tables from `dataset/new/H4_Medication_Safety_Checker/data/` without using any training labels at inference time.
+
+```powershell
+# 1. Run on training split & score with the official evaluator
+backend\.venv\Scripts\python.exe backend\scripts\run_h4.py --split train --out submission_train
+backend\.venv\Scripts\python.exe dataset\new\H4_Medication_Safety_Checker\evaluate.py --submission submission_train\H4_predictions.csv --truth dataset\new\H4_Medication_Safety_Checker\data\train_labels.csv --out score.json
+
+# 2. Generate official test submission (writes submission/H4_predictions.csv & submission/H4_resolution.csv)
+backend\.venv\Scripts\python.exe backend\scripts\run_h4.py --split test --out submission
+
+# 3. Run strict typecheck & test suite
+cd backend
+.venv\Scripts\python.exe -m mypy app
+.venv\Scripts\python.exe -m pytest -q
+```
+
+**Clinical Safety Notice:** MediSentry is a clinician-assisting decision support tool ("clinician decides"). An empty alert list means no issue was found in what was seen—never that a medication list is safe, as lists may be incomplete.
