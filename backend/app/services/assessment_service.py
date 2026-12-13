@@ -11,6 +11,7 @@ from sqlalchemy import func, or_, select, text
 from sqlalchemy.orm import Session, selectinload
 
 from ..authorization.permissions import AuthorizationContext
+from ..clinical.duplicates import evaluate_duplicate_therapies
 from ..clinical.interactions import evaluate_ingredient_interactions, expand_patient_medications
 from ..db.models import (AlertReviewRow, AlertRow, AssessmentMedicationSnapshotRow, AssessmentRow, AuditEventRow, ClinicalEvidenceRow, ClinicalObservationRow, MedicationReconciliationSessionRow, PatientAccessRow, PatientAllergyRow, PatientCareTeamRow, PatientConditionRow, PatientEncounterRow, PatientIdentifierRow, PatientMedicationRow, PatientRow)
 from ..domain.enums import MedSource, MedStatus
@@ -563,13 +564,19 @@ def run_and_persist_assessment(
         )
         db.add(alert_row)
 
-    # Phase 5.1-5.2: Evaluate governed ingredient-level interactions and persist ClinicalEvidenceRow + snapshots
+    # Phase 5.1-5.3: Evaluate governed ingredient-level interactions and advanced duplicate therapies
     expanded = expand_patient_medications(db, list(patient_row.medications))
     gov_findings = evaluate_ingredient_interactions(db, expanded)
+    dup_findings = evaluate_duplicate_therapies(db, expanded, med_rows=list(patient_row.medications))
     existing_rule_pairs = {
         (a.rule_id, frozenset(n.lower() for n in a.med_names))
         for a in result.alerts
         if a.issue_type.value == "interaction"
+    }
+    existing_dup_pairs = {
+        (a.rule_id, frozenset(n.lower() for n in a.med_names))
+        for a in result.alerts
+        if a.issue_type.value == "duplicate"
     }
     for exp in expanded:
         db.add(
@@ -647,6 +654,73 @@ def run_and_persist_assessment(
                     ),
                 )
             )
+
+    for dup in dup_findings:
+        pair_key = frozenset(n.lower() for n in dup.involved_medication_names)
+        dedup_key = (dup.rule_code, pair_key)
+        if dedup_key in existing_dup_pairs:
+            continue
+        existing_dup_pairs.add(dedup_key)
+        dup_score = 85.0 if dup.severity == "high" else (55.0 if dup.severity == "moderate" else 30.0)
+        dup_title = (
+            f"Duplicate ingredient: {dup.shared_ingredient.title()}"
+            if dup.shared_ingredient
+            else f"Therapeutic class candidate: {(dup.shared_class or 'same class').replace('_', ' ').title()}"
+        )
+        if dup.duplicate_category == "total_daily_dose_review" and dup.shared_ingredient:
+            dup_title = f"Total daily dose review: {dup.shared_ingredient.title()}"
+
+        dup_alert = AlertRow(
+            assessment_id=assessment_row.id,
+            issue_type="duplicate",
+            severity=dup.severity,
+            rule_id=dup.rule_code,
+            reference_version=dup.rule_version,
+            med_ids_json=json.dumps(list(dup.involved_medication_ids)),
+            med_names_json=json.dumps(list(dup.involved_medication_names)),
+            match_confidences_json=json.dumps([dup.identity_confidence]),
+            uncertainty=dup.uncertainty,
+            patient_context_json=json.dumps({"age": patient_row.age, "egfr": patient_row.egfr, "pregnant": patient_row.pregnant}),
+            suggested_action=dup.suggested_action,
+            limitations=dup.limitations,
+            score=dup_score,
+            title=dup_title,
+            reasoning_json=json.dumps(
+                {
+                    "summary": dup.explanation,
+                    "duplicate_category": dup.duplicate_category,
+                    "shared_ingredient": dup.shared_ingredient,
+                    "shared_class": dup.shared_class,
+                    "strengths_detected": list(dup.strengths_detected),
+                    "prescribers": list(dup.prescribers),
+                    "sources": list(dup.sources),
+                    "is_intentional_combination_candidate": dup.is_intentional_combination_candidate,
+                    "intentional_rationale": dup.intentional_rationale,
+                    "estimated_total_daily_mg": dup.estimated_total_daily_mg,
+                    "daily_limit_mg": dup.daily_limit_mg,
+                }
+            ),
+        )
+        db.add(dup_alert)
+        db.flush()
+        db.add(
+            ClinicalEvidenceRow(
+                assessment_id=assessment_row.id,
+                alert_id=dup_alert.id,
+                evidence_type="duplicate_therapy_analysis",
+                source_name="MediSentry Duplicate Therapy Engine",
+                source_version=dup.rule_version,
+                locator=dup.rule_code,
+                summary_text=dup.explanation,
+                payload_json=json.dumps(
+                    {
+                        "duplicate_category": dup.duplicate_category,
+                        "shared_ingredient": dup.shared_ingredient,
+                        "shared_class": dup.shared_class,
+                    }
+                ),
+            )
+        )
 
     db.flush()
     persisted_alerts = list(db.scalars(select(AlertRow).where(AlertRow.assessment_id == assessment_row.id)).all())

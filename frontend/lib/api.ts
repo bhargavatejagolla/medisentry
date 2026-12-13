@@ -11,6 +11,7 @@ import {
   ClinicalEvidenceSchema,
   ClinicalSourceSchema,
   DashboardSummarySchema,
+  DuplicateEvaluationResponseSchema,
   IdentityReviewSchema,
   InteractionEvaluationResponseSchema,
   PatientCreate,
@@ -363,6 +364,18 @@ export const api = {
     catalogueVersionId?: string | null
   ) =>
     req(`/clinical/interactions/evaluate`, InteractionEvaluationResponseSchema, {
+      method: "POST",
+      body: JSON.stringify({
+        medications,
+        catalogue_version_id: catalogueVersionId ?? null,
+      }),
+    }),
+
+  evaluateDuplicates: (
+    medications: Array<{ name: string; ingredients?: string[] }>,
+    catalogueVersionId?: string | null
+  ) =>
+    req(`/clinical/duplicates/evaluate`, DuplicateEvaluationResponseSchema, {
       method: "POST",
       body: JSON.stringify({
         medications,

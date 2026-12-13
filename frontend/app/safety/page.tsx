@@ -4,7 +4,7 @@ import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Plus, ShieldAlert, Trash2, BookOpen, CheckCircle2, Search } from "lucide-react";
 import { api, ApiError } from "@/lib/api";
-import type { InteractionEvaluationResponse } from "@/lib/schemas";
+import type { DuplicateEvaluationResponse, InteractionEvaluationResponse } from "@/lib/schemas";
 import { Badge, Button, Card, CardContent, CardHeader, CardTitle, Input } from "@/components/ui";
 import { SeverityBadge } from "@/components/severity-badge";
 import { useToast } from "@/components/feedback/toast-provider";
@@ -30,6 +30,7 @@ export default function SafetyIntelligencePage() {
     { id: "m2", name: "Ibuprofen 400mg", ingredientsText: "" },
   ]);
   const [evaluation, setEvaluation] = useState<InteractionEvaluationResponse | null>(null);
+  const [dupEvaluation, setDupEvaluation] = useState<DuplicateEvaluationResponse | null>(null);
 
   // Evidence Explorer filters
   const [evidenceSearch, setEvidenceSearch] = useState("");
@@ -51,7 +52,7 @@ export default function SafetyIntelligencePage() {
   });
 
   const evaluateMutation = useMutation({
-    mutationFn: () => {
+    mutationFn: async () => {
       const payload = medications
         .map((m) => ({
           name: m.name.trim(),
@@ -61,14 +62,19 @@ export default function SafetyIntelligencePage() {
             .filter(Boolean),
         }))
         .filter((m) => m.name.length > 0);
-      return api.evaluateInteractions(payload);
+      const [interactions, duplicates] = await Promise.all([
+        api.evaluateInteractions(payload),
+        api.evaluateDuplicates(payload),
+      ]);
+      return { interactions, duplicates };
     },
-    onSuccess: (data) => {
-      setEvaluation(data);
+    onSuccess: ({ interactions, duplicates }) => {
+      setEvaluation(interactions);
+      setDupEvaluation(duplicates);
       toast({
         tone: "success",
-        title: "Interaction evaluation complete",
-        description: `${data.findings.length} supported finding${data.findings.length === 1 ? "" : "s"} across ${data.expanded_medications.length} medication entries.`,
+        title: "Safety evaluation complete",
+        description: `${interactions.findings.length} interaction and ${duplicates.findings.length} duplicate therapy finding(s) across ${interactions.expanded_medications.length} medication entries.`,
       });
     },
     onError: (err) => {
@@ -319,6 +325,72 @@ export default function SafetyIntelligencePage() {
                             </ul>
                           </div>
                         )}
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              <div>
+                <h3 className="mb-2 text-xs font-semibold uppercase tracking-wider text-[var(--muted)]">
+                  Duplicate Therapy & Dose Review Findings ({dupEvaluation?.findings.length ?? 0})
+                </h3>
+                {!dupEvaluation || dupEvaluation.findings.length === 0 ? (
+                  <div className="rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--surface-1)] p-4 text-sm text-[var(--muted)]">
+                    No duplicate ingredient, combination overlap, or therapeutic class duplication detected.
+                  </div>
+                ) : (
+                  <div className="space-y-3">
+                    {dupEvaluation.findings.map((d) => (
+                      <div
+                        key={d.finding_id}
+                        className="rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--surface-2)] p-4"
+                      >
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <SeverityBadge severity={d.severity} />
+                            <span className="font-semibold text-[var(--foreground)]">
+                              {d.involved_medication_names.join(" + ")}
+                            </span>
+                            <Badge variant="neutral">
+                              {d.duplicate_category.replaceAll("_", " ")}
+                            </Badge>
+                            {d.is_intentional_combination_candidate && (
+                              <Badge variant="success">Intentional combination candidate</Badge>
+                            )}
+                          </div>
+                          <div className="flex items-center gap-2 text-xs text-[var(--muted)]">
+                            <span>Rule {d.rule_code}</span>
+                            {d.uncertainty && <Badge variant="warning">Identity uncertainty</Badge>}
+                          </div>
+                        </div>
+
+                        <div className="mt-3 grid grid-cols-1 gap-2 text-xs text-[var(--muted)] md:grid-cols-2">
+                          <div>
+                            <strong className="text-[var(--foreground)]">Clinical rationale:</strong>{" "}
+                            {d.explanation}
+                          </div>
+                          <div>
+                            <strong className="text-[var(--foreground)]">Suggested action:</strong>{" "}
+                            {d.suggested_action}
+                          </div>
+                          {d.strengths_detected.length > 0 && (
+                            <div>
+                              <strong className="text-[var(--foreground)]">Strengths detected:</strong>{" "}
+                              {d.strengths_detected.join(", ")}
+                            </div>
+                          )}
+                          {d.estimated_total_daily_mg !== null && d.daily_limit_mg !== null && (
+                            <div>
+                              <strong className="text-[var(--foreground)]">Estimated daily dose:</strong>{" "}
+                              {d.estimated_total_daily_mg} mg/day (ceiling {d.daily_limit_mg} mg/day)
+                            </div>
+                          )}
+                          <div>
+                            <strong className="text-[var(--foreground)]">Limitations:</strong>{" "}
+                            {d.limitations}
+                          </div>
+                        </div>
                       </div>
                     ))}
                   </div>

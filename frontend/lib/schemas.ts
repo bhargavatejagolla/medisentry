@@ -378,11 +378,44 @@ export const InteractionEvaluationResponseSchema = z.object({
   disclaimer: z.string(),
 });
 
+export const DuplicateTherapyFindingSchema = z.object({
+  finding_id: z.string(),
+  duplicate_category: z.string(),
+  severity: SeveritySchema,
+  rule_code: z.string(),
+  rule_version: z.string(),
+  shared_ingredient: z.string().nullable(),
+  shared_class: z.string().nullable(),
+  involved_medication_names: z.array(z.string()),
+  involved_medication_ids: z.array(z.string()),
+  prescribers: z.array(z.string()),
+  sources: z.array(z.string()),
+  strengths_detected: z.array(z.string()),
+  is_intentional_combination_candidate: z.boolean(),
+  intentional_rationale: z.string().nullable(),
+  estimated_total_daily_mg: z.number().nullable(),
+  daily_limit_mg: z.number().nullable(),
+  identity_confidence: z.number(),
+  uncertainty: z.boolean(),
+  suggested_action: z.string(),
+  limitations: z.string(),
+  explanation: z.string(),
+  evidence_records: z.array(ClinicalEvidenceSchema),
+});
+
+export const DuplicateEvaluationResponseSchema = z.object({
+  expanded_medications: z.array(ExpandedMedicationSchema),
+  findings: z.array(DuplicateTherapyFindingSchema),
+  disclaimer: z.string(),
+});
+
 export type ClinicalSource = z.infer<typeof ClinicalSourceSchema>;
 export type ClinicalEvidence = z.infer<typeof ClinicalEvidenceSchema>;
 export type ExpandedMedication = z.infer<typeof ExpandedMedicationSchema>;
 export type InteractionFinding = z.infer<typeof InteractionFindingSchema>;
 export type InteractionEvaluationResponse = z.infer<typeof InteractionEvaluationResponseSchema>;
+export type DuplicateTherapyFinding = z.infer<typeof DuplicateTherapyFindingSchema>;
+export type DuplicateEvaluationResponse = z.infer<typeof DuplicateEvaluationResponseSchema>;
 export type CatalogueSearchResponse = z.infer<typeof CatalogueSearchResponseSchema>;
 export type CatalogueResolutionResponse = z.infer<typeof CatalogueResolutionResponseSchema>;
 export type Severity = z.infer<typeof SeveritySchema>;

@@ -97,6 +97,32 @@ class InteractionFinding:
 
 
 @dataclass(frozen=True, slots=True)
+class DuplicateTherapyFinding:
+    finding_id: str
+    duplicate_category: str
+    severity: str
+    rule_code: str
+    rule_version: str
+    shared_ingredient: str | None
+    shared_class: str | None
+    involved_medication_names: tuple[str, ...]
+    involved_medication_ids: tuple[str, ...]
+    prescribers: tuple[str, ...]
+    sources: tuple[str, ...]
+    strengths_detected: tuple[str, ...]
+    is_intentional_combination_candidate: bool
+    intentional_rationale: str | None
+    estimated_total_daily_mg: float | None
+    daily_limit_mg: float | None
+    identity_confidence: float
+    uncertainty: bool
+    suggested_action: str
+    limitations: str
+    explanation: str
+    evidence_records: list[ClinicalEvidenceSpec] = field(default_factory=list)
+
+
+@dataclass(frozen=True, slots=True)
 class ClinicalFinding:
     finding_id: str
     issue_type: str

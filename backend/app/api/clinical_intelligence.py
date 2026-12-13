@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session
 
 from ..authorization.permissions import AuthorizationContext, bind_rls_context, require_permission
 from ..clinical.contracts import ExpandedMedication
+from ..clinical.duplicates import evaluate_duplicate_therapies
 from ..clinical.evidence import (
     ClinicalEvidenceError,
     approve_evidence_record,
@@ -200,5 +201,75 @@ def evaluate_interactions(
         "disclaimer": (
             "No interaction findings means no supported interaction was detected in the evaluated ingredients; "
             "it does not establish that the medication list is safe. Clinician decides."
+        ),
+    }
+
+
+@router.post("/duplicates/evaluate")
+def evaluate_duplicates(
+    body: EvaluateInteractionsRequest,
+    context: AuthorizationContext = Depends(require_permission("patient.read")),
+    db: Session = Depends(get_db),
+) -> dict[str, Any]:
+    bind_rls_context(db, context, "patient.read")
+
+    explicit_expanded: list[ExpandedMedication] = []
+    to_resolve: list[tuple[int, PatientMedicationRow]] = []
+    for idx, item in enumerate(body.medications):
+        if item.ingredients:
+            explicit_expanded.append(
+                ExpandedMedication(
+                    entry_index=idx,
+                    patient_medication_id=None,
+                    original_name=item.name,
+                    status="active",
+                    concept_id=None,
+                    product_id=None,
+                    ingredients=tuple(" ".join(i.strip().lower().split()) for i in item.ingredients if i.strip()),
+                    identity_confidence=0.0,
+                    is_unresolved=False,
+                    is_ambiguous=True,
+                    resolution_method="user_supplied_unverified",
+                )
+            )
+        else:
+            to_resolve.append(
+                (
+                    idx,
+                    PatientMedicationRow(original_name=item.name, status="active"),
+                )
+            )
+
+    if to_resolve:
+        resolved_rows = expand_patient_medications(
+            db,
+            [r for _, r in to_resolve],
+            catalogue_version_id=body.catalogue_version_id,
+        )
+        for (orig_idx, _), exp in zip(to_resolve, resolved_rows, strict=True):
+            explicit_expanded.append(
+                ExpandedMedication(
+                    entry_index=orig_idx,
+                    patient_medication_id=exp.patient_medication_id,
+                    original_name=exp.original_name,
+                    status=exp.status,
+                    concept_id=exp.concept_id,
+                    product_id=exp.product_id,
+                    ingredients=exp.ingredients,
+                    identity_confidence=exp.identity_confidence,
+                    is_unresolved=exp.is_unresolved,
+                    is_ambiguous=exp.is_ambiguous,
+                    resolution_method=exp.resolution_method,
+                )
+            )
+
+    explicit_expanded.sort(key=lambda e: e.entry_index)
+    findings = evaluate_duplicate_therapies(db, explicit_expanded)
+    return {
+        "expanded_medications": [asdict(e) for e in explicit_expanded],
+        "findings": [asdict(f) for f in findings],
+        "disclaimer": (
+            "No duplicate therapy findings means no supported duplication was detected in the evaluated entries; "
+            "same-class therapy may still be clinically intentional. Clinician decides."
         ),
     }
