@@ -62,3 +62,8 @@ See `docs/phase-3/PHASE-3.6-3.7-MEDICATION-MANAGEMENT-AND-PROVENANCE.md` for the
 ## Phase 3 completion documentation
 
 - [Phase 3.10–3.12 Patient Workspace, Security & Acceptance](docs/phase-3/PHASE-3.10-3.12-PATIENT-WORKSPACE-ACCEPTANCE.md)
+
+## Phase 4 — Medication Intelligence
+
+- [Phase 4.0–4.1 Medication Intelligence Audit & Canonical Catalogue Architecture](docs/phase-4/PHASE-4.0-4.1-MEDICATION-INTELLIGENCE-ARCHITECTURE.md)
+- Migration `0010_medication_catalogue` adds version provenance, typed medication concepts, ingredient composition, manufacturers, product metadata and versioned external identifiers. The CSV-based evaluator resolver remains in place until the later catalogue ingestion/resolver integration subphases.

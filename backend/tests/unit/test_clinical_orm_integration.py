@@ -43,7 +43,7 @@ def _mem_session() -> Session:
 
 def test_mappers_configure_and_create_33_tables() -> None:
     configure_mappers()
-    assert len(Base.metadata.tables) == 34
+    assert len(Base.metadata.tables) == 36
 
 
 def test_postgres_and_sqlite_ddl_compile() -> None:
@@ -60,7 +60,7 @@ def test_full_clinical_orm_graph_smoke() -> None:
         org = OrganizationRow(slug="metro-clinic", name="Metro Clinic")
         user = ProfileRow(display_name="Dr. Sen")
         cat_ver = MedicationCatalogueVersionRow(
-            version_tag="rxnorm-2026-12", source_name="RxNorm", is_active=True
+            version_tag="rxnorm-2026-12", source_name="RxNorm", status="published", is_active=True
         )
         ingredient = MedicationIngredientRow(
             canonical_name="Metformin",

@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from datetime import date, datetime
+from decimal import Decimal
 from typing import TYPE_CHECKING
 
 from sqlalchemy import (
@@ -11,10 +12,12 @@ from sqlalchemy import (
     Float,
     ForeignKey,
     Index,
+    Numeric,
     String,
     Text,
     UniqueConstraint,
     func,
+    text,
 )
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -27,9 +30,22 @@ if TYPE_CHECKING:
 
 class MedicationCatalogueVersionRow(UUIDPrimaryKeyMixin, CreatedAtMixin, Base):
     __tablename__ = "medication_catalogue_versions"
+    __table_args__ = (
+        CheckConstraint("status IN ('draft', 'validated', 'published', 'retired')", name="ck_medication_catalogue_versions_status"),
+        CheckConstraint("(NOT is_active) OR status = 'published'", name="ck_medication_catalogue_active_is_published"),
+        Index("uq_medication_catalogue_one_active_per_source", "source_name", unique=True, postgresql_where=text("is_active = true"), sqlite_where=text("is_active = 1")),
+    )
 
     version_tag: Mapped[str] = mapped_column(String(64), unique=True, nullable=False)
     source_name: Mapped[str] = mapped_column(String(128), nullable=False)
+    source_release: Mapped[str | None] = mapped_column(String(128), nullable=True)
+    source_url: Mapped[str | None] = mapped_column(Text, nullable=True)
+    license_name: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    checksum_sha256: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    status: Mapped[str] = mapped_column(String(24), default="draft", server_default="draft", nullable=False)
+    imported_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    published_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    metadata_json: Mapped[str] = mapped_column(Text, default="{}", server_default="{}", nullable=False)
     is_active: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
 
 
@@ -46,10 +62,17 @@ class MedicationIngredientRow(UUIDPrimaryKeyMixin, CreatedAtMixin, Base):
         Boolean, default=False, nullable=False
     )
     pregnancy_category: Mapped[str | None] = mapped_column(String(16), nullable=True)
+    normalized_name: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    is_active: Mapped[bool] = mapped_column(Boolean, default=True, server_default="true", nullable=False)
 
 
 class MedicationConceptRow(UUIDPrimaryKeyMixin, CreatedAtMixin, Base):
     __tablename__ = "medication_concepts"
+    __table_args__ = (
+        CheckConstraint("concept_type IN ('ingredient_only', 'clinical_drug', 'branded_drug', 'packaged_product')", name="ck_medication_concepts_type"),
+        CheckConstraint("(strength_value IS NULL OR strength_value > 0) AND (concentration_value IS NULL OR concentration_value > 0) AND (denominator_value IS NULL OR denominator_value > 0)", name="ck_medication_concepts_positive_strength"),
+        Index("uq_medication_concepts_version_stable_key", "catalogue_version_id", "stable_key", unique=True, postgresql_where=text("stable_key IS NOT NULL"), sqlite_where=text("stable_key IS NOT NULL")),
+    )
 
     catalogue_version_id: Mapped[str | None] = mapped_column(
         GUID(),
@@ -57,9 +80,22 @@ class MedicationConceptRow(UUIDPrimaryKeyMixin, CreatedAtMixin, Base):
         nullable=True,
     )
     concept_name: Mapped[str] = mapped_column(String(255), nullable=False)
+    stable_key: Mapped[str | None] = mapped_column(String(128), nullable=True)
+    normalized_name: Mapped[str | None] = mapped_column(String(255), nullable=True)
     strength_text: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    strength_value: Mapped[Decimal | None] = mapped_column(Numeric(14, 6), nullable=True)
+    strength_unit: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    concentration_value: Mapped[Decimal | None] = mapped_column(Numeric(14, 6), nullable=True)
+    concentration_unit: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    denominator_value: Mapped[Decimal | None] = mapped_column(Numeric(14, 6), nullable=True)
+    denominator_unit: Mapped[str | None] = mapped_column(String(32), nullable=True)
     dosage_form: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    dosage_form_code: Mapped[str | None] = mapped_column(String(64), nullable=True)
     route: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    route_code: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    release_characteristic: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    concept_type: Mapped[str] = mapped_column(String(32), default="clinical_drug", server_default="clinical_drug", nullable=False)
+    is_active: Mapped[bool] = mapped_column(Boolean, default=True, server_default="true", nullable=False)
 
     ingredients: Mapped[list[MedicationConceptIngredientRow]] = relationship(
         back_populates="concept"
@@ -71,6 +107,10 @@ class MedicationConceptRow(UUIDPrimaryKeyMixin, CreatedAtMixin, Base):
 
 class MedicationConceptIngredientRow(Base):
     __tablename__ = "medication_concept_ingredients"
+    __table_args__ = (
+        CheckConstraint("ingredient_role IN ('active', 'inactive', 'excipient')", name="ck_medication_concept_ingredients_role"),
+        CheckConstraint("is_active_ingredient = (ingredient_role = 'active')", name="ck_medication_concept_ingredients_active_role_consistent"),
+    )
 
     concept_id: Mapped[str] = mapped_column(
         GUID(), ForeignKey("medication_concepts.id", ondelete="RESTRICT"), primary_key=True
@@ -81,6 +121,10 @@ class MedicationConceptIngredientRow(Base):
         primary_key=True,
     )
     amount_text: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    amount_value: Mapped[Decimal | None] = mapped_column(Numeric(14, 6), nullable=True)
+    amount_unit: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    sort_order: Mapped[int] = mapped_column(default=0, server_default="0", nullable=False)
+    ingredient_role: Mapped[str] = mapped_column(String(24), default="active", server_default="active", nullable=False)
     is_active_ingredient: Mapped[bool] = mapped_column(
         Boolean, default=True, nullable=False
     )
@@ -91,15 +135,73 @@ class MedicationConceptIngredientRow(Base):
 
 class MedicationProductRow(UUIDPrimaryKeyMixin, CreatedAtMixin, Base):
     __tablename__ = "medication_products"
+    __table_args__ = (
+        CheckConstraint("product_status IN ('active', 'inactive', 'discontinued', 'unknown')", name="ck_medication_products_status"),
+        Index("ix_medication_products_normalized_name", "normalized_product_name"),
+    )
 
     concept_id: Mapped[str] = mapped_column(
         GUID(), ForeignKey("medication_concepts.id", ondelete="RESTRICT"), nullable=False
     )
     product_name: Mapped[str] = mapped_column(String(255), nullable=False)
+    normalized_product_name: Mapped[str | None] = mapped_column(String(255), nullable=True)
     manufacturer: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    manufacturer_id: Mapped[str | None] = mapped_column(
+        GUID(), ForeignKey("medication_manufacturers.id", ondelete="RESTRICT"), nullable=True
+    )
+    catalogue_version_id: Mapped[str | None] = mapped_column(
+        GUID(), ForeignKey("medication_catalogue_versions.id", ondelete="RESTRICT"), nullable=True
+    )
+    packaging_description: Mapped[str | None] = mapped_column(Text, nullable=True)
+    product_status: Mapped[str] = mapped_column(String(24), default="active", server_default="active", nullable=False)
     is_brand: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
 
     concept: Mapped[MedicationConceptRow] = relationship(back_populates="products")
+
+
+class MedicationManufacturerRow(UUIDPrimaryKeyMixin, CreatedAtMixin, Base):
+    __tablename__ = "medication_manufacturers"
+    __table_args__ = (UniqueConstraint("normalized_name", name="uq_medication_manufacturers_normalized_name"),)
+
+    name: Mapped[str] = mapped_column(String(255), nullable=False)
+    normalized_name: Mapped[str] = mapped_column(String(255), nullable=False)
+    country_code: Mapped[str | None] = mapped_column(String(2), nullable=True)
+    source_name: Mapped[str | None] = mapped_column(String(128), nullable=True)
+
+
+class MedicationIdentifierRow(UUIDPrimaryKeyMixin, CreatedAtMixin, Base):
+    """External terminology identifiers with a real FK to exactly one catalogue entity."""
+
+    __tablename__ = "medication_identifiers"
+    __table_args__ = (
+        CheckConstraint(
+            "(CASE WHEN ingredient_id IS NOT NULL THEN 1 ELSE 0 END + CASE WHEN concept_id IS NOT NULL THEN 1 ELSE 0 END + CASE WHEN product_id IS NOT NULL THEN 1 ELSE 0 END) = 1",
+            name="ck_medication_identifier_exactly_one_target",
+        ),
+        Index("ix_medication_identifiers_ingredient", "ingredient_id"),
+        Index("ix_medication_identifiers_concept", "concept_id"),
+        Index("ix_medication_identifiers_product", "product_id"),
+        UniqueConstraint("terminology_system", "terminology_code", "catalogue_version_id", name="uq_medication_identifier_versioned_code"),
+    )
+
+    ingredient_id: Mapped[str | None] = mapped_column(
+        GUID(), ForeignKey("medication_ingredients.id", ondelete="RESTRICT"), nullable=True
+    )
+    concept_id: Mapped[str | None] = mapped_column(
+        GUID(), ForeignKey("medication_concepts.id", ondelete="RESTRICT"), nullable=True
+    )
+    product_id: Mapped[str | None] = mapped_column(
+        GUID(), ForeignKey("medication_products.id", ondelete="RESTRICT"), nullable=True
+    )
+    catalogue_version_id: Mapped[str | None] = mapped_column(
+        GUID(), ForeignKey("medication_catalogue_versions.id", ondelete="RESTRICT"), nullable=True
+    )
+    terminology_system: Mapped[str] = mapped_column(String(64), nullable=False)
+    terminology_code: Mapped[str] = mapped_column(String(128), nullable=False)
+    display: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    source_name: Mapped[str] = mapped_column(String(128), nullable=False)
+    source_release: Mapped[str | None] = mapped_column(String(128), nullable=True)
+    is_preferred: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false", nullable=False)
 
 
 class MedicationSourceRow(UUIDPrimaryKeyMixin, CreatedAtMixin, Base):
