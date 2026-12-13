@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from dataclasses import asdict
 from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
@@ -11,7 +12,7 @@ from ..db.session import get_db
 from ..domain.schemas import PatientMedicationInput
 from ..engine.normalizer import parse_medication_input
 from ..engine.resolver import MedicationResolver
-from ..medications.aliases import search_aliases
+from ..medications.resolver import ResolverInput, resolve_medication_against_catalogue
 from ..medications.search import (
     compare_two_products,
     get_medication_candidates,
@@ -28,7 +29,9 @@ router = APIRouter(prefix="/medications", tags=["medication-intelligence"])
 class ResolveMedicationRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
     medication_name: str = Field(min_length=1, max_length=255)
-    include_catalogue_aliases: bool = True
+    catalogue_version_id: str | None = Field(default=None, max_length=64)
+    include_unverified_aliases: bool = False
+    max_candidates: int = Field(default=5, ge=1, le=20)
 
 
 class CompareProductsRequest(BaseModel):
@@ -64,14 +67,18 @@ def resolve_medication_name(
 ) -> dict[str, Any]:
     bind_rls_context(db, context, "patient.read")
     parsed = parse_medication_input(body.medication_name)
-    resolved = MedicationResolver(get_reference()).resolve(
+    catalogue_res = resolve_medication_against_catalogue(
+        db,
+        ResolverInput(
+            raw_text=body.medication_name,
+            catalogue_version_id=body.catalogue_version_id,
+            max_candidates=body.max_candidates,
+            include_unverified_aliases=body.include_unverified_aliases,
+        ),
+    )
+    legacy_resolved = MedicationResolver(get_reference()).resolve(
         PatientMedicationInput(original_name=body.medication_name),
         input_index=0,
-    )
-    alias_hits = (
-        search_aliases(db, body.medication_name, include_unverified=False)
-        if body.include_catalogue_aliases
-        else None
     )
     return {
         "raw_input": body.medication_name,
@@ -81,20 +88,8 @@ def resolve_medication_name(
             "dosage_form_tokens": list(parsed.dosage_form_tokens),
             "release_tokens": list(parsed.release_tokens),
         },
-        "engine_resolution": resolved.model_dump(),
-        "verified_catalogue_aliases": {
-            "is_ambiguous": alias_hits.is_ambiguous if alias_hits else False,
-            "candidates": [
-                {
-                    "alias_id": c.alias_id,
-                    "alias_text": c.alias_text,
-                    "target_type": c.target_type,
-                    "target_id": c.target_id,
-                    "source_name": c.source_name,
-                }
-                for c in (alias_hits.candidates if alias_hits else [])
-            ],
-        },
+        "catalogue_resolution": asdict(catalogue_res),
+        "engine_resolution": legacy_resolved.model_dump(),
     }
 
 
