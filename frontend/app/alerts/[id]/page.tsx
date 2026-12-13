@@ -41,6 +41,7 @@ const FRESHNESS_BADGE: Record<
   expired: { label: "Expired", variant: "danger" },
   retired: { label: "Retired", variant: "danger" },
   unverified: { label: "Unverified / draft", variant: "warning" },
+  not_yet_effective: { label: "Not yet effective", variant: "warning" },
 };
 
 export default function AlertInvestigationPage() {

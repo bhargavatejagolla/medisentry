@@ -10,7 +10,9 @@ from sqlalchemy.orm import Session, selectinload
 from ..db.models import (
     AlertRow,
     AssessmentRow,
+    AuditEventRow,
     ClinicalObservationRow,
+    MedicationChangeRow,
     PatientConditionRow,
     PatientMedicationRow,
     PatientRow,
@@ -20,6 +22,15 @@ from ..authorization.permissions import AuthorizationContext
 from ..domain.enums import Severity
 
 _OPEN_STATUSES = ("open", "under_investigation", "escalated")
+
+
+def _as_utc(dt: datetime | None) -> datetime | None:
+    """Normalize naive (e.g. SQLite) or offset-aware datetimes to UTC for safe comparison."""
+    if dt is None:
+        return None
+    if dt.tzinfo is None:
+        return dt.replace(tzinfo=UTC)
+    return dt.astimezone(UTC)
 
 
 def get_dashboard_summary(db: Session, context: AuthorizationContext | None = None) -> dict[str, Any]:
@@ -182,18 +193,20 @@ def get_dashboard_summary(db: Session, context: AuthorizationContext | None = No
             elif not assignee:
                 unassigned_active += 1
         if a.reviewed_at is not None and a.assessment and a.assessment.created_at is not None:
-            delta_h = (a.reviewed_at - a.assessment.created_at).total_seconds() / 3600.0
-            if delta_h >= 0:
-                turnaround_hours.append(delta_h)
+            reviewed_utc = _as_utc(a.reviewed_at)
+            created_utc = _as_utc(a.assessment.created_at)
+            if reviewed_utc is not None and created_utc is not None:
+                delta_h = (reviewed_utc - created_utc).total_seconds() / 3600.0
+                if delta_h >= 0:
+                    turnaround_hours.append(delta_h)
 
+    # Operational metric definitions:
+    # - resolution_rate_pct: (alerts with review_status == 'resolved') / (total accessible alerts) * 100
+    # - avg_review_hours: mean hours from assessment.created_at to alert.reviewed_at across reviewed alerts
     total_alerts = len(all_accessible_alerts)
-    handled_alerts = (
-        status_counts["acknowledged"]
-        + status_counts["resolved"]
-        + status_counts["dismissed"]
-    )
+    resolved_alerts = status_counts["resolved"]
     resolution_rate_pct = (
-        round((handled_alerts / total_alerts) * 100.0, 1) if total_alerts > 0 else 0.0
+        round((resolved_alerts / total_alerts) * 100.0, 1) if total_alerts > 0 else 0.0
     )
     avg_review_hours = (
         round(sum(turnaround_hours) / len(turnaround_hours), 1)
@@ -201,33 +214,66 @@ def get_dashboard_summary(db: Session, context: AuthorizationContext | None = No
         else None
     )
 
-    # Continuous assessment / change intelligence queue (Phase 6.9)
+    # Continuous assessment review triggers (Phase 6.9)
+    # Note: detects clinical/medication changes after the latest assessment (including deletes & status transitions);
+    # this is a clinician review trigger, not an automatic reassessment.
     all_patients_for_reassess = db.scalars(
         select(PatientRow).where(PatientRow.id.in_(select(accessible_patient_ids.c.id)))
     ).all()
     reassessment_queue: list[dict[str, Any]] = []
     for p in all_patients_for_reassess:
-        last_assessed_at = db.scalar(
-            select(func.max(AssessmentRow.created_at)).where(AssessmentRow.patient_id == p.id)
-        )
-        latest_med_at = db.scalar(
-            select(func.max(PatientMedicationRow.updated_at)).where(
-                PatientMedicationRow.patient_id == p.id
+        last_assessed_at = _as_utc(
+            db.scalar(
+                select(func.max(AssessmentRow.created_at)).where(AssessmentRow.patient_id == p.id)
             )
         )
-        latest_obs_at = db.scalar(
-            select(func.max(ClinicalObservationRow.recorded_at)).where(
-                ClinicalObservationRow.patient_id == p.id
+        latest_med_at = _as_utc(
+            db.scalar(
+                select(func.max(PatientMedicationRow.updated_at)).where(
+                    PatientMedicationRow.patient_id == p.id
+                )
             )
         )
-        latest_cond_at = db.scalar(
-            select(func.max(PatientConditionRow.recorded_at)).where(
-                PatientConditionRow.patient_id == p.id
+        latest_med_change_at = _as_utc(
+            db.scalar(
+                select(func.max(MedicationChangeRow.effective_at))
+                .join(
+                    PatientMedicationRow,
+                    PatientMedicationRow.id == MedicationChangeRow.patient_medication_id,
+                )
+                .where(PatientMedicationRow.patient_id == p.id)
+            )
+        )
+        latest_med_audit_at = _as_utc(
+            db.scalar(
+                select(func.max(AuditEventRow.occurred_at)).where(
+                    AuditEventRow.patient_id == p.id,
+                    AuditEventRow.target_type == "medication",
+                    AuditEventRow.action.in_(("create", "update", "discontinue", "delete")),
+                )
+            )
+        )
+        latest_obs_at = _as_utc(
+            db.scalar(
+                select(func.max(ClinicalObservationRow.recorded_at)).where(
+                    ClinicalObservationRow.patient_id == p.id
+                )
+            )
+        )
+        latest_cond_at = _as_utc(
+            db.scalar(
+                select(func.max(PatientConditionRow.recorded_at)).where(
+                    PatientConditionRow.patient_id == p.id
+                )
             )
         )
         change_points: list[tuple[datetime, str]] = []
         if latest_med_at is not None:
             change_points.append((latest_med_at, "Medication list updated"))
+        if latest_med_change_at is not None:
+            change_points.append((latest_med_change_at, "Medication status changed"))
+        if latest_med_audit_at is not None:
+            change_points.append((latest_med_audit_at, "Medication record modified or removed"))
         if latest_obs_at is not None:
             change_points.append((latest_obs_at, "Clinical observation recorded"))
         if latest_cond_at is not None:

@@ -653,12 +653,15 @@ export const WorkqueueGroupSchema = z.object({
 
 export const WorkqueueResponseSchema = z.object({
   total_matching: z.number(),
+  total_groups: z.number().optional(),
+  limit: z.number().optional(),
+  offset: z.number().optional(),
   group_by: z.string(),
   fatigue_metrics: z.object({
     raw_active_alerts: z.number(),
-    grouped_cluster_count: z.number(),
-    fatigue_reduction_pct: z.number(),
-    repeated_rule_clusters: z.number(),
+    patient_rule_cluster_count: z.number(),
+    potential_consolidation_pct: z.number(),
+    repeated_patient_rule_clusters: z.number(),
     assigned_to_me_count: z.number(),
     unassigned_active_count: z.number(),
   }),

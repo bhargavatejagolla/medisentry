@@ -30,10 +30,10 @@ class AlertAssignRequest(BaseModel):
 
 @router.get("/assignable-members")
 def list_assignable_members(
-    context: AuthorizationContext = Depends(require_permission("alert.read")),
+    context: AuthorizationContext = Depends(require_permission("alert.review")),
     db: Session = Depends(get_db),
 ) -> list[dict[str, Any]]:
-    bind_rls_context(db, context, "alert.read")
+    bind_rls_context(db, context, "alert.review")
     return assessment_service.list_assignable_members(db, context)
 
 
@@ -43,6 +43,9 @@ def review_alert(
     context: AuthorizationContext = Depends(require_permission("alert.review")),
     db: Session = Depends(get_db),
 ) -> dict[str, Any]:
+    # Set transaction-local identity/permission context before any query or write.
+    # alert_reviews RLS requires authenticated patient-level write access.
+    bind_rls_context(db, context, "alert.review")
     try:
         updated = assessment_service.review_alert(
             db,
@@ -120,6 +123,7 @@ def list_alert_reviews(
     context: AuthorizationContext = Depends(require_permission("alert.read")),
     db: Session = Depends(get_db),
 ) -> list[dict[str, Any]]:
+    bind_rls_context(db, context, "alert.read")
     reviews = assessment_service.get_alert_review_history(db, alert_id, context)
     if reviews is None:
         raise HTTPException(status_code=404, detail="Alert not found")

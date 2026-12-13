@@ -5,7 +5,7 @@ import json
 from collections import defaultdict
 from typing import Any
 
-from sqlalchemy import select
+from sqlalchemy import case, func, select
 from sqlalchemy.orm import Session, selectinload
 
 from ..authorization.patient_access import patient_access_exists
@@ -35,7 +35,7 @@ def get_workqueue(
     limit: int = 50,
     offset: int = 0,
 ) -> dict[str, Any]:
-    """Return patient-access-scoped alert workqueue with reversible grouping & fatigue metrics."""
+    """Return patient-access-scoped alert workqueue using SQL filtering, pagination, and aggregates."""
     accessible_patient_ids = (
         select(PatientRow.id)
         .where(
@@ -45,70 +45,95 @@ def get_workqueue(
         .subquery()
     )
 
-    base_stmt = (
-        select(AlertRow)
-        .join(AssessmentRow, AssessmentRow.id == AlertRow.assessment_id)
-        .where(AssessmentRow.patient_id.in_(select(accessible_patient_ids.c.id)))
-        .options(
-            selectinload(AlertRow.assessment).selectinload(AssessmentRow.patient)
+    caller_uid = str(context.user_id)
+
+    # 1. Bounded SQL aggregates for active alert fatigue & ownership metrics
+    active_agg_row = db.execute(
+        select(
+            func.count(AlertRow.id),
+            func.coalesce(
+                func.sum(case((AlertRow.assigned_to_user_id == caller_uid, 1), else_=0)),
+                0,
+            ),
+            func.coalesce(
+                func.sum(case((AlertRow.assigned_to_user_id.is_(None), 1), else_=0)),
+                0,
+            ),
         )
-        .order_by(AlertRow.score.desc(), AlertRow.id.asc())
-    )
+        .join(AssessmentRow, AssessmentRow.id == AlertRow.assessment_id)
+        .where(
+            AssessmentRow.patient_id.in_(select(accessible_patient_ids.c.id)),
+            AlertRow.review_status.in_(_ACTIVE_STATUSES),
+        )
+    ).one()
 
-    all_accessible = list(db.scalars(base_stmt).all())
+    raw_active = int(active_agg_row[0] or 0)
+    assigned_to_me_count = int(active_agg_row[1] or 0)
+    unassigned_active_count = int(active_agg_row[2] or 0)
 
-    # Compute org+patient-scoped active fatigue metrics from real accessible alerts
-    active_alerts = [a for a in all_accessible if a.review_status in _ACTIVE_STATUSES]
-    active_rule_groups: dict[str, int] = defaultdict(int)
-    assigned_to_me_count = 0
-    unassigned_active_count = 0
-    for a in active_alerts:
-        active_rule_groups[a.rule_id] += 1
-        assignee = getattr(a, "assigned_to_user_id", None)
-        if assignee == str(context.user_id):
-            assigned_to_me_count += 1
-        elif not assignee:
-            unassigned_active_count += 1
+    cluster_counts = db.execute(
+        select(func.count(AlertRow.id))
+        .join(AssessmentRow, AssessmentRow.id == AlertRow.assessment_id)
+        .where(
+            AssessmentRow.patient_id.in_(select(accessible_patient_ids.c.id)),
+            AlertRow.review_status.in_(_ACTIVE_STATUSES),
+        )
+        .group_by(AssessmentRow.patient_id, AlertRow.rule_id)
+    ).scalars().all()
 
-    raw_active = len(active_alerts)
-    grouped_clusters = len(active_rule_groups)
-    repeated_rule_clusters = sum(1 for count in active_rule_groups.values() if count > 1)
-    fatigue_reduction_pct = (
+    grouped_clusters = len(cluster_counts)
+    repeated_patient_rule_clusters = sum(1 for c in cluster_counts if int(c) > 1)
+    potential_consolidation_pct = (
         round(((raw_active - grouped_clusters) / raw_active) * 100.0, 1)
         if raw_active > 0
         else 0.0
     )
 
-    # Apply requested workqueue filters
-    filtered: list[AlertRow] = []
-    for a in all_accessible:
-        if status == "active":
-            if a.review_status not in _ACTIVE_STATUSES:
-                continue
-        elif status and a.review_status != status:
-            continue
+    # 2. SQL-level filtering
+    filters: list[Any] = [
+        AssessmentRow.patient_id.in_(select(accessible_patient_ids.c.id)),
+    ]
+    if status == "active":
+        filters.append(AlertRow.review_status.in_(_ACTIVE_STATUSES))
+    elif status:
+        filters.append(AlertRow.review_status == status)
 
-        if severity and a.severity != severity:
-            continue
-        if issue_type and a.issue_type != issue_type:
-            continue
+    if severity:
+        filters.append(AlertRow.severity == severity)
+    if issue_type:
+        filters.append(AlertRow.issue_type == issue_type)
 
-        assignee = getattr(a, "assigned_to_user_id", None)
-        if assigned_to == "me" and assignee != str(context.user_id):
-            continue
-        elif assigned_to == "unassigned" and assignee is not None:
-            continue
-        elif assigned_to and assigned_to not in ("me", "unassigned") and assignee != assigned_to:
-            continue
+    if assigned_to == "me":
+        filters.append(AlertRow.assigned_to_user_id == caller_uid)
+    elif assigned_to == "unassigned":
+        filters.append(AlertRow.assigned_to_user_id.is_(None))
+    elif assigned_to:
+        filters.append(AlertRow.assigned_to_user_id == assigned_to)
 
-        pid = a.assessment.patient_id if a.assessment else ""
-        if patient_id and pid != patient_id:
-            continue
+    if patient_id:
+        filters.append(AssessmentRow.patient_id == patient_id)
 
-        filtered.append(a)
+    total_matching = int(
+        db.scalar(
+            select(func.count(AlertRow.id))
+            .join(AssessmentRow, AssessmentRow.id == AlertRow.assessment_id)
+            .where(*filters)
+        )
+        or 0
+    )
 
-    total_matching = len(filtered)
-    page_rows = filtered[offset : offset + limit]
+    page_stmt = (
+        select(AlertRow)
+        .join(AssessmentRow, AssessmentRow.id == AlertRow.assessment_id)
+        .where(*filters)
+        .options(
+            selectinload(AlertRow.assessment).selectinload(AssessmentRow.patient)
+        )
+        .order_by(AlertRow.score.desc(), AlertRow.id.asc())
+        .offset(offset)
+        .limit(limit)
+    )
+    page_rows = list(db.scalars(page_stmt).all())
 
     assignee_ids = {
         getattr(a, "assigned_to_user_id", None)
@@ -161,8 +186,11 @@ def get_workqueue(
         labels: dict[str, str] = {}
         for item in items:
             if group_by == "rule":
-                key = str(item["rule_id"])
-                labels[key] = f"Rule {item['rule_id']} · {item['title']}"
+                # A rule can fire for many unrelated patients; never merge those cases.
+                key = f"{item['patient_id']}::{item['rule_id']}"
+                labels[key] = (
+                    f"{item['patient_display_name']} · Rule {item['rule_id']}"
+                )
             elif group_by == "patient":
                 key = str(item["patient_id"])
                 labels[key] = str(item["patient_display_name"])
@@ -193,12 +221,15 @@ def get_workqueue(
 
     return {
         "total_matching": total_matching,
+        "total_groups": len(groups),
+        "limit": limit,
+        "offset": offset,
         "group_by": group_by,
         "fatigue_metrics": {
             "raw_active_alerts": raw_active,
-            "grouped_cluster_count": grouped_clusters,
-            "fatigue_reduction_pct": fatigue_reduction_pct,
-            "repeated_rule_clusters": repeated_rule_clusters,
+            "patient_rule_cluster_count": grouped_clusters,
+            "potential_consolidation_pct": potential_consolidation_pct,
+            "repeated_patient_rule_clusters": repeated_patient_rule_clusters,
             "assigned_to_me_count": assigned_to_me_count,
             "unassigned_active_count": unassigned_active_count,
         },

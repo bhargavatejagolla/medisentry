@@ -42,14 +42,18 @@ def compute_evidence_freshness(
     review_status: str,
     expires_at: date | None,
     today: date | None = None,
+    effective_date: date | None = None,
 ) -> str:
-    """Compute evidence freshness and governance state without inventing clinical status."""
+    """Compute evidence governance/freshness without implying clinical validity."""
     if review_status == "retired":
         return "retired"
     if review_status != "approved":
         return "unverified"
+
+    ref = today or datetime.now(UTC).date()
+    if effective_date is not None and effective_date > ref:
+        return "not_yet_effective"
     if expires_at is not None:
-        ref = today or datetime.now(UTC).date()
         if expires_at < ref:
             return "expired"
         if (expires_at - ref).days <= 30:
@@ -72,7 +76,9 @@ def _to_evidence_spec(row: ClinicalEvidenceRegistryRow) -> ClinicalEvidenceSpec:
         review_status=row.review_status,
         source_version=row.source.publication_version if row.source else None,
         expires_at=row.expires_at,
-        freshness_status=compute_evidence_freshness(row.review_status, row.expires_at),
+        freshness_status=compute_evidence_freshness(
+            row.review_status, row.expires_at, effective_date=row.effective_date
+        ),
     )
 
 

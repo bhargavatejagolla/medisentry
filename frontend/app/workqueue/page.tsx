@@ -304,7 +304,7 @@ export default function WorkqueuePage() {
               {fatigue.raw_active_alerts}
             </div>
             <div className="mt-1 text-xs text-[var(--muted)]">
-              Across {fatigue.grouped_cluster_count} distinct rule clusters
+              Across {fatigue.patient_rule_cluster_count} patient + rule clusters
             </div>
           </CardContent>
         </Card>
@@ -312,14 +312,14 @@ export default function WorkqueuePage() {
         <Card>
           <CardContent className="pt-5">
             <div className="flex items-center justify-between text-xs text-[var(--muted)]">
-              <span>Fatigue Consolidation</span>
+              <span>Potential Grouping</span>
               <Layers className="h-4 w-4 text-[var(--primary)]" />
             </div>
             <div className="mt-2 text-2xl font-bold text-[var(--foreground)]">
-              {fatigue.fatigue_reduction_pct}%
+              {fatigue.potential_consolidation_pct}%
             </div>
             <div className="mt-1 text-xs text-[var(--muted)]">
-              {fatigue.repeated_rule_clusters} repeated rule groups
+              {fatigue.repeated_patient_rule_clusters} repeated patient + rule groups · display only
             </div>
           </CardContent>
         </Card>

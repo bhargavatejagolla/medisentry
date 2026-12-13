@@ -36,6 +36,8 @@ from ..db.models import (
     PatientMedicationRow,
     PatientRow,
     ProfileRow,
+    PermissionRow,
+    RolePermissionRow,
     RoleRow,
 )
 from ..domain.enums import MedSource, MedStatus
@@ -1052,10 +1054,13 @@ def list_assignable_members(
         )
         .join(OrganizationMembershipRow, OrganizationMembershipRow.user_id == ProfileRow.id)
         .join(RoleRow, RoleRow.id == OrganizationMembershipRow.role_id)
+        .join(RolePermissionRow, RolePermissionRow.role_id == RoleRow.id)
+        .join(PermissionRow, PermissionRow.id == RolePermissionRow.permission_id)
         .where(
             OrganizationMembershipRow.organization_id == str(context.organization_id),
             OrganizationMembershipRow.status == "active",
             ProfileRow.status == "active",
+            PermissionRow.code == "alert.review",
         )
         .order_by(ProfileRow.display_name.asc(), ProfileRow.email.asc())
     ).all()
