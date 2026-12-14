@@ -512,6 +512,14 @@ class MedicationReconciliationItemRow(UUIDPrimaryKeyMixin, TimestampMixin, Base)
 
 class MedicationChangeRow(UUIDPrimaryKeyMixin, Base):
     __tablename__ = "medication_changes"
+    __table_args__ = (
+        Index(
+            "ix_med_changes_med_effective",
+            "patient_medication_id",
+            "effective_at",
+            "recorded_at",
+        ),
+    )
 
     patient_medication_id: Mapped[str] = mapped_column(
         GUID(), ForeignKey("patient_medications.id", ondelete="RESTRICT"), nullable=False

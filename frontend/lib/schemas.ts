@@ -729,6 +729,12 @@ export const PatientTimelineEventSchema = z.object({
   reference_id: z.string().nullable().optional(),
 });
 
+export const PatientTimelinePageSchema = z.object({
+  items: z.array(PatientTimelineEventSchema),
+  next_cursor: z.string().nullable().optional(),
+  has_more: z.boolean(),
+});
+
 export const PatientTrendsSchema = z.object({
   patient_id: z.string(),
   assessment_points: z.array(

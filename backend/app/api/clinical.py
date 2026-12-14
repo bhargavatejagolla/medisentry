@@ -17,6 +17,7 @@ from ..db.models import (
 )
 from ..db.session import get_db
 from ..audit.service import record_event
+from ..services.monitoring_service import trigger_reassessment_request
 
 router = APIRouter(prefix="/patients/{patient_id}", tags=["patient-clinical-context"])
 
@@ -191,6 +192,17 @@ def add_condition(patient_id: str, payload: ConditionCreate, context: Authorizat
         resolved_at=payload.resolved_at, notes=payload.notes, encounter_id=_validate_encounter(db, patient_id, context, payload.encounter_id))
     db.add(row); db.flush()
     _event(db, context, patient_id, "create", "patient_condition", row.id, {"clinical_status": row.clinical_status, "verification_status": row.verification_status})
+    trigger_reassessment_request(
+        db,
+        patient_id,
+        trigger_type="condition_change",
+        reason=f"Condition recorded: {row.condition_name} ({row.clinical_status})",
+        context=context,
+        trigger_ref_id=row.id,
+        idempotency_key=f"cond_create:{row.id}",
+        auto_commit=False,
+        verify_access=False,
+    )
     db.commit(); db.refresh(row)
     return _condition(row)
 
@@ -204,6 +216,17 @@ def update_condition(patient_id: str, condition_id: str, payload: ConditionUpdat
     if "name" in changes: row.condition_name = changes.pop("name").strip()
     for key, value in changes.items(): setattr(row, key, value)
     _event(db, context, patient_id, "update", "patient_condition", row.id, {"updated_fields": list(payload.model_fields_set)})
+    trigger_reassessment_request(
+        db,
+        patient_id,
+        trigger_type="condition_change",
+        reason=f"Condition updated: {row.condition_name} ({row.clinical_status})",
+        context=context,
+        trigger_ref_id=row.id,
+        idempotency_key=f"cond_update:{row.id}:{datetime.now(UTC).isoformat()}",
+        auto_commit=False,
+        verify_access=False,
+    )
     db.commit(); db.refresh(row)
     return _condition(row)
 
@@ -259,6 +282,17 @@ def add_observation(patient_id: str, payload: ObservationCreate, context: Author
             patient.pregnancy_status = "unknown"
     db.add(row); db.flush()
     _event(db, context, patient_id, "create", "clinical_observation", row.id, {"observation_type": row.observation_type, "verification_status": row.verification_status})
+    trigger_reassessment_request(
+        db,
+        patient_id,
+        trigger_type="observation_change",
+        reason=f"Clinical observation recorded: {row.observation_type}",
+        context=context,
+        trigger_ref_id=row.id,
+        idempotency_key=f"obs_create:{row.id}",
+        auto_commit=False,
+        verify_access=False,
+    )
     db.commit(); db.refresh(row)
     return _observation(row)
 

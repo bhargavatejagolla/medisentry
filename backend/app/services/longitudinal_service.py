@@ -50,12 +50,20 @@ def get_patient_timeline(
     context: AuthorizationContext,
     *,
     event_type: str | None = None,
-    limit: int = 100,
-) -> list[dict[str, Any]] | None:
-    """Return bitemporal chronological timeline across medication, clinical, and assessment events."""
+    limit: int = 50,
+    before: str | None = None,
+) -> dict[str, Any] | None:
+    """Return bounded, cursor-paginated bitemporal timeline across medication, clinical, and assessment events."""
     patient = _verify_patient_read(db, patient_id, context)
     if patient is None:
         return None
+
+    before_dt: datetime | None = None
+    if before:
+        parsed = datetime.fromisoformat(before.replace("Z", "+00:00"))
+        before_dt = parsed.replace(tzinfo=UTC) if parsed.tzinfo is None else parsed.astimezone(UTC)
+
+    fetch_limit = limit + 1
 
     med_rows = list(
         db.scalars(
@@ -64,36 +72,70 @@ def get_patient_timeline(
     )
     med_name_map = {m.id: m.original_name for m in med_rows}
 
-    med_changes = list(
-        db.scalars(
+    med_changes: list[MedicationChangeRow] = []
+    if not event_type or event_type == "medication":
+        mc_stmt = (
             select(MedicationChangeRow)
             .join(
                 PatientMedicationRow,
                 PatientMedicationRow.id == MedicationChangeRow.patient_medication_id,
             )
             .where(PatientMedicationRow.patient_id == patient_id)
-        ).all()
-    )
-    observations = list(
-        db.scalars(
-            select(ClinicalObservationRow).where(ClinicalObservationRow.patient_id == patient_id)
-        ).all()
-    )
-    conditions = list(
-        db.scalars(
-            select(PatientConditionRow).where(PatientConditionRow.patient_id == patient_id)
-        ).all()
-    )
-    encounters = list(
-        db.scalars(
-            select(PatientEncounterRow).where(PatientEncounterRow.patient_id == patient_id)
-        ).all()
-    )
-    assessments = list(
-        db.scalars(
-            select(AssessmentRow).where(AssessmentRow.patient_id == patient_id)
-        ).all()
-    )
+        )
+        if before_dt is not None:
+            mc_stmt = mc_stmt.where(MedicationChangeRow.effective_at < before_dt)
+        med_changes = list(
+            db.scalars(
+                mc_stmt.order_by(
+                    MedicationChangeRow.effective_at.desc(),
+                    MedicationChangeRow.recorded_at.desc(),
+                ).limit(fetch_limit)
+            ).all()
+        )
+
+    observations: list[ClinicalObservationRow] = []
+    if not event_type or event_type == "observation":
+        obs_stmt = select(ClinicalObservationRow).where(ClinicalObservationRow.patient_id == patient_id)
+        if before_dt is not None:
+            obs_stmt = obs_stmt.where(ClinicalObservationRow.observed_at < before_dt)
+        observations = list(
+            db.scalars(
+                obs_stmt.order_by(ClinicalObservationRow.observed_at.desc()).limit(fetch_limit)
+            ).all()
+        )
+
+    conditions: list[PatientConditionRow] = []
+    if not event_type or event_type == "condition":
+        cond_stmt = select(PatientConditionRow).where(PatientConditionRow.patient_id == patient_id)
+        if before_dt is not None:
+            cond_stmt = cond_stmt.where(PatientConditionRow.recorded_at < before_dt)
+        conditions = list(
+            db.scalars(
+                cond_stmt.order_by(PatientConditionRow.recorded_at.desc()).limit(fetch_limit)
+            ).all()
+        )
+
+    encounters: list[PatientEncounterRow] = []
+    if not event_type or event_type == "encounter":
+        enc_stmt = select(PatientEncounterRow).where(PatientEncounterRow.patient_id == patient_id)
+        if before_dt is not None:
+            enc_stmt = enc_stmt.where(PatientEncounterRow.started_at < before_dt)
+        encounters = list(
+            db.scalars(
+                enc_stmt.order_by(PatientEncounterRow.started_at.desc()).limit(fetch_limit)
+            ).all()
+        )
+
+    assessments: list[AssessmentRow] = []
+    if not event_type or event_type == "assessment":
+        ass_stmt = select(AssessmentRow).where(AssessmentRow.patient_id == patient_id)
+        if before_dt is not None:
+            ass_stmt = ass_stmt.where(AssessmentRow.created_at < before_dt)
+        assessments = list(
+            db.scalars(
+                ass_stmt.order_by(AssessmentRow.created_at.desc()).limit(fetch_limit)
+            ).all()
+        )
 
     actor_ids: set[str] = set()
     for mc in med_changes:
@@ -239,14 +281,18 @@ def get_patient_timeline(
             }
         )
 
-    if event_type:
-        events = [e for e in events if e["event_type"] == event_type]
-
     events.sort(
         key=lambda e: (e["effective_at"] or "", e["recorded_at"] or ""),
         reverse=True,
     )
-    return events[:limit]
+    has_more = len(events) > limit
+    page_items = events[:limit]
+    next_cursor = page_items[-1]["effective_at"] if (has_more and page_items) else None
+    return {
+        "items": page_items,
+        "next_cursor": next_cursor,
+        "has_more": has_more,
+    }
 
 
 def get_patient_trends(

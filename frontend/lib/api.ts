@@ -7,7 +7,7 @@ import {
   AlertTimelineEventSchema,
   AssignableMemberSchema,
   MonitoringOverviewSchema,
-  PatientTimelineEventSchema,
+  PatientTimelinePageSchema,
   PatientTrendsSchema,
   WorkqueueResponseSchema,
   AliasSuggestionSchema,
@@ -309,11 +309,19 @@ export const api = {
   getAlertDetail: (alertId: string) =>
     req(`/alerts/${encodeURIComponent(alertId)}`, AlertDetailSchema),
 
-  getPatientLongitudinalTimeline: (patientId: string, eventType?: string) => {
-    const qs = eventType ? `?event_type=${encodeURIComponent(eventType)}` : "";
+  getPatientLongitudinalTimeline: (
+    patientId: string,
+    eventType?: string,
+    before?: string,
+    limit = 50
+  ) => {
+    const qs = new URLSearchParams();
+    if (eventType) qs.set("event_type", eventType);
+    if (before) qs.set("before", before);
+    qs.set("limit", String(limit));
     return req(
-      `/patients/${encodeURIComponent(patientId)}/longitudinal-timeline${qs}`,
-      z.array(PatientTimelineEventSchema)
+      `/patients/${encodeURIComponent(patientId)}/longitudinal-timeline?${qs.toString()}`,
+      PatientTimelinePageSchema
     );
   },
 

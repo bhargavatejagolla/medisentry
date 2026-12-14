@@ -1,4 +1,4 @@
-"""Phase 7.6–7.7: Configurable monitoring schedules & idempotent reassessment requests."""
+"""Phase 7.6–7.7: Configurable monitoring schedules, due-schedule processor & idempotent reassessment requests."""
 from __future__ import annotations
 
 from datetime import UTC, datetime, timedelta
@@ -6,6 +6,7 @@ from typing import Any
 from uuid import uuid4
 
 from sqlalchemy import func, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from ..authorization.patient_access import patient_access_exists
@@ -91,81 +92,7 @@ def upsert_monitoring_schedule(
     }
 
 
-def trigger_reassessment_request(
-    db: Session,
-    patient_id: str,
-    *,
-    trigger_type: str,
-    reason: str,
-    context: AuthorizationContext,
-    trigger_ref_id: str | None = None,
-    idempotency_key: str | None = None,
-    due_at: datetime | None = None,
-) -> dict[str, Any] | None:
-    patient = db.scalar(
-        select(PatientRow).where(
-            PatientRow.id == patient_id,
-            PatientRow.organization_id == str(context.organization_id),
-            patient_access_exists(context, PatientRow.id, "write"),
-        )
-    )
-    if patient is None:
-        return None
-
-    if idempotency_key:
-        existing = db.scalar(
-            select(ReassessmentRequestRow).where(
-                ReassessmentRequestRow.idempotency_key == idempotency_key
-            )
-        )
-        if existing is not None:
-            return {
-                "id": existing.id,
-                "patient_id": existing.patient_id,
-                "trigger_type": existing.trigger_type,
-                "reason": existing.reason,
-                "status": existing.status,
-                "due_at": _iso(existing.due_at),
-                "idempotent_reused": True,
-            }
-
-    # Also avoid duplicate pending requests for the exact same patient + trigger_type when no key given
-    if not idempotency_key:
-        pending_same = db.scalar(
-            select(ReassessmentRequestRow).where(
-                ReassessmentRequestRow.patient_id == patient_id,
-                ReassessmentRequestRow.trigger_type == trigger_type,
-                ReassessmentRequestRow.status == "pending",
-            )
-        )
-        if pending_same is not None:
-            return {
-                "id": pending_same.id,
-                "patient_id": pending_same.patient_id,
-                "trigger_type": pending_same.trigger_type,
-                "reason": pending_same.reason,
-                "status": pending_same.status,
-                "due_at": _iso(pending_same.due_at),
-                "idempotent_reused": True,
-            }
-
-    now = datetime.now(UTC)
-    req = ReassessmentRequestRow(
-        id=str(uuid4()),
-        organization_id=str(context.organization_id),
-        patient_id=patient_id,
-        trigger_type=trigger_type,
-        trigger_ref_id=trigger_ref_id,
-        reason=reason.strip(),
-        status="pending",
-        due_at=due_at or now,
-        idempotency_key=idempotency_key,
-        created_by=str(context.user_id),
-        created_at=now,
-    )
-    db.add(req)
-    db.commit()
-    db.refresh(req)
+def _serialize_request(req: ReassessmentRequestRow, *, reused: bool) -> dict[str, Any]:
     return {
         "id": req.id,
         "patient_id": req.patient_id,
@@ -173,7 +100,154 @@ def trigger_reassessment_request(
         "reason": req.reason,
         "status": req.status,
         "due_at": _iso(req.due_at),
-        "idempotent_reused": False,
+        "idempotent_reused": reused,
+    }
+
+
+def trigger_reassessment_request(
+    db: Session,
+    patient_id: str,
+    *,
+    trigger_type: str,
+    reason: str,
+    context: AuthorizationContext | None = None,
+    organization_id: str | None = None,
+    created_by: str | None = None,
+    trigger_ref_id: str | None = None,
+    idempotency_key: str | None = None,
+    due_at: datetime | None = None,
+    auto_commit: bool = True,
+    verify_access: bool = True,
+) -> dict[str, Any] | None:
+    actor_id: str | None = None
+    if verify_access and context is not None:
+        patient = db.scalar(
+            select(PatientRow).where(
+                PatientRow.id == patient_id,
+                PatientRow.organization_id == str(context.organization_id),
+                patient_access_exists(context, PatientRow.id, "write"),
+            )
+        )
+        if patient is None:
+            return None
+        org_id = str(context.organization_id)
+        actor_id = str(context.user_id)
+    else:
+        org_id = organization_id or (str(context.organization_id) if context else "")
+        if not org_id:
+            org_id = str(db.scalar(select(PatientRow.organization_id).where(PatientRow.id == patient_id)) or "")
+        actor_id = created_by or (str(context.user_id) if context else None)
+
+    if idempotency_key:
+        existing = db.scalar(
+            select(ReassessmentRequestRow).where(
+                ReassessmentRequestRow.organization_id == org_id,
+                ReassessmentRequestRow.patient_id == patient_id,
+                ReassessmentRequestRow.idempotency_key == idempotency_key,
+            )
+        )
+        if existing is not None:
+            return _serialize_request(existing, reused=True)
+    else:
+        pending_same = db.scalar(
+            select(ReassessmentRequestRow).where(
+                ReassessmentRequestRow.organization_id == org_id,
+                ReassessmentRequestRow.patient_id == patient_id,
+                ReassessmentRequestRow.trigger_type == trigger_type,
+                ReassessmentRequestRow.status == "pending",
+            )
+        )
+        if pending_same is not None:
+            return _serialize_request(pending_same, reused=True)
+
+    now = datetime.now(UTC)
+    req = ReassessmentRequestRow(
+        id=str(uuid4()),
+        organization_id=org_id,
+        patient_id=patient_id,
+        trigger_type=trigger_type,
+        trigger_ref_id=trigger_ref_id,
+        reason=reason.strip(),
+        status="pending",
+        due_at=due_at or now,
+        idempotency_key=idempotency_key,
+        created_by=actor_id,
+        created_at=now,
+    )
+    try:
+        with db.begin_nested():
+            db.add(req)
+            db.flush()
+    except IntegrityError:
+        if idempotency_key:
+            winner = db.scalar(
+                select(ReassessmentRequestRow).where(
+                    ReassessmentRequestRow.organization_id == org_id,
+                    ReassessmentRequestRow.patient_id == patient_id,
+                    ReassessmentRequestRow.idempotency_key == idempotency_key,
+                )
+            )
+            if winner is not None:
+                return _serialize_request(winner, reused=True)
+        raise
+
+    if auto_commit:
+        db.commit()
+        db.refresh(req)
+    return _serialize_request(req, reused=False)
+
+
+def process_due_monitoring_schedules(
+    db: Session,
+    context: AuthorizationContext | None = None,
+    *,
+    now: datetime | None = None,
+    auto_commit: bool = True,
+) -> dict[str, Any]:
+    """Idempotently enqueue scheduled_due reassessment requests for any due active schedules."""
+    ref_now = _as_utc(now) or datetime.now(UTC)
+    stmt = select(MonitoringScheduleRow).where(
+        MonitoringScheduleRow.status == "active",
+        MonitoringScheduleRow.next_due_at <= ref_now,
+    )
+    if context is not None:
+        stmt = stmt.where(
+            MonitoringScheduleRow.organization_id == str(context.organization_id),
+            patient_access_exists(context, MonitoringScheduleRow.patient_id, "read"),
+        )
+    due_schedules = list(db.scalars(stmt).all())
+
+    created_count = 0
+    reused_count = 0
+    for sched in due_schedules:
+        due_iso = _iso(sched.next_due_at) or ref_now.isoformat()
+        idem_key = f"sched:{sched.patient_id}:{due_iso}"
+        res = trigger_reassessment_request(
+            db,
+            sched.patient_id,
+            trigger_type="scheduled_due",
+            reason=f"Scheduled {sched.cadence_days}-day monitoring reassessment due ({due_iso[:10]}).",
+            context=context,
+            organization_id=sched.organization_id,
+            created_by=str(context.user_id) if context else sched.created_by,
+            trigger_ref_id=sched.id,
+            idempotency_key=idem_key,
+            due_at=sched.next_due_at,
+            auto_commit=False,
+            verify_access=False,
+        )
+        if res is not None:
+            if res["idempotent_reused"]:
+                reused_count += 1
+            else:
+                created_count += 1
+
+    if auto_commit and (created_count > 0):
+        db.commit()
+    return {
+        "processed_schedules": len(due_schedules),
+        "created_requests": created_count,
+        "reused_requests": reused_count,
     }
 
 
@@ -233,6 +307,9 @@ def get_monitoring_overview(
     db: Session,
     context: AuthorizationContext,
 ) -> dict[str, Any]:
+    # Automatically enqueue any due scheduled reassessments for accessible patients
+    process_due_monitoring_schedules(db, context, auto_commit=True)
+
     accessible_patient_ids = (
         select(PatientRow.id)
         .where(

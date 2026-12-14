@@ -115,13 +115,16 @@ def build_risk_diff(
                     )
                 elif med_removed_or_stopped:
                     classification = "mitigated_by_med_change"
-                    reason = "At least one involved medication was removed, discontinued, or placed on hold."
+                    reason = "Potential mitigation: at least one involved medication was removed, discontinued, or placed on hold."
                 elif version_shifted:
-                    classification = "superseded_by_rule_change"
-                    reason = "Reference or clinical rule version changed between assessments."
+                    classification = "superseded_by_rule_or_evidence_change"
+                    reason = "Reference, clinical rule, or evidence version changed between assessments; requires clinician confirmation."
+                elif str(item.get("review_status", "")) == "resolved":
+                    classification = "confirmed_clinical_resolution"
+                    reason = "Clinician previously marked this finding resolved and it did not re-trigger."
                 else:
-                    classification = "no_longer_triggered"
-                    reason = "Finding did not re-trigger under current clinical context."
+                    classification = "no_longer_triggered_pending_confirmation"
+                    reason = "Alert did not re-trigger under current inputs; pending clinical confirmation before treating as resolved."
 
                 disappeared_findings.append(
                     {
@@ -130,7 +133,7 @@ def build_risk_diff(
                         "reason": reason,
                     }
                 )
-                if classification != "indeterminate_incomplete_context":
+                if classification in ("confirmed_clinical_resolution", "mitigated_by_med_change"):
                     resolved_findings.append(item)
         elif len(b_list) == 1 and len(c_list) == 1:
             base_a, curr_a = b_list[0], c_list[0]

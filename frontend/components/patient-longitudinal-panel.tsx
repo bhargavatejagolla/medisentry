@@ -202,13 +202,13 @@ export function PatientLongitudinalPanel({ patientId }: { patientId: string }) {
           </div>
         </CardHeader>
         <CardContent>
-          {(timelineQ.data ?? []).length === 0 ? (
+          {(timelineQ.data?.items ?? []).length === 0 ? (
             <p className="text-xs text-[var(--muted)]">
               No longitudinal events recorded for this filter yet.
             </p>
           ) : (
             <ul className="space-y-2.5 text-xs">
-              {(timelineQ.data ?? []).map((ev) => (
+              {(timelineQ.data?.items ?? []).map((ev) => (
                 <li
                   key={ev.event_id}
                   className="rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--surface-1)] p-3"

@@ -11,6 +11,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from ..audit.service import record_event
+from ..services.monitoring_service import trigger_reassessment_request
 from ..authorization.patient_access import require_patient_access
 from ..authorization.permissions import AuthorizationContext, bind_rls_context, require_permission
 from ..db.models import (
@@ -213,6 +214,17 @@ def create_medication(
     record_event(db, action="medication_created", target_type="patient_medication", target_id=row.id,
                  actor_id=str(context.user_id), organization_id=str(context.organization_id), patient_id=patient_id,
                  details={"medication_kind": row.medication_kind, "status": row.status, "source_id": source.id})
+    trigger_reassessment_request(
+        db,
+        patient_id,
+        trigger_type="medication_change",
+        reason=f"Medication added: {row.original_name} ({row.status})",
+        context=context,
+        trigger_ref_id=row.id,
+        idempotency_key=f"med_create:{row.id}",
+        auto_commit=False,
+        verify_access=False,
+    )
     db.commit()
     db.refresh(row)
     return _serialize(row)
@@ -270,6 +282,17 @@ def update_medication(
     record_event(db, action="medication_updated", target_type="patient_medication", target_id=row.id,
                  actor_id=str(context.user_id), organization_id=str(context.organization_id), patient_id=patient_id,
                  details={"changed_fields": sorted(changes), "previous_status": previous["status"], "new_status": row.status})
+    trigger_reassessment_request(
+        db,
+        patient_id,
+        trigger_type="medication_change",
+        reason=f"Medication {change_type.replace('_', ' ')}: {row.original_name}",
+        context=context,
+        trigger_ref_id=row.id,
+        idempotency_key=f"med_update:{row.id}:{now.isoformat()}",
+        auto_commit=False,
+        verify_access=False,
+    )
     db.commit()
     db.refresh(row)
     return _serialize(row)
@@ -302,6 +325,17 @@ def discontinue_medication(
     record_event(db, action="medication_discontinued", target_type="patient_medication", target_id=row.id,
                  actor_id=str(context.user_id), organization_id=str(context.organization_id), patient_id=patient_id,
                  details={"reason": reason, "effective_at": (effective_at or now).isoformat()})
+    trigger_reassessment_request(
+        db,
+        patient_id,
+        trigger_type="medication_change",
+        reason=f"Medication discontinued: {row.original_name} ({reason})",
+        context=context,
+        trigger_ref_id=row.id,
+        idempotency_key=f"med_disc:{row.id}:{now.isoformat()}",
+        auto_commit=False,
+        verify_access=False,
+    )
     db.commit()
     db.refresh(row)
     return _serialize(row)

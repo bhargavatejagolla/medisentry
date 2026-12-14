@@ -399,7 +399,12 @@ class ReassessmentRequestRow(UUIDPrimaryKeyMixin, Base):
 
     __tablename__ = "reassessment_requests"
     __table_args__ = (
-        UniqueConstraint("idempotency_key", name="uq_reassessment_requests_idempotency"),
+        UniqueConstraint(
+            "organization_id",
+            "patient_id",
+            "idempotency_key",
+            name="uq_reassessment_requests_org_patient_idem",
+        ),
         CheckConstraint(
             "trigger_type IN ('medication_change', 'observation_change', 'condition_change', 'scheduled_due', 'manual')",
             name="ck_reassessment_requests_trigger",

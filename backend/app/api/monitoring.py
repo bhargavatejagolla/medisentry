@@ -36,17 +36,27 @@ class ReassessmentTriggerRequest(BaseModel):
 def get_patient_longitudinal_timeline(
     patient_id: str,
     event_type: str | None = Query(default=None),
-    limit: int = Query(default=100, ge=1, le=300),
+    limit: int = Query(default=50, ge=1, le=200),
+    before: str | None = Query(default=None),
     context: AuthorizationContext = Depends(require_permission("patient.read")),
     db: Session = Depends(get_db),
-) -> list[dict[str, Any]]:
+) -> dict[str, Any]:
     bind_rls_context(db, context, "patient.read")
-    items = longitudinal_service.get_patient_timeline(
-        db, patient_id, context, event_type=event_type, limit=limit
+    page = longitudinal_service.get_patient_timeline(
+        db, patient_id, context, event_type=event_type, limit=limit, before=before
     )
-    if items is None:
+    if page is None:
         raise HTTPException(status_code=404, detail="Patient not found")
-    return items
+    return page
+
+
+@router.post("/monitoring/process-due")
+def process_due_schedules(
+    context: AuthorizationContext = Depends(require_permission("patient.update")),
+    db: Session = Depends(get_db),
+) -> dict[str, Any]:
+    bind_rls_context(db, context, "patient.update")
+    return monitoring_service.process_due_monitoring_schedules(db, context, auto_commit=True)
 
 
 @router.get("/patients/{patient_id}/trends")

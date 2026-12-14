@@ -4,22 +4,31 @@ import json
 from datetime import UTC, datetime, timedelta
 from uuid import UUID, uuid4
 
+from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
 from sqlalchemy.orm import Session, sessionmaker
 from sqlalchemy.pool import StaticPool
 
+from app.auth.dependencies import get_current_user
+from app.auth.schemas import AuthenticatedUser
 from app.authorization.permissions import AuthorizationContext
 from app.clinical.risk_diff import build_risk_diff
 from app.db.models import (
     Base,
     ClinicalObservationRow,
     MedicationChangeRow,
+    MonitoringScheduleRow,
     OrganizationMembershipRow,
     OrganizationRow,
     PatientMedicationRow,
+    PermissionRow,
     ProfileRow,
+    ReassessmentRequestRow,
+    RolePermissionRow,
     RoleRow,
 )
+from app.db.session import get_db
+from app.main import app
 from app.services import assessment_service, longitudinal_service, monitoring_service
 
 
@@ -114,6 +123,33 @@ def test_risk_diff_prevents_false_resolution_on_incomplete_context() -> None:
     assert diff["disappeared_findings"][0]["resolution_classification"] == "indeterminate_incomplete_context"
     assert any(c["field"] == "egfr" for c in diff["context_diff"])
 
+    # Stricter resolution semantics: complete assessment where alert did not re-trigger
+    # without clinician resolution or med stop -> no_longer_triggered_pending_confirmation (NOT in resolved_findings)
+    curr_complete_unconfirmed = {
+        "id": "a3",
+        "patient_id": "p1",
+        "reference_version": "v1",
+        "summary": {
+            "assessment_completeness": "complete",
+            "clinical_context": {"demographics": {"egfr": 45, "age": 70}},
+            "rule_versions": ["R1@1.0"],
+            "evidence_versions": [],
+        },
+        "alerts": [],
+    }
+    diff_pending = build_risk_diff(base, curr_complete_unconfirmed, [_Snap("Metformin")], [_Snap("Metformin")])
+    assert len(diff_pending["resolved_findings"]) == 0
+    assert diff_pending["disappeared_findings"][0]["resolution_classification"] == "no_longer_triggered_pending_confirmation"
+
+    # Rule/version change -> superseded_by_rule_or_evidence_change (NOT in resolved_findings)
+    curr_rule_changed = {
+        **curr_complete_unconfirmed,
+        "reference_version": "v2",
+    }
+    diff_ver = build_risk_diff(base, curr_rule_changed, [_Snap("Metformin")], [_Snap("Metformin")])
+    assert len(diff_ver["resolved_findings"]) == 0
+    assert diff_ver["disappeared_findings"][0]["resolution_classification"] == "superseded_by_rule_or_evidence_change"
+
 
 def test_phase7_timeline_trends_and_idempotent_monitoring() -> None:
     db = _mem_session()
@@ -163,11 +199,17 @@ def test_phase7_timeline_trends_and_idempotent_monitoring() -> None:
         )
         db.commit()
 
-        # 7.1: Bitemporal timeline + isolation
-        timeline = longitudinal_service.get_patient_timeline(db, pid, ctx_a)
-        assert timeline is not None
-        assert any(e["subtype"] == "dosage_changed" for e in timeline)
-        assert any(e["event_type"] == "observation" for e in timeline)
+        # 7.1: Bitemporal timeline + cursor pagination + isolation
+        timeline_page1 = longitudinal_service.get_patient_timeline(db, pid, ctx_a, limit=1)
+        assert timeline_page1 is not None
+        assert len(timeline_page1["items"]) == 1
+        assert timeline_page1["has_more"] is True
+        assert timeline_page1["next_cursor"] is not None
+
+        timeline_all = longitudinal_service.get_patient_timeline(db, pid, ctx_a, limit=50)
+        assert timeline_all is not None
+        assert any(e["subtype"] == "dosage_changed" for e in timeline_all["items"])
+        assert any(e["event_type"] == "observation" for e in timeline_all["items"])
         assert longitudinal_service.get_patient_timeline(db, pid, ctx_b) is None
 
         # 7.6–7.7: Configurable monitoring schedule & idempotent reassessment requests
@@ -215,5 +257,110 @@ def test_phase7_timeline_trends_and_idempotent_monitoring() -> None:
         assert trends is not None
         assert len(trends["assessment_points"]) == 2
         assert len(trends["egfr_series"]) == 1
+
+        # 7.6–7.7: Due schedule processor idempotency + patient-scoped idempotency keys
+        sched_row = db.query(MonitoringScheduleRow).filter_by(patient_id=pid).one()
+        sched_row.next_due_at = datetime.now(UTC) - timedelta(hours=2)
+        db.commit()
+
+        proc1 = monitoring_service.process_due_monitoring_schedules(db, ctx_a)
+        proc2 = monitoring_service.process_due_monitoring_schedules(db, ctx_a)
+        assert proc1["created_requests"] == 1
+        assert proc2["created_requests"] == 0
+        assert proc2["reused_requests"] == 1
+
+        # Same idempotency_key on a DIFFERENT patient does not collide
+        created_other = assessment_service.create_patient(
+            db, {"display_name": "Other Patient", "age": 55, "medications": []}, context=ctx_a
+        )
+        req_p1 = monitoring_service.trigger_reassessment_request(
+            db, pid, trigger_type="manual", reason="P1 check", context=ctx_a, idempotency_key="shared-key"
+        )
+        req_p2 = monitoring_service.trigger_reassessment_request(
+            db, created_other["id"], trigger_type="manual", reason="P2 check", context=ctx_a, idempotency_key="shared-key"
+        )
+        assert req_p1 is not None and req_p2 is not None
+        assert req_p1["id"] != req_p2["id"]
     finally:
+        db.close()
+
+
+def test_automatic_triggers_and_http_auth_boundaries() -> None:
+    db = _mem_session()
+    try:
+        ctx_a, ctx_b = _seed_users(db)
+        # Grant patient.read/update to role_id in DB so FastAPI require_permission resolves
+        role = db.query(RoleRow).filter_by(name="clinician").one()
+        for code in ("patient.read", "patient.create", "patient.update", "assessment.run", "assessment.read", "alert.read"):
+            p = PermissionRow(id=str(uuid4()), code=code, description=code)
+            db.add(p)
+            db.flush()
+            db.add(RolePermissionRow(role_id=role.id, permission_id=p.id))
+        db.commit()
+
+        created = assessment_service.create_patient(
+            db, {"display_name": "Auto Trigger Patient", "age": 66, "medications": []}, context=ctx_a
+        )
+        pid = created["id"]
+
+        active_uid: dict[str, UUID] = {"id": ctx_a.user_id}
+        app.dependency_overrides[get_db] = lambda: db
+        app.dependency_overrides[get_current_user] = lambda: AuthenticatedUser(
+            id=active_uid["id"], email="a@lc.org", role="authenticated"
+        )
+        client = TestClient(app)
+        headers = {"X-Organization-Id": str(ctx_a.organization_id)}
+
+        # 1. Creating medication automatically creates pending reassessment request
+        med_resp = client.post(
+            f"/patients/{pid}/medications",
+            json={"original_name": "Warfarin 5mg", "status": "active", "source_type": "clinician"},
+            headers=headers,
+        )
+        assert med_resp.status_code == 201
+        med_id = med_resp.json()["id"]
+
+        # 2. Updating dosage classifies dosage_changed & creates reassessment request
+        patch_resp = client.patch(
+            f"/patients/{pid}/medications/{med_id}",
+            json={"dose": "2.5mg"},
+            headers=headers,
+        )
+        assert patch_resp.status_code == 200
+        changes = db.query(MedicationChangeRow).filter_by(patient_medication_id=med_id).all()
+        assert any(c.change_type == "dosage_changed" for c in changes)
+
+        # 3. Adding observation automatically creates observation_change reassessment request
+        obs_resp = client.post(
+            f"/patients/{pid}/observations",
+            json={
+                "observation_type": "egfr",
+                "value_numeric": 29.0,
+                "unit": "mL/min/1.73m2",
+                "observed_at": datetime.now(UTC).isoformat(),
+                "verification_status": "confirmed",
+            },
+            headers=headers,
+        )
+        assert obs_resp.status_code == 201
+
+        pending = db.query(ReassessmentRequestRow).filter_by(patient_id=pid, status="pending").all()
+        trigger_types = {r.trigger_type for r in pending}
+        assert "medication_change" in trigger_types
+        assert "observation_change" in trigger_types
+
+        # 4. Authorization isolation: ctx_b (no PatientAccessRow) gets 404 on longitudinal endpoints
+        active_uid["id"] = ctx_b.user_id
+        assert client.get(f"/patients/{pid}/longitudinal-timeline", headers=headers).status_code == 404
+        assert client.get(f"/patients/{pid}/trends", headers=headers).status_code == 404
+        assert client.post(
+            f"/monitoring/patients/{pid}/schedule",
+            json={"cadence_days": 30, "status": "active"},
+            headers=headers,
+        ).status_code == 404
+        ov_b = client.get("/monitoring/overview", headers=headers)
+        assert ov_b.status_code == 200
+        assert ov_b.json()["counts"]["pending_requests"] == 0
+    finally:
+        app.dependency_overrides.clear()
         db.close()
