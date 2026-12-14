@@ -14,12 +14,14 @@ from app.auth.schemas import AuthenticatedUser
 from app.authorization.permissions import AuthorizationContext
 from app.clinical.risk_diff import build_risk_diff
 from app.db.models import (
+    AuditEventRow,
     Base,
     ClinicalObservationRow,
     MedicationChangeRow,
     MonitoringScheduleRow,
     OrganizationMembershipRow,
     OrganizationRow,
+    PatientConditionRow,
     PatientMedicationRow,
     PermissionRow,
     ProfileRow,
@@ -29,7 +31,7 @@ from app.db.models import (
 )
 from app.db.session import get_db
 from app.main import app
-from app.services import assessment_service, longitudinal_service, monitoring_service
+from app.services import assessment_service, longitudinal_service, monitoring_service, monitoring_worker
 
 
 def _mem_session() -> Session:
@@ -435,6 +437,79 @@ def test_automatic_triggers_and_http_auth_boundaries() -> None:
         assert m1 is not None and m2 is not None
         assert m1["id"] == m2["id"]
         assert m2["idempotent_reused"] is True
+
+        # 8. Large same-timestamp tie pagination (35 identical observations, limit=10 -> 4 pages, zero skipped)
+        bulk_ts = datetime(2026, 7, 1, 9, 0, 0, tzinfo=UTC)
+        bulk_ids: list[str] = []
+        for idx in range(35):
+            o = ClinicalObservationRow(
+                organization_id=str(ctx_a.organization_id),
+                patient_id=pid,
+                observation_type="heart_rate",
+                value_numeric=70.0 + idx,
+                unit="bpm",
+                observed_at=bulk_ts,
+                recorded_at=bulk_ts,
+            )
+            db.add(o)
+            db.flush()
+            bulk_ids.append(o.id)
+        # Also add a backdated condition (onset_at 30 days earlier, recorded_at today)
+        backdated_cond = PatientConditionRow(
+            organization_id=str(ctx_a.organization_id),
+            patient_id=pid,
+            condition_name="CKD Stage 3",
+            clinical_status="active",
+            verification_status="confirmed",
+            onset_at=bulk_ts - timedelta(days=30),
+            recorded_at=datetime.now(UTC),
+        )
+        db.add(backdated_cond)
+        db.commit()
+
+        collected_obs: list[str] = []
+        cursor: str | None = None
+        for _ in range(10):
+            pg = longitudinal_service.get_patient_timeline(
+                db, pid, ctx_a, event_type="observation", limit=10, before=cursor
+            )
+            assert pg is not None
+            collected_obs.extend(i["reference_id"] for i in pg["items"])
+            if not pg["has_more"]:
+                break
+            cursor = pg["next_cursor"]
+        assert set(bulk_ids).issubset(set(collected_obs))
+
+        cond_page = longitudinal_service.get_patient_timeline(
+            db, pid, ctx_a, event_type="condition", limit=10
+        )
+        assert cond_page is not None
+        assert len(cond_page["items"]) == 1
+        assert cond_page["items"][0]["effective_at"].startswith("2026-06-01")
+
+        # 9. Background monitoring worker cycle processes due schedules & emits AuditEventRow
+        sched_row.next_due_at = datetime.now(UTC) - timedelta(days=1)
+        db.commit()
+
+        class _NoCloseSession:
+            def __init__(self, inner: Session):
+                self._inner = inner
+            def __getattr__(self, name: str):  # type: ignore[no-untyped-def]
+                return getattr(self._inner, name)
+            def close(self) -> None:
+                pass
+
+        worker_res = monitoring_worker.run_monitoring_cycle(lambda: _NoCloseSession(db))  # type: ignore[arg-type]
+        assert worker_res["created_requests"] >= 1
+        st = monitoring_worker.get_worker_status()
+        assert st["total_runs"] >= 1
+        assert st["consecutive_failures"] == 0
+        assert (
+            db.query(AuditEventRow)
+            .filter_by(patient_id=pid, action="monitoring_schedule_processed")
+            .count()
+            >= 1
+        )
     finally:
         app.dependency_overrides.clear()
         db.close()

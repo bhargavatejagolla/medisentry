@@ -6,7 +6,7 @@ import json
 from datetime import UTC, datetime
 from typing import Any
 
-from sqlalchemy import select
+from sqlalchemy import and_, func, or_, select
 from sqlalchemy.orm import Session, selectinload
 
 from ..authorization.patient_access import patient_access_exists
@@ -50,9 +50,18 @@ def _encode_cursor(eff: str | None, rec: str | None, eid: str) -> str:
     return base64.urlsafe_b64encode(raw.encode("utf-8")).decode("ascii")
 
 
-def _decode_cursor(cursor: str | None) -> tuple[datetime | None, tuple[str, str, str] | None]:
+def _parse_iso_utc(raw: str | None) -> datetime | None:
+    if not raw:
+        return None
+    parsed = datetime.fromisoformat(raw.replace("Z", "+00:00"))
+    return parsed.replace(tzinfo=UTC) if parsed.tzinfo is None else parsed.astimezone(UTC)
+
+
+def _decode_cursor(
+    cursor: str | None,
+) -> tuple[datetime | None, datetime | None, tuple[str, str, str] | None]:
     if not cursor:
-        return None, None
+        return None, None, None
     try:
         padded = cursor + "=" * (-len(cursor) % 4)
         obj = json.loads(base64.urlsafe_b64decode(padded.encode("ascii")).decode("utf-8"))
@@ -60,16 +69,43 @@ def _decode_cursor(cursor: str | None) -> tuple[datetime | None, tuple[str, str,
             eff_str = str(obj.get("e") or "")
             rec_str = str(obj.get("r") or "")
             eid = str(obj.get("id") or "")
-            eff_dt: datetime | None = None
-            if eff_str:
-                parsed = datetime.fromisoformat(eff_str.replace("Z", "+00:00"))
-                eff_dt = parsed.replace(tzinfo=UTC) if parsed.tzinfo is None else parsed.astimezone(UTC)
-            return eff_dt, (eff_str, rec_str, eid)
+            return _parse_iso_utc(eff_str), _parse_iso_utc(rec_str), (eff_str, rec_str, eid)
     except Exception:
         pass
-    parsed = datetime.fromisoformat(cursor.replace("Z", "+00:00"))
-    eff_dt = parsed.replace(tzinfo=UTC) if parsed.tzinfo is None else parsed.astimezone(UTC)
-    return eff_dt, (eff_dt.isoformat(), "", "")
+    eff_dt = _parse_iso_utc(cursor)
+    iso_eff = eff_dt.isoformat() if eff_dt else ""
+    return eff_dt, None, (iso_eff, "", "")
+
+
+def _keyset_where(
+    eff_col: Any,
+    rec_col: Any,
+    id_col: Any,
+    source_prefix: str,
+    c_eff: datetime | None,
+    c_rec: datetime | None,
+    c_eid: str,
+) -> Any | None:
+    if c_eff is None:
+        return None
+    if c_rec is None:
+        return eff_col < c_eff
+    c_prefix, _, c_raw_id = c_eid.partition(":")
+    if source_prefix == c_prefix:
+        return or_(
+            eff_col < c_eff,
+            and_(eff_col == c_eff, rec_col < c_rec),
+            and_(eff_col == c_eff, rec_col == c_rec, id_col < c_raw_id),
+        )
+    if source_prefix < c_prefix:
+        return or_(
+            eff_col < c_eff,
+            and_(eff_col == c_eff, rec_col <= c_rec),
+        )
+    return or_(
+        eff_col < c_eff,
+        and_(eff_col == c_eff, rec_col < c_rec),
+    )
 
 
 def get_patient_timeline(
@@ -81,14 +117,14 @@ def get_patient_timeline(
     limit: int = 50,
     before: str | None = None,
 ) -> dict[str, Any] | None:
-    """Return bounded, composite-cursor-paginated bitemporal timeline across clinical events."""
+    """Return SQL-keyset-paginated bitemporal timeline across clinical events."""
     patient = _verify_patient_read(db, patient_id, context)
     if patient is None:
         return None
 
-    before_dt, cursor_tuple = _decode_cursor(before)
-    # Fetch slightly more per source using <= so same-timestamp ties are never dropped at SQL level
-    fetch_limit = limit + 25
+    c_eff, c_rec, cursor_tuple = _decode_cursor(before)
+    c_eid = cursor_tuple[2] if cursor_tuple else ""
+    fetch_limit = limit + 1
 
     med_rows = list(
         db.scalars(
@@ -107,8 +143,17 @@ def get_patient_timeline(
             )
             .where(PatientMedicationRow.patient_id == patient_id)
         )
-        if before_dt is not None:
-            mc_stmt = mc_stmt.where(MedicationChangeRow.effective_at <= before_dt)
+        kw = _keyset_where(
+            MedicationChangeRow.effective_at,
+            MedicationChangeRow.recorded_at,
+            MedicationChangeRow.id,
+            "med_change",
+            c_eff,
+            c_rec,
+            c_eid,
+        )
+        if kw is not None:
+            mc_stmt = mc_stmt.where(kw)
         med_changes = list(
             db.scalars(
                 mc_stmt.order_by(
@@ -122,8 +167,17 @@ def get_patient_timeline(
     observations: list[ClinicalObservationRow] = []
     if not event_type or event_type == "observation":
         obs_stmt = select(ClinicalObservationRow).where(ClinicalObservationRow.patient_id == patient_id)
-        if before_dt is not None:
-            obs_stmt = obs_stmt.where(ClinicalObservationRow.observed_at <= before_dt)
+        kw = _keyset_where(
+            ClinicalObservationRow.observed_at,
+            ClinicalObservationRow.recorded_at,
+            ClinicalObservationRow.id,
+            "observation",
+            c_eff,
+            c_rec,
+            c_eid,
+        )
+        if kw is not None:
+            obs_stmt = obs_stmt.where(kw)
         observations = list(
             db.scalars(
                 obs_stmt.order_by(
@@ -136,12 +190,23 @@ def get_patient_timeline(
 
     conditions: list[PatientConditionRow] = []
     if not event_type or event_type == "condition":
+        cond_eff = func.coalesce(PatientConditionRow.onset_at, PatientConditionRow.recorded_at)
         cond_stmt = select(PatientConditionRow).where(PatientConditionRow.patient_id == patient_id)
-        if before_dt is not None:
-            cond_stmt = cond_stmt.where(PatientConditionRow.recorded_at <= before_dt)
+        kw = _keyset_where(
+            cond_eff,
+            PatientConditionRow.recorded_at,
+            PatientConditionRow.id,
+            "condition",
+            c_eff,
+            c_rec,
+            c_eid,
+        )
+        if kw is not None:
+            cond_stmt = cond_stmt.where(kw)
         conditions = list(
             db.scalars(
                 cond_stmt.order_by(
+                    cond_eff.desc(),
                     PatientConditionRow.recorded_at.desc(),
                     PatientConditionRow.id.desc(),
                 ).limit(fetch_limit)
@@ -151,8 +216,17 @@ def get_patient_timeline(
     encounters: list[PatientEncounterRow] = []
     if not event_type or event_type == "encounter":
         enc_stmt = select(PatientEncounterRow).where(PatientEncounterRow.patient_id == patient_id)
-        if before_dt is not None:
-            enc_stmt = enc_stmt.where(PatientEncounterRow.started_at <= before_dt)
+        kw = _keyset_where(
+            PatientEncounterRow.started_at,
+            PatientEncounterRow.recorded_at,
+            PatientEncounterRow.id,
+            "encounter",
+            c_eff,
+            c_rec,
+            c_eid,
+        )
+        if kw is not None:
+            enc_stmt = enc_stmt.where(kw)
         encounters = list(
             db.scalars(
                 enc_stmt.order_by(
@@ -166,8 +240,17 @@ def get_patient_timeline(
     assessments: list[AssessmentRow] = []
     if not event_type or event_type == "assessment":
         ass_stmt = select(AssessmentRow).where(AssessmentRow.patient_id == patient_id)
-        if before_dt is not None:
-            ass_stmt = ass_stmt.where(AssessmentRow.created_at <= before_dt)
+        kw = _keyset_where(
+            AssessmentRow.created_at,
+            AssessmentRow.created_at,
+            AssessmentRow.id,
+            "assessment",
+            c_eff,
+            c_rec,
+            c_eid,
+        )
+        if kw is not None:
+            ass_stmt = ass_stmt.where(kw)
         assessments = list(
             db.scalars(
                 ass_stmt.order_by(

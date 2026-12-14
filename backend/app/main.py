@@ -14,12 +14,17 @@ from .auth.schemas import AuthenticatedUser
 from .core.config import get_settings
 from .db.session import get_db
 from .services.assessment_service import get_reference
+from .services.monitoring_worker import start_monitoring_worker, stop_monitoring_worker
 
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
     # Schema changes are applied explicitly through Alembic before startup.
-    yield
+    start_monitoring_worker()
+    try:
+        yield
+    finally:
+        await stop_monitoring_worker()
 
 
 app = FastAPI(

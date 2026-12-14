@@ -13,6 +13,7 @@ from ..authorization.patient_access import patient_access_exists
 from ..authorization.permissions import AuthorizationContext
 from ..db.models import (
     AssessmentRow,
+    AuditEventRow,
     MonitoringScheduleRow,
     PatientRow,
     ReassessmentRequestRow,
@@ -253,6 +254,18 @@ def process_due_monitoring_schedules(
                 reused_count += 1
             else:
                 created_count += 1
+                db.add(
+                    AuditEventRow(
+                        organization_id=sched.organization_id,
+                        patient_id=sched.patient_id,
+                        actor_user_id=str(context.user_id) if context else sched.created_by,
+                        action="monitoring_schedule_processed",
+                        target_type="reassessment_request",
+                        target_id=res["id"],
+                        details_json=f'{{"schedule_id":"{sched.id}","cadence_days":{sched.cadence_days}}}',
+                        occurred_at=ref_now,
+                    )
+                )
 
     if auto_commit and (created_count > 0):
         db.commit()
@@ -388,12 +401,15 @@ def get_monitoring_overview(
         for r in requests
     ]
 
+    from .monitoring_worker import get_worker_status
+
     return {
         "counts": {
             "pending_requests": len(request_items),
             "active_schedules": sum(1 for s in schedules if s.status == "active"),
             "overdue_schedules": overdue_count,
         },
+        "worker_status": get_worker_status(),
         "pending_requests": request_items,
         "schedules": schedule_items,
     }

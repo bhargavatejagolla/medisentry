@@ -769,6 +769,18 @@ export const MonitoringOverviewSchema = z.object({
     active_schedules: z.number(),
     overdue_schedules: z.number(),
   }),
+  worker_status: z
+    .object({
+      running: z.boolean(),
+      interval_seconds: z.number(),
+      total_runs: z.number(),
+      total_created_requests: z.number(),
+      consecutive_failures: z.number(),
+      last_run_at: z.string().nullable(),
+      last_success_at: z.string().nullable(),
+      last_error: z.string().nullable(),
+    })
+    .optional(),
   pending_requests: z.array(
     z.object({
       id: z.string(),
