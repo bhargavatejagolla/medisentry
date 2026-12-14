@@ -71,8 +71,7 @@ export const NAV_SECTIONS: NavSection[] = [
         label: "Monitoring",
         href: "/monitoring",
         icon: Activity,
-        available: false,
-        badge: "Planned",
+        available: true,
       },
       {
         id: "analytics",
@@ -155,6 +154,15 @@ export function getRouteMeta(pathname: string): {
         { label: "Patients", href: "/patients" },
         { label: "Assessment" },
         { label: "Record" },
+      ],
+    };
+  }
+  if (pathname.startsWith("/monitoring")) {
+    return {
+      title: "Continuous Monitoring",
+      breadcrumbs: [
+        { label: "MediSentry", href: "/" },
+        { label: "Monitoring" },
       ],
     };
   }

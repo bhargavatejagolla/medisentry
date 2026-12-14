@@ -679,9 +679,114 @@ export const AssessmentComparisonSchema = z.object({
   current_completeness: z.string().optional(),
   new_findings: z.array(AlertSchema),
   resolved_findings: z.array(AlertSchema),
+  disappeared_findings: z
+    .array(
+      z.object({
+        alert: AlertSchema,
+        resolution_classification: z.string(),
+        reason: z.string(),
+      })
+    )
+    .optional(),
   persistent_findings: z.array(AlertSchema),
+  context_diff: z
+    .array(
+      z.object({
+        field: z.string(),
+        baseline_value: z.unknown(),
+        current_value: z.unknown(),
+      })
+    )
+    .optional(),
+  medications_changed: z
+    .array(
+      z.object({
+        name: z.string(),
+        baseline_status: z.string(),
+        current_status: z.string(),
+        baseline_resolved_id: z.string().nullable().optional(),
+        current_resolved_id: z.string().nullable().optional(),
+      })
+    )
+    .optional(),
   medications_added: z.array(z.string()),
   medications_removed: z.array(z.string()),
+});
+
+export const PatientTimelineEventSchema = z.object({
+  event_id: z.string(),
+  event_type: z.string(),
+  subtype: z.string(),
+  title: z.string(),
+  effective_at: z.string().nullable(),
+  recorded_at: z.string().nullable(),
+  actor_id: z.string().nullable().optional(),
+  actor_name: z.string().nullable().optional(),
+  source: z.string().nullable().optional(),
+  previous_state: z.record(z.unknown()).nullable().optional(),
+  new_state: z.record(z.unknown()).nullable().optional(),
+  reason: z.string().nullable().optional(),
+  reference_id: z.string().nullable().optional(),
+});
+
+export const PatientTrendsSchema = z.object({
+  patient_id: z.string(),
+  assessment_points: z.array(
+    z.object({
+      assessment_id: z.string(),
+      assessed_at: z.string().nullable(),
+      completeness_status: z.string(),
+      medication_count: z.number(),
+      unresolved_med_count: z.number(),
+      total_alerts: z.number(),
+      open_alert_count: z.number(),
+      high_count: z.number(),
+      moderate_count: z.number(),
+      interaction_count: z.number(),
+      duplicate_count: z.number(),
+      renal_count: z.number(),
+      contraindication_count: z.number(),
+    })
+  ),
+  egfr_series: z.array(
+    z.object({
+      observed_at: z.string().nullable(),
+      value: z.number(),
+      unit: z.string().nullable().optional(),
+    })
+  ),
+});
+
+export const MonitoringOverviewSchema = z.object({
+  counts: z.object({
+    pending_requests: z.number(),
+    active_schedules: z.number(),
+    overdue_schedules: z.number(),
+  }),
+  pending_requests: z.array(
+    z.object({
+      id: z.string(),
+      patient_id: z.string(),
+      patient_display_name: z.string(),
+      trigger_type: z.string(),
+      reason: z.string(),
+      status: z.string(),
+      due_at: z.string().nullable(),
+      created_at: z.string().nullable(),
+    })
+  ),
+  schedules: z.array(
+    z.object({
+      id: z.string(),
+      patient_id: z.string(),
+      patient_display_name: z.string(),
+      cadence_days: z.number(),
+      status: z.string(),
+      is_overdue: z.boolean(),
+      last_assessed_at: z.string().nullable(),
+      next_due_at: z.string().nullable(),
+    })
+  ),
 });
 
 export type ClinicalSource = z.infer<typeof ClinicalSourceSchema>;

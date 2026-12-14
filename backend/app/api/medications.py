@@ -137,6 +137,18 @@ def _get_medication(db: Session, patient_id: str, medication_id: str) -> Patient
     return row
 
 
+def _classify_medication_change(changes: dict[str, Any]) -> str:
+    if "status" in changes:
+        return "discontinued" if changes["status"] == "discontinued" else "status_changed"
+    if any(k in changes for k in ("strength", "dose", "frequency")):
+        return "dosage_changed"
+    if any(k in changes for k in ("route", "original_name")):
+        return "formulation_changed"
+    if "verification_status" in changes:
+        return "verification_changed"
+    return "updated"
+
+
 def _record_change(db: Session, row: PatientMedicationRow, context: AuthorizationContext,
                    change_type: str, previous: dict[str, Any] | None, effective_at: datetime | None = None) -> None:
     db.add(MedicationChangeRow(
@@ -252,8 +264,9 @@ def update_medication(
         row.verified_at = now if row.verified else None
     row.updated_at = now
     db.flush()
-    _record_change(db, row, context, "status_changed" if "status" in changes else "updated", previous,
-                   row.effective_at or now)
+    change_type = _classify_medication_change(changes)
+    change_effective_at = changes.get("effective_at") or now
+    _record_change(db, row, context, change_type, previous, change_effective_at)
     record_event(db, action="medication_updated", target_type="patient_medication", target_id=row.id,
                  actor_id=str(context.user_id), organization_id=str(context.organization_id), patient_id=patient_id,
                  details={"changed_fields": sorted(changes), "previous_status": previous["status"], "new_status": row.status})

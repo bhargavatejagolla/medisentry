@@ -6,6 +6,9 @@ import {
   AlertReviewHistoryItemSchema,
   AlertTimelineEventSchema,
   AssignableMemberSchema,
+  MonitoringOverviewSchema,
+  PatientTimelineEventSchema,
+  PatientTrendsSchema,
   WorkqueueResponseSchema,
   AliasSuggestionSchema,
   AssessmentComparisonSchema,
@@ -305,6 +308,73 @@ export const api = {
 
   getAlertDetail: (alertId: string) =>
     req(`/alerts/${encodeURIComponent(alertId)}`, AlertDetailSchema),
+
+  getPatientLongitudinalTimeline: (patientId: string, eventType?: string) => {
+    const qs = eventType ? `?event_type=${encodeURIComponent(eventType)}` : "";
+    return req(
+      `/patients/${encodeURIComponent(patientId)}/longitudinal-timeline${qs}`,
+      z.array(PatientTimelineEventSchema)
+    );
+  },
+
+  getPatientTrends: (patientId: string) =>
+    req(
+      `/patients/${encodeURIComponent(patientId)}/trends`,
+      PatientTrendsSchema
+    ),
+
+  getMonitoringOverview: () =>
+    req(`/monitoring/overview`, MonitoringOverviewSchema),
+
+  setMonitoringSchedule: (
+    patientId: string,
+    cadenceDays: number,
+    status: "active" | "paused" = "active"
+  ) =>
+    req(
+      `/monitoring/patients/${encodeURIComponent(patientId)}/schedule`,
+      z.object({
+        id: z.string(),
+        patient_id: z.string(),
+        cadence_days: z.number(),
+        status: z.string(),
+        last_assessed_at: z.string().nullable(),
+        next_due_at: z.string().nullable(),
+      }),
+      {
+        method: "POST",
+        body: JSON.stringify({ cadence_days: cadenceDays, status }),
+      }
+    ),
+
+  createReassessmentRequest: (
+    patientId: string,
+    reason: string,
+    triggerType: "manual" | "medication_change" | "observation_change" | "condition_change" | "scheduled_due" = "manual"
+  ) =>
+    req(
+      `/monitoring/patients/${encodeURIComponent(patientId)}/reassess-request`,
+      z.object({
+        id: z.string(),
+        patient_id: z.string(),
+        trigger_type: z.string(),
+        reason: z.string(),
+        status: z.string(),
+        due_at: z.string().nullable(),
+        idempotent_reused: z.boolean().optional(),
+      }),
+      {
+        method: "POST",
+        body: JSON.stringify({ trigger_type: triggerType, reason }),
+      }
+    ),
+
+  dismissReassessmentRequest: (requestId: string) =>
+    req(
+      `/monitoring/requests/${encodeURIComponent(requestId)}/dismiss`,
+      z.object({ id: z.string(), status: z.string() }),
+      { method: "POST" }
+    ),
 
   getWorkqueue: (params?: {
     status?: string;

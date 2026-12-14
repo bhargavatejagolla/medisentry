@@ -360,3 +360,77 @@ class DrugInteractionRuleRow(UUIDPrimaryKeyMixin, CreatedAtMixin, Base):
     )
 
     rule: Mapped[ClinicalRuleRow] = relationship()
+
+
+class MonitoringScheduleRow(UUIDPrimaryKeyMixin, Base):
+    """Configurable per-patient reassessment schedule (Phase 7.6–7.7)."""
+
+    __tablename__ = "monitoring_schedules"
+    __table_args__ = (
+        UniqueConstraint("patient_id", name="uq_monitoring_schedules_patient"),
+        CheckConstraint("status IN ('active', 'paused')", name="ck_monitoring_schedules_status"),
+        CheckConstraint("cadence_days >= 1 AND cadence_days <= 3650", name="ck_monitoring_schedules_cadence"),
+        Index("ix_monitoring_schedules_org_due", "organization_id", "next_due_at"),
+    )
+
+    organization_id: Mapped[str] = mapped_column(
+        GUID(), ForeignKey("organizations.id", ondelete="RESTRICT"), nullable=False
+    )
+    patient_id: Mapped[str] = mapped_column(
+        GUID(), ForeignKey("patients.id", ondelete="RESTRICT"), nullable=False
+    )
+    cadence_days: Mapped[int] = mapped_column(Integer, nullable=False)
+    status: Mapped[str] = mapped_column(String(24), default="active", server_default="active", nullable=False)
+    last_assessed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    next_due_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    created_by: Mapped[str | None] = mapped_column(
+        GUID(), ForeignKey("profiles.id", ondelete="SET NULL"), nullable=True
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utcnow, server_default=func.now(), nullable=False
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utcnow, server_default=func.now(), nullable=False
+    )
+
+
+class ReassessmentRequestRow(UUIDPrimaryKeyMixin, Base):
+    """Idempotent triggered or scheduled reassessment request (Phase 7.6–7.7)."""
+
+    __tablename__ = "reassessment_requests"
+    __table_args__ = (
+        UniqueConstraint("idempotency_key", name="uq_reassessment_requests_idempotency"),
+        CheckConstraint(
+            "trigger_type IN ('medication_change', 'observation_change', 'condition_change', 'scheduled_due', 'manual')",
+            name="ck_reassessment_requests_trigger",
+        ),
+        CheckConstraint(
+            "status IN ('pending', 'completed', 'dismissed')",
+            name="ck_reassessment_requests_status",
+        ),
+        Index("ix_reassessment_requests_patient_status", "patient_id", "status"),
+        Index("ix_reassessment_requests_org_status", "organization_id", "status"),
+    )
+
+    organization_id: Mapped[str] = mapped_column(
+        GUID(), ForeignKey("organizations.id", ondelete="RESTRICT"), nullable=False
+    )
+    patient_id: Mapped[str] = mapped_column(
+        GUID(), ForeignKey("patients.id", ondelete="RESTRICT"), nullable=False
+    )
+    trigger_type: Mapped[str] = mapped_column(String(32), nullable=False)
+    trigger_ref_id: Mapped[str | None] = mapped_column(String(128), nullable=True)
+    reason: Mapped[str] = mapped_column(Text, nullable=False)
+    status: Mapped[str] = mapped_column(String(24), default="pending", server_default="pending", nullable=False)
+    due_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    completed_assessment_id: Mapped[str | None] = mapped_column(
+        GUID(), ForeignKey("assessments.id", ondelete="SET NULL"), nullable=True
+    )
+    idempotency_key: Mapped[str | None] = mapped_column(String(128), nullable=True)
+    created_by: Mapped[str | None] = mapped_column(
+        GUID(), ForeignKey("profiles.id", ondelete="SET NULL"), nullable=True
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utcnow, server_default=func.now(), nullable=False
+    )
+    resolved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)

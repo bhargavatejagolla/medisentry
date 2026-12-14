@@ -253,8 +253,20 @@ def get_dashboard_summary(db: Session, context: AuthorizationContext | None = No
             db.scalar(
                 select(func.max(AuditEventRow.occurred_at)).where(
                     AuditEventRow.patient_id == p.id,
-                    AuditEventRow.target_type.in_(("medication", "observation", "condition")),
-                    AuditEventRow.action.in_(("create", "update", "discontinue", "delete")),
+                    AuditEventRow.target_type.in_(
+                        ("medication", "patient_medication", "observation", "condition")
+                    ),
+                    AuditEventRow.action.in_(
+                        (
+                            "create",
+                            "update",
+                            "discontinue",
+                            "delete",
+                            "medication_created",
+                            "medication_updated",
+                            "medication_discontinued",
+                        )
+                    ),
                 )
             )
         )

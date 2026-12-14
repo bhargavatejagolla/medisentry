@@ -250,6 +250,35 @@ export default function AssessmentPage() {
                   {compareQ.data.persistent_findings.length}
                 </div>
               </div>
+              {compareQ.data.context_diff && compareQ.data.context_diff.length > 0 && (
+                <div className="rounded-[var(--radius-sm)] border border-[var(--border)] bg-[var(--surface-1)] p-2.5 text-[var(--foreground-muted)]">
+                  <strong className="text-[var(--foreground)]">Clinical context changes:</strong>{" "}
+                  {compareQ.data.context_diff
+                    .map((d) => `${d.field}: ${String(d.baseline_value ?? "—")} → ${String(d.current_value ?? "—")}`)
+                    .join(" · ")}
+                </div>
+              )}
+              {compareQ.data.medications_changed && compareQ.data.medications_changed.length > 0 && (
+                <div className="rounded-[var(--radius-sm)] border border-[var(--border)] bg-[var(--surface-1)] p-2.5 text-[var(--foreground-muted)]">
+                  <strong className="text-[var(--foreground)]">Medication state changes:</strong>{" "}
+                  {compareQ.data.medications_changed
+                    .map((m) => `${m.name} (${m.baseline_status} → ${m.current_status})`)
+                    .join(", ")}
+                </div>
+              )}
+              {compareQ.data.disappeared_findings && compareQ.data.disappeared_findings.length > 0 && (
+                <div className="rounded-[var(--radius-sm)] border border-[var(--border)] bg-[var(--surface-1)] p-2.5 space-y-1 text-[var(--foreground-muted)]">
+                  <div className="font-semibold text-[var(--foreground)]">
+                    Disappeared findings breakdown
+                  </div>
+                  {compareQ.data.disappeared_findings.map((df, idx) => (
+                    <div key={`${df.alert.id}-${idx}`}>
+                      <strong className="text-[var(--foreground)]">{df.alert.title}</strong>{" "}
+                      [{df.resolution_classification.replaceAll("_", " ")}] — {df.reason}
+                    </div>
+                  ))}
+                </div>
+              )}
             </div>
           )}
         </div>

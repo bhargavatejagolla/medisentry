@@ -14,6 +14,7 @@ from sqlalchemy.orm import Session, selectinload
 from ..authorization.permissions import AuthorizationContext
 from ..clinical.engine import run_clinical_orchestration
 from ..clinical.evidence import compute_evidence_freshness
+from ..clinical.risk_diff import build_risk_diff
 from ..db.models import (
     AlertAssignmentRow,
     AlertReviewRow,
@@ -853,6 +854,9 @@ def run_and_persist_assessment(
     }
     assessment_row.summary_json = json.dumps(s_dict)
 
+    from .monitoring_service import complete_pending_reassessments_for_assessment
+    complete_pending_reassessments_for_assessment(db, patient_id, assessment_row.id)
+
     db.commit()
     if context is not None:
         from ..authorization.permissions import bind_rls_context
@@ -1549,129 +1553,18 @@ def compare_assessments(
     if base["patient_id"] != curr["patient_id"]:
         raise ValueError("Cannot compare assessments belonging to different patients.")
 
-    def _base_sig(a: dict[str, Any]) -> tuple[Any, ...]:
-        med_ids = tuple(sorted(str(x) for x in a.get("med_ids", [])))
-        med_names = tuple(sorted(str(n).lower() for n in a.get("med_names", [])))
-        reasoning = a.get("reasoning") or {}
-        ingredients = tuple(sorted(str(x).lower() for x in reasoning.get("ingredients", [])))
-        ctx_tag = str(
-            reasoning.get("matched_diagnosis")
-            or reasoning.get("allergy_substance")
-            or reasoning.get("renal_category")
-            or reasoning.get("duplicate_category")
-            or ""
-        )
-        return (str(a.get("issue_type")), str(a.get("rule_id")), med_ids or med_names, ingredients, ctx_tag)
-
-    def _group_alerts(alerts: list[dict[str, Any]]) -> dict[tuple[Any, ...], list[dict[str, Any]]]:
-        grouped: dict[tuple[Any, ...], list[dict[str, Any]]] = {}
-        for a in alerts:
-            grouped.setdefault(_base_sig(a), []).append(a)
-        return grouped
-
-    base_groups = _group_alerts(base["alerts"])
-    curr_groups = _group_alerts(curr["alerts"])
-
-    new_findings: list[dict[str, Any]] = []
-    resolved_findings: list[dict[str, Any]] = []
-    persistent_findings: list[dict[str, Any]] = []
-    changed_findings: list[dict[str, Any]] = []
-    ambiguous_uncertain: list[dict[str, Any]] = []
-
-    for sig in sorted(set(base_groups.keys()) | set(curr_groups.keys()), key=str):
-        b_list = base_groups.get(sig, [])
-        c_list = curr_groups.get(sig, [])
-        if not b_list:
-            new_findings.extend(c_list)
-        elif not c_list:
-            resolved_findings.extend(b_list)
-        elif len(b_list) == 1 and len(c_list) == 1:
-            base_a, curr_a = b_list[0], c_list[0]
-            persistent_findings.append(curr_a)
-            base_ev_sig = sorted(
-                (str(e.get("source_name")), str(e.get("source_version")), str(e.get("locator")))
-                for e in base_a.get("evidence_records", [])
+    base_snaps = list(
+        db.scalars(
+            select(AssessmentMedicationSnapshotRow).where(
+                AssessmentMedicationSnapshotRow.assessment_id == baseline_id
             )
-            curr_ev_sig = sorted(
-                (str(e.get("source_name")), str(e.get("source_version")), str(e.get("locator")))
-                for e in curr_a.get("evidence_records", [])
+        ).all()
+    )
+    curr_snaps = list(
+        db.scalars(
+            select(AssessmentMedicationSnapshotRow).where(
+                AssessmentMedicationSnapshotRow.assessment_id == current_id
             )
-            rule_changed = base_a.get("reference_version") != curr_a.get("reference_version")
-            ev_changed = base_ev_sig != curr_ev_sig
-            if (
-                base_a.get("severity") != curr_a.get("severity")
-                or base_a.get("uncertainty") != curr_a.get("uncertainty")
-                or rule_changed
-                or ev_changed
-            ):
-                changed_findings.append(
-                    {
-                        "rule_id": curr_a.get("rule_id"),
-                        "med_names": curr_a.get("med_names"),
-                        "change_type": (
-                            "updated_rule_and_evidence"
-                            if (rule_changed and ev_changed)
-                            else ("updated_rule_version" if rule_changed else ("changed_evidence" if ev_changed else "severity_or_uncertainty_changed"))
-                        ),
-                        "previous_severity": base_a.get("severity"),
-                        "current_severity": curr_a.get("severity"),
-                        "previous_version": base_a.get("reference_version"),
-                        "current_version": curr_a.get("reference_version"),
-                        "previous_evidence_versions": [
-                            f"{s}@{v}:{loc}" for s, v, loc in base_ev_sig
-                        ],
-                        "current_evidence_versions": [
-                            f"{s}@{v}:{loc}" for s, v, loc in curr_ev_sig
-                        ],
-                        "previous_uncertainty": base_a.get("uncertainty"),
-                        "current_uncertainty": curr_a.get("uncertainty"),
-                    }
-                )
-        else:
-            # Multiplicity mismatch or multiple same-signature findings: classify reliably as uncertain
-            paired = min(len(b_list), len(c_list))
-            persistent_findings.extend(c_list[:paired])
-            ambiguous_uncertain.extend(c_list[paired:])
-            ambiguous_uncertain.extend(b_list[paired:])
-
-    uncertain_findings = list(ambiguous_uncertain) + [
-        a for a in curr["alerts"] if a.get("uncertainty") and a not in ambiguous_uncertain
-    ]
-
-    base_snaps = {
-        s.original_name.strip().lower()
-        for s in db.scalars(
-            select(AssessmentMedicationSnapshotRow).where(AssessmentMedicationSnapshotRow.assessment_id == baseline_id)
         ).all()
-    }
-    curr_snaps = {
-        s.original_name.strip().lower()
-        for s in db.scalars(
-            select(AssessmentMedicationSnapshotRow).where(AssessmentMedicationSnapshotRow.assessment_id == current_id)
-        ).all()
-    }
-
-    base_comp = base["summary"].get("assessment_completeness", "complete")
-    curr_comp = curr["summary"].get("assessment_completeness", "complete")
-
-    return {
-        "baseline_id": baseline_id,
-        "current_id": current_id,
-        "patient_id": curr["patient_id"],
-        "is_incomplete_comparison": base_comp != "complete" or curr_comp != "complete",
-        "baseline_completeness": base_comp,
-        "current_completeness": curr_comp,
-        "new_findings": new_findings,
-        "resolved_findings": resolved_findings,
-        "persistent_findings": persistent_findings,
-        "changed_findings": changed_findings,
-        "uncertain_findings": uncertain_findings,
-        "version_changes": {
-            "baseline_rule_versions": base["summary"].get("rule_versions", []),
-            "current_rule_versions": curr["summary"].get("rule_versions", []),
-            "baseline_evidence_versions": base["summary"].get("evidence_versions", []),
-            "current_evidence_versions": curr["summary"].get("evidence_versions", []),
-        },
-        "medications_added": sorted(curr_snaps - base_snaps),
-        "medications_removed": sorted(base_snaps - curr_snaps),
-    }
+    )
+    return build_risk_diff(base, curr, base_snaps, curr_snaps)

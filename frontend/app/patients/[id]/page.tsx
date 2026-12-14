@@ -15,6 +15,7 @@ import { PatientClinicalHistory } from "@/components/patient-clinical-history";
 import { PatientContextManager } from "@/components/patient-context-manager";
 import { PatientMedicationManager } from "@/components/patient-medication-manager";
 import { PatientMedicationReconciliation } from "@/components/patient-medication-reconciliation";
+import { PatientLongitudinalPanel } from "@/components/patient-longitudinal-panel";
 import { useToast } from "@/components/feedback/toast-provider";
 import { Badge, Button, Card, CardContent, Input, Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui";
 
@@ -164,6 +165,7 @@ export default function PatientDetailPage() {
       <PatientMedicationReconciliation patientId={id!} readOnly={p.status === "archived"} />
       <PatientContextManager patientId={id!} readOnly={p.status === "archived"} />
       <PatientClinicalHistory patientId={id!} readOnly={p.status === "archived"} />
+      <PatientLongitudinalPanel patientId={id!} />
       <PatientDocuments patientId={id!} readOnly={p.status === "archived"} />
       <Card id="assessment-history"><CardContent className="space-y-3 p-5"><h2 className="type-h2">Assessment history</h2>{history.isLoading && <p className="type-small text-[var(--foreground-muted)]">Loading history…</p>}{history.error && <ErrorPanel error={history.error} title="Unable to load assessment history" onRetry={() => history.refetch()} />}{history.data?.length === 0 && <p className="text-sm text-[var(--foreground-muted)]">No assessments yet. Run a medication safety assessment when sufficient medication information is available.</p>}{history.data?.map((h) => <Link key={h.id} href={`/assessments/${h.id}`} className="flex flex-wrap items-center justify-between gap-2 rounded-[var(--radius-md)] border border-[var(--border)] p-3 transition-colors hover:border-[var(--primary)]"><div><div className="text-sm font-medium">Assessment {h.id.slice(0, 8)}</div><div className="type-small text-[var(--foreground-muted)]">{formatDate(h.created_at)}</div></div><div className="type-data text-xs text-[var(--foreground-muted)]">{h.summary.high} high · {h.summary.moderate} moderate · {h.summary.review_recommended + h.summary.low} lower priority</div></Link>)}</CardContent></Card>
     </div>

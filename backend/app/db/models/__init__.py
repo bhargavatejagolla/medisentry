@@ -62,6 +62,8 @@ from .safety import (
     ClinicalRuleRow,
     ClinicalSourceRow,
     DrugInteractionRuleRow,
+    MonitoringScheduleRow,
+    ReassessmentRequestRow,
 )
 
 __all__ = [
@@ -80,6 +82,8 @@ __all__ = [
     "ClinicalRuleEvidenceRow",
     "ClinicalRuleRow",
     "ClinicalSourceRow",
+    "MonitoringScheduleRow",
+    "ReassessmentRequestRow",
     "DosageFormTermRow",
     "DrugInteractionRuleRow",
     "MedicationAdministrationRow",
