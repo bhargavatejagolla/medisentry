@@ -161,8 +161,16 @@ export default function MonitoringPage() {
       {data.worker_status && (
         <div className="flex flex-wrap items-center justify-between gap-2 rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--surface-1)] px-3.5 py-2.5 text-xs text-[var(--muted)]">
           <div className="flex flex-wrap items-center gap-2">
-            <Badge variant={data.worker_status.running ? "success" : "neutral"}>
-              Worker {data.worker_status.running ? "running" : "idle"}
+            <Badge
+              variant={
+                data.worker_status.state === "failing"
+                  ? "danger"
+                  : data.worker_status.running
+                    ? "success"
+                    : "neutral"
+              }
+            >
+              Worker {data.worker_status.state ?? (data.worker_status.running ? "running" : "idle")}
             </Badge>
             <span>Interval: {data.worker_status.interval_seconds}s</span>
             <span>·</span>
@@ -174,7 +182,8 @@ export default function MonitoringPage() {
             {data.worker_status.last_success_at
               ? `Last success: ${new Date(data.worker_status.last_success_at).toLocaleString()}`
               : "No background cycle run yet"}
-            {data.worker_status.last_error && ` · Error: ${data.worker_status.last_error}`}
+            {data.worker_status.last_error_message &&
+              ` · ${data.worker_status.last_error_message}`}
           </div>
         </div>
       )}

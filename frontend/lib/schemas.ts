@@ -771,14 +771,18 @@ export const MonitoringOverviewSchema = z.object({
   }),
   worker_status: z
     .object({
+      state: z.string().optional(),
       running: z.boolean(),
       interval_seconds: z.number(),
       total_runs: z.number(),
       total_created_requests: z.number(),
+      skipped_lock_busy_count: z.number().optional(),
       consecutive_failures: z.number(),
+      last_heartbeat_at: z.string().nullable().optional(),
       last_run_at: z.string().nullable(),
       last_success_at: z.string().nullable(),
-      last_error: z.string().nullable(),
+      last_error_code: z.string().nullable().optional(),
+      last_error_message: z.string().nullable().optional(),
     })
     .optional(),
   pending_requests: z.array(
