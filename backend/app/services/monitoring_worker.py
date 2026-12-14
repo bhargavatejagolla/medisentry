@@ -1,4 +1,4 @@
-"""Background monitoring worker with advisory-lock coordination, retry/backoff & sanitized status."""
+"""Background monitoring worker with dedicated-connection advisory lock, retry/backoff & sanitized status."""
 from __future__ import annotations
 
 import asyncio
@@ -10,7 +10,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Any
 
-from sqlalchemy import text
+from sqlalchemy import Connection, Engine, text
 from sqlalchemy.exc import IntegrityError, OperationalError, SQLAlchemyError
 from sqlalchemy.orm import Session
 
@@ -82,6 +82,29 @@ def get_worker_status() -> dict[str, Any]:
     }
 
 
+def _try_acquire_advisory_lock_on_conn(conn: Connection) -> bool:
+    if conn.dialect.name == "postgresql":
+        acquired = conn.execute(
+            text("SELECT pg_try_advisory_lock(:key)"),
+            {"key": _ADVISORY_LOCK_KEY},
+        ).scalar()
+        conn.commit()
+        return bool(acquired)
+    return True
+
+
+def _release_advisory_lock_on_conn(conn: Connection) -> None:
+    if conn.dialect.name == "postgresql":
+        with contextlib.suppress(Exception):
+            conn.rollback()
+        with contextlib.suppress(Exception):
+            conn.execute(
+                text("SELECT pg_advisory_unlock(:key)"),
+                {"key": _ADVISORY_LOCK_KEY},
+            )
+            conn.commit()
+
+
 def _try_acquire_advisory_lock(db: Session) -> bool:
     if db.bind is not None and db.bind.dialect.name == "postgresql":
         acquired = db.execute(
@@ -106,16 +129,85 @@ def run_monitoring_cycle(
     *,
     lock_acquirer: Callable[[Session], bool] | None = None,
     lock_releaser: Callable[[Session], None] | None = None,
+    cycle_fn: Callable[[Session], dict[str, Any]] | None = None,
 ) -> dict[str, Any]:
-    """Execute one coordinated, idempotent due-schedule pass in an isolated DB session."""
+    """Execute one coordinated, idempotent due-schedule pass preserving physical connection ownership."""
     now_iso = datetime.now(UTC).isoformat()
     _state.last_run_at = now_iso
     _state.last_heartbeat_at = now_iso
     _state.total_runs += 1
 
+    process_fn = cycle_fn or (
+        lambda s: process_due_monitoring_schedules(s, context=None, auto_commit=True)
+    )
+
+    # Prefer an externally managed physical Connection whenever session_factory is bound to an Engine,
+    # so Session.commit() never returns the lock-holding connection to the pool before unlock.
+    bound_engine: Engine | None = getattr(session_factory, "kw", {}).get("bind")
+    if isinstance(bound_engine, Engine) and lock_acquirer is None and lock_releaser is None:
+        conn: Connection | None = None
+        db: Session | None = None
+        locked = False
+        try:
+            conn = bound_engine.connect()
+            locked = _try_acquire_advisory_lock_on_conn(conn)
+            if not locked:
+                _state.skipped_lock_busy_count += 1
+                return {
+                    "skipped_lock_busy": True,
+                    "created_requests": 0,
+                    "processed_schedules": 0,
+                    "reused_requests": 0,
+                }
+
+            db = Session(
+                bind=conn,
+                autoflush=False,
+                autocommit=False,
+                expire_on_commit=False,
+            )
+            res = process_fn(db)
+            _state.total_created_requests += int(res.get("created_requests", 0))
+            _state.consecutive_failures = 0
+            _state.last_success_at = datetime.now(UTC).isoformat()
+            _state.last_error_code = None
+            _state.last_error_message = None
+            if _state.running:
+                _state.state = "running"
+            return res
+        except Exception as exc:
+            if db is not None:
+                with contextlib.suppress(Exception):
+                    db.rollback()
+            err_code, safe_msg = _classify_error(exc)
+            _state.consecutive_failures += 1
+            _state.last_error_code = err_code
+            _state.last_error_message = safe_msg
+            _state.state = "failing"
+            logger.warning(
+                "Monitoring worker cycle failed [code=%s type=%s]",
+                err_code,
+                type(exc).__name__,
+            )
+            return {
+                "error_code": err_code,
+                "created_requests": 0,
+                "processed_schedules": 0,
+                "reused_requests": 0,
+            }
+        finally:
+            if db is not None:
+                with contextlib.suppress(Exception):
+                    db.close()
+            if conn is not None:
+                if locked:
+                    _release_advisory_lock_on_conn(conn)
+                with contextlib.suppress(Exception):
+                    conn.close()
+
+    # Fallback for custom/mocked session factories in unit tests
     acquire = lock_acquirer or _try_acquire_advisory_lock
     release = lock_releaser or _release_advisory_lock
-
     db = session_factory()
     locked = False
     try:
@@ -129,7 +221,7 @@ def run_monitoring_cycle(
                 "reused_requests": 0,
             }
 
-        res = process_due_monitoring_schedules(db, context=None, auto_commit=True)
+        res = process_fn(db)
         _state.total_created_requests += int(res.get("created_requests", 0))
         _state.consecutive_failures = 0
         _state.last_success_at = datetime.now(UTC).isoformat()
