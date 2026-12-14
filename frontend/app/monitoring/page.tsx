@@ -44,6 +44,25 @@ export default function MonitoringPage() {
     },
   });
 
+  const processDueMutation = useMutation({
+    mutationFn: () => api.processDueMonitoringSchedules(),
+    onSuccess: (res) => {
+      qc.invalidateQueries({ queryKey: ["monitoring-overview"] });
+      toast({
+        tone: "success",
+        title: "Due schedules processed",
+        description: `${res.created_requests} new reassessment request(s) queued.`,
+      });
+    },
+    onError: (err) => {
+      toast({
+        tone: "error",
+        title: "Failed to process due schedules",
+        description: err instanceof ApiError ? err.detail : (err as Error).message,
+      });
+    },
+  });
+
   if (overviewQ.isLoading) {
     return (
       <div className="space-y-4">
@@ -81,15 +100,25 @@ export default function MonitoringPage() {
             Pending reassessment requests and configurable patient monitoring schedules across authorized records.
           </p>
         </div>
-        <Button
-          size="sm"
-          variant="secondary"
-          onClick={() => overviewQ.refetch()}
-          disabled={overviewQ.isFetching}
-        >
-          <RefreshCw className={`h-3.5 w-3.5 ${overviewQ.isFetching ? "animate-spin" : ""}`} />
-          Refresh
-        </Button>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={() => processDueMutation.mutate()}
+            disabled={processDueMutation.isPending}
+          >
+            Process due schedules
+          </Button>
+          <Button
+            size="sm"
+            variant="secondary"
+            onClick={() => overviewQ.refetch()}
+            disabled={overviewQ.isFetching}
+          >
+            <RefreshCw className={`h-3.5 w-3.5 ${overviewQ.isFetching ? "animate-spin" : ""}`} />
+            Refresh
+          </Button>
+        </div>
       </div>
 
       {/* KPIs */}

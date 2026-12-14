@@ -361,6 +361,80 @@ def test_automatic_triggers_and_http_auth_boundaries() -> None:
         ov_b = client.get("/monitoring/overview", headers=headers)
         assert ov_b.status_code == 200
         assert ov_b.json()["counts"]["pending_requests"] == 0
+
+        # 5. Composite cursor pagination never skips events sharing the exact same timestamp
+        active_uid["id"] = ctx_a.user_id
+        same_ts = datetime(2026, 6, 15, 12, 0, 0, tzinfo=UTC)
+        created_obs_ids: list[str] = []
+        for idx in range(4):
+            o = ClinicalObservationRow(
+                organization_id=str(ctx_a.organization_id),
+                patient_id=pid,
+                observation_type="weight",
+                value_numeric=70.0 + idx,
+                unit="kg",
+                observed_at=same_ts,
+                recorded_at=same_ts,
+            )
+            db.add(o)
+            db.flush()
+            created_obs_ids.append(o.id)
+        db.commit()
+
+        p1 = longitudinal_service.get_patient_timeline(
+            db, pid, ctx_a, event_type="observation", limit=2
+        )
+        assert p1 is not None and len(p1["items"]) == 2 and p1["has_more"] is True
+        p2 = longitudinal_service.get_patient_timeline(
+            db, pid, ctx_a, event_type="observation", limit=2, before=p1["next_cursor"]
+        )
+        assert p2 is not None and len(p2["items"]) == 2
+        seen_ids = [i["reference_id"] for i in p1["items"] + p2["items"]]
+        assert len(set(seen_ids)) == 4
+        assert set(created_obs_ids).issubset(set(seen_ids) | {
+            i["reference_id"]
+            for i in (
+                longitudinal_service.get_patient_timeline(
+                    db, pid, ctx_a, event_type="observation", limit=10
+                ) or {"items": []}
+            )["items"]
+        })
+
+        # 6. GET /monitoring/overview is strictly read-only even when a schedule is due
+        client.post(
+            f"/monitoring/patients/{pid}/schedule",
+            json={"cadence_days": 7, "status": "active"},
+            headers=headers,
+        )
+        sched_row = db.query(MonitoringScheduleRow).filter_by(patient_id=pid).one()
+        sched_row.next_due_at = datetime.now(UTC) - timedelta(hours=3)
+        db.commit()
+
+        before_sched_reqs = db.query(ReassessmentRequestRow).filter_by(
+            patient_id=pid, trigger_type="scheduled_due"
+        ).count()
+        ov_ro = client.get("/monitoring/overview", headers=headers)
+        assert ov_ro.status_code == 200
+        after_overview_reqs = db.query(ReassessmentRequestRow).filter_by(
+            patient_id=pid, trigger_type="scheduled_due"
+        ).count()
+        assert after_overview_reqs == before_sched_reqs
+
+        # POST /monitoring/process-due explicitly creates the scheduled_due request
+        proc_resp = client.post("/monitoring/process-due", headers=headers)
+        assert proc_resp.status_code == 200
+        assert proc_resp.json()["created_requests"] == 1
+
+        # 7. Manual reassessment requests without idempotency_key are deduplicated by partial unique index
+        m1 = monitoring_service.trigger_reassessment_request(
+            db, pid, trigger_type="manual", reason="First manual", context=ctx_a
+        )
+        m2 = monitoring_service.trigger_reassessment_request(
+            db, pid, trigger_type="manual", reason="Second manual", context=ctx_a
+        )
+        assert m1 is not None and m2 is not None
+        assert m1["id"] == m2["id"]
+        assert m2["idempotent_reused"] is True
     finally:
         app.dependency_overrides.clear()
         db.close()

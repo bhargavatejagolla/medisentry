@@ -384,6 +384,17 @@ export const api = {
       { method: "POST" }
     ),
 
+  processDueMonitoringSchedules: () =>
+    req(
+      `/monitoring/process-due`,
+      z.object({
+        processed_schedules: z.number(),
+        created_requests: z.number(),
+        reused_requests: z.number(),
+      }),
+      { method: "POST" }
+    ),
+
   getWorkqueue: (params?: {
     status?: string;
     severity?: string;

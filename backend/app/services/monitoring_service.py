@@ -189,6 +189,18 @@ def trigger_reassessment_request(
             )
             if winner is not None:
                 return _serialize_request(winner, reused=True)
+        else:
+            winner = db.scalar(
+                select(ReassessmentRequestRow).where(
+                    ReassessmentRequestRow.organization_id == org_id,
+                    ReassessmentRequestRow.patient_id == patient_id,
+                    ReassessmentRequestRow.trigger_type == trigger_type,
+                    ReassessmentRequestRow.status == "pending",
+                    ReassessmentRequestRow.idempotency_key.is_(None),
+                )
+            )
+            if winner is not None:
+                return _serialize_request(winner, reused=True)
         raise
 
     if auto_commit:
@@ -307,9 +319,7 @@ def get_monitoring_overview(
     db: Session,
     context: AuthorizationContext,
 ) -> dict[str, Any]:
-    # Automatically enqueue any due scheduled reassessments for accessible patients
-    process_due_monitoring_schedules(db, context, auto_commit=True)
-
+    """Strictly read-only overview of pending reassessment requests and monitoring schedules."""
     accessible_patient_ids = (
         select(PatientRow.id)
         .where(

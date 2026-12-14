@@ -16,6 +16,7 @@ from sqlalchemy import (
     Text,
     UniqueConstraint,
     func,
+    text,
 )
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -415,6 +416,15 @@ class ReassessmentRequestRow(UUIDPrimaryKeyMixin, Base):
         ),
         Index("ix_reassessment_requests_patient_status", "patient_id", "status"),
         Index("ix_reassessment_requests_org_status", "organization_id", "status"),
+        Index(
+            "uq_reassessment_requests_pending_nokey",
+            "organization_id",
+            "patient_id",
+            "trigger_type",
+            unique=True,
+            sqlite_where=text("status = 'pending' AND idempotency_key IS NULL"),
+            postgresql_where=text("status = 'pending' AND idempotency_key IS NULL"),
+        ),
     )
 
     organization_id: Mapped[str] = mapped_column(
