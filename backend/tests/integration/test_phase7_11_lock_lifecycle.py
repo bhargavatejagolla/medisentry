@@ -123,3 +123,75 @@ def test_live_postgres_pooled_advisory_lock_lifecycle() -> None:
             c3.commit()
     finally:
         eng.dispose()
+
+
+def test_unlock_failure_invalidates_connection_and_graceful_shutdown_waits_for_inflight() -> None:
+    import asyncio
+    import threading
+
+    # 1. Simulate unlock failure on PostgreSQL connection -> conn.invalidate() MUST be called
+    class _FakeDialect:
+        name = "postgresql"
+
+    class _FakeConn:
+        dialect = _FakeDialect()
+        invalidated = False
+        rolled_back = False
+
+        def rollback(self) -> None:
+            self.rolled_back = True
+
+        def execute(self, *_args: object, **_kwargs: object) -> None:
+            raise RuntimeError("unlock network drop")
+
+        def commit(self) -> None:
+            pass
+
+        def invalidate(self) -> None:
+            self.invalidated = True
+
+    fake_conn = _FakeConn()
+    monitoring_worker._release_advisory_lock_on_conn(fake_conn)  # type: ignore[arg-type]
+    assert fake_conn.rolled_back is True
+    assert fake_conn.invalidated is True
+
+    # 2. Simulate unlock returning False -> conn.invalidate() MUST also be called
+    class _FalseResult:
+        def scalar(self) -> bool:
+            return False
+
+    class _FalseUnlockConn(_FakeConn):
+        def execute(self, *_args: object, **_kwargs: object) -> _FalseResult:  # type: ignore[override]
+            return _FalseResult()
+
+    false_conn = _FalseUnlockConn()
+    monitoring_worker._release_advisory_lock_on_conn(false_conn)  # type: ignore[arg-type]
+    assert false_conn.invalidated is True
+
+    # 3. Graceful shutdown waits for in-flight cycle to finish before stopping
+    entered = threading.Event()
+    release_cycle = threading.Event()
+    finished = {"ok": False}
+
+    def _slow_cycle() -> dict[str, int]:
+        entered.set()
+        release_cycle.wait(timeout=3.0)
+        finished["ok"] = True
+        return {"created_requests": 0, "processed_schedules": 0, "reused_requests": 0}
+
+    async def _run_shutdown() -> None:
+        monitoring_worker._task = asyncio.create_task(
+            monitoring_worker._worker_loop(60, cycle_runner=_slow_cycle)
+        )
+        while not entered.is_set():
+            await asyncio.sleep(0.01)
+        stop_task = asyncio.create_task(monitoring_worker.stop_monitoring_worker(grace_timeout_seconds=5.0))
+        await asyncio.sleep(0.05)
+        # In-flight cycle hasn't been released yet, so finished is still False
+        assert finished["ok"] is False
+        release_cycle.set()
+        await stop_task
+        assert finished["ok"] is True
+        assert monitoring_worker.get_worker_status()["state"] == "stopped"
+
+    asyncio.run(_run_shutdown())

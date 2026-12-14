@@ -40,6 +40,8 @@ class WorkerState:
 
 _state = WorkerState()
 _task: asyncio.Task[None] | None = None
+_in_flight_task: asyncio.Task[dict[str, Any]] | None = None
+_stop_event: asyncio.Event | None = None
 
 
 def _classify_error(exc: Exception) -> tuple[str, str]:
@@ -94,15 +96,26 @@ def _try_acquire_advisory_lock_on_conn(conn: Connection) -> bool:
 
 
 def _release_advisory_lock_on_conn(conn: Connection) -> None:
-    if conn.dialect.name == "postgresql":
+    if conn.dialect.name != "postgresql":
+        return
+    unlocked = False
+    try:
         with contextlib.suppress(Exception):
             conn.rollback()
+        res = conn.execute(
+            text("SELECT pg_advisory_unlock(:key)"),
+            {"key": _ADVISORY_LOCK_KEY},
+        ).scalar()
+        conn.commit()
+        unlocked = bool(res)
+    except Exception as exc:
+        logger.warning(
+            "Advisory lock unlock failed [type=%s]; invalidating connection",
+            type(exc).__name__,
+        )
+    if not unlocked:
         with contextlib.suppress(Exception):
-            conn.execute(
-                text("SELECT pg_advisory_unlock(:key)"),
-                {"key": _ADVISORY_LOCK_KEY},
-            )
-            conn.commit()
+            conn.invalidate()
 
 
 def _try_acquire_advisory_lock(db: Session) -> bool:
@@ -256,21 +269,35 @@ def run_monitoring_cycle(
             db.close()
 
 
-async def _worker_loop(interval_seconds: int) -> None:
+async def _worker_loop(
+    interval_seconds: int,
+    cycle_runner: Callable[[], dict[str, Any]] = run_monitoring_cycle,
+) -> None:
+    global _in_flight_task, _stop_event
     _state.running = True
     _state.state = "running"
     _state.interval_seconds = interval_seconds
+    _stop_event = asyncio.Event()
     try:
-        while _state.running:
+        while _state.running and not _stop_event.is_set():
             _state.last_heartbeat_at = datetime.now(UTC).isoformat()
-            await asyncio.to_thread(run_monitoring_cycle)
+            _in_flight_task = asyncio.create_task(asyncio.to_thread(cycle_runner))
+            try:
+                await asyncio.shield(_in_flight_task)
+            finally:
+                _in_flight_task = None
+            if not _state.running or _stop_event.is_set():
+                break
             backoff = min(300, interval_seconds * (2 ** min(_state.consecutive_failures, 3)))
-            await asyncio.sleep(backoff if _state.consecutive_failures > 0 else interval_seconds)
+            wait_secs = backoff if _state.consecutive_failures > 0 else interval_seconds
+            with contextlib.suppress(TimeoutError):
+                await asyncio.wait_for(_stop_event.wait(), timeout=wait_secs)
     except asyncio.CancelledError:
         pass
     finally:
         _state.running = False
         _state.state = "stopped"
+        _stop_event = None
 
 
 def start_monitoring_worker() -> None:
@@ -288,11 +315,17 @@ def start_monitoring_worker() -> None:
     _task = asyncio.create_task(_worker_loop(interval))
 
 
-async def stop_monitoring_worker() -> None:
+async def stop_monitoring_worker(grace_timeout_seconds: float = 10.0) -> None:
     global _task
     _state.running = False
+    if _stop_event is not None:
+        _stop_event.set()
+    if _in_flight_task is not None and not _in_flight_task.done():
+        with contextlib.suppress(TimeoutError, asyncio.CancelledError, Exception):
+            await asyncio.wait_for(asyncio.shield(_in_flight_task), timeout=grace_timeout_seconds)
     if _task is not None:
-        _task.cancel()
+        if not _task.done():
+            _task.cancel()
         with contextlib.suppress(asyncio.CancelledError):
             await _task
         _task = None
