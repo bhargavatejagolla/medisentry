@@ -2,6 +2,7 @@ import type { LucideIcon } from "lucide-react";
 import {
   Activity,
   BarChart3,
+  Brain,
   CheckSquare,
   LayoutDashboard,
   Layers,
@@ -74,6 +75,13 @@ export const NAV_SECTIONS: NavSection[] = [
         available: true,
       },
       {
+        id: "intelligence",
+        label: "Intelligence & Governance",
+        href: "/intelligence",
+        icon: Brain,
+        available: true,
+      },
+      {
         id: "analytics",
         label: "Analytics",
         href: "/analytics",
@@ -92,8 +100,7 @@ export const NAV_SECTIONS: NavSection[] = [
         label: "Administration",
         href: "/settings",
         icon: Settings,
-        available: false,
-        badge: "Planned",
+        available: true,
       },
       {
         id: "components",

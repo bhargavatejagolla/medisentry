@@ -16,7 +16,9 @@ from ..authorization.permissions import bind_rls_identity
 from ..db.models import (
     OrganizationMembershipRow,
     OrganizationRow,
+    PermissionRow,
     ProfileRow,
+    RolePermissionRow,
     RoleRow,
 )
 from ..db.session import get_db
@@ -83,7 +85,7 @@ def list_my_organizations(
     if profile is None or profile.status != "active":
         return []
     rows = db.execute(
-        select(OrganizationRow.id, OrganizationRow.name, OrganizationRow.slug, RoleRow.name)
+        select(OrganizationRow.id, OrganizationRow.name, OrganizationRow.slug, RoleRow.id, RoleRow.name)
         .join(OrganizationMembershipRow, OrganizationMembershipRow.organization_id == OrganizationRow.id)
         .join(RoleRow, RoleRow.id == OrganizationMembershipRow.role_id)
         .where(
@@ -93,13 +95,29 @@ def list_my_organizations(
         )
         .order_by(OrganizationRow.name)
     ).all()
+    role_ids = {str(rid) for _, _, _, rid, _ in rows if rid}
+    perms_by_role: dict[str, list[str]] = {}
+    if role_ids:
+        perm_rows = db.execute(
+            select(RolePermissionRow.role_id, PermissionRow.code)
+            .join(PermissionRow, PermissionRow.id == RolePermissionRow.permission_id)
+            .where(RolePermissionRow.role_id.in_(role_ids))
+        ).all()
+        for rid, pkey in perm_rows:
+            perms_by_role.setdefault(str(rid), []).append(pkey)
+
     grouped: dict[str, dict[str, Any]] = {}
-    for organization_id, name, slug, role_key in rows:
+    for organization_id, name, slug, role_id, role_key in rows:
         item = grouped.setdefault(str(organization_id), {
-            "id": str(organization_id), "name": name, "slug": slug, "roles": [],
+            "id": str(organization_id), "name": name, "slug": slug, "roles": [], "permissions": [],
         })
         if role_key and role_key not in item["roles"]:
             item["roles"].append(role_key)
+        for pkey in perms_by_role.get(str(role_id), []):
+            if pkey not in item["permissions"]:
+                item["permissions"].append(pkey)
+    for item in grouped.values():
+        item["permissions"].sort()
     return list(grouped.values())
 
 

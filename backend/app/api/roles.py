@@ -1,13 +1,16 @@
 from __future__ import annotations
 
+from typing import Any
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, status
 from pydantic import BaseModel, ConfigDict
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from ..authorization.permissions import AuthorizationContext, require_permission
 from ..authorization.role_service import assign_role, list_assignable_roles, revoke_role
+from ..db.models import OrganizationMembershipRow, ProfileRow, RoleRow
 from ..db.session import get_db
 
 router = APIRouter(prefix="/roles", tags=["authorization"])
@@ -24,6 +27,41 @@ def get_role_catalogue(
     db: Session = Depends(get_db),
 ) -> list[dict[str, str]]:
     return list_assignable_roles(db)
+
+
+@router.get("/members")
+def list_organization_members(
+    context: AuthorizationContext = Depends(require_permission("membership.read")),
+    db: Session = Depends(get_db),
+) -> list[dict[str, Any]]:
+    rows = db.execute(
+        select(
+            ProfileRow.id,
+            ProfileRow.email,
+            ProfileRow.display_name,
+            OrganizationMembershipRow.status,
+            RoleRow.name,
+        )
+        .join(OrganizationMembershipRow, OrganizationMembershipRow.user_id == ProfileRow.id)
+        .join(RoleRow, RoleRow.id == OrganizationMembershipRow.role_id)
+        .where(OrganizationMembershipRow.organization_id == str(context.organization_id))
+        .order_by(ProfileRow.display_name, ProfileRow.email)
+    ).all()
+    grouped: dict[str, dict[str, Any]] = {}
+    for uid, email, display_name, m_status, role_key in rows:
+        item = grouped.setdefault(
+            str(uid),
+            {
+                "user_id": str(uid),
+                "email": email or "",
+                "display_name": display_name or "",
+                "status": m_status,
+                "roles": [],
+            },
+        )
+        if role_key and role_key not in item["roles"]:
+            item["roles"].append(role_key)
+    return list(grouped.values())
 
 
 @router.post("/members/{user_id}", status_code=status.HTTP_204_NO_CONTENT)

@@ -10,6 +10,7 @@ export type OrganizationMembership = {
   name: string;
   slug: string;
   roles: string[];
+  permissions?: string[];
 };
 
 type AuthContextValue = {
@@ -18,6 +19,10 @@ type AuthContextValue = {
   loading: boolean;
   organizations: OrganizationMembership[];
   activeOrganizationId: string | null;
+  activeOrganization: OrganizationMembership | null;
+  activeRoles: string[];
+  activePermissions: string[];
+  hasPermission: (permission: string) => boolean;
   setActiveOrganizationId: (organizationId: string) => void;
   signOut: () => Promise<void>;
 };
@@ -93,19 +98,28 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     return () => { active = false; subscription.unsubscribe(); };
   }, []);
 
-  const value = useMemo<AuthContextValue>(() => ({
-    user: session?.user ?? null,
-    session,
-    loading,
-    organizations,
-    activeOrganizationId,
-    setActiveOrganizationId,
-    signOut: async () => {
-      const supabase = createClient();
-      const { error } = await supabase.auth.signOut({ scope: "local" });
-      if (error) throw error;
-    },
-  }), [session, loading, organizations, activeOrganizationId, setActiveOrganizationId]);
+  const value = useMemo<AuthContextValue>(() => {
+    const activeOrg = organizations.find((o) => o.id === activeOrganizationId) ?? null;
+    const roles = activeOrg?.roles ?? [];
+    const permissions = activeOrg?.permissions ?? [];
+    return {
+      user: session?.user ?? null,
+      session,
+      loading,
+      organizations,
+      activeOrganizationId,
+      activeOrganization: activeOrg,
+      activeRoles: roles,
+      activePermissions: permissions,
+      hasPermission: (permission: string) => permissions.includes(permission),
+      setActiveOrganizationId,
+      signOut: async () => {
+        const supabase = createClient();
+        const { error } = await supabase.auth.signOut({ scope: "local" });
+        if (error) throw error;
+      },
+    };
+  }, [session, loading, organizations, activeOrganizationId, setActiveOrganizationId]);
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

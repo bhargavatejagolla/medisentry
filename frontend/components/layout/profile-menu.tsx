@@ -17,7 +17,7 @@ import {
 
 export function ProfileMenu() {
   const router = useRouter();
-  const { user, session, signOut, organizations, activeOrganizationId, setActiveOrganizationId } = useAuth();
+  const { user, session, signOut, organizations, activeOrganizationId, activeOrganization, activeRoles, setActiveOrganizationId } = useAuth();
   async function handleSignOut() {
     try {
       if (session) await recordAuthEvent(session, "logout", activeOrganizationId);
@@ -71,10 +71,12 @@ export function ProfileMenu() {
               {user?.email ?? "Authenticated workspace"}
             </div>
             <div className="text-[11px] font-normal text-[var(--foreground-subtle)]">
-              Supabase authenticated session
+              {activeOrganization ? activeOrganization.name : "No active organization"}
             </div>
           </div>
-          <Badge variant="neutral">Staging</Badge>
+          <Badge variant={activeRoles.length > 0 ? "neutral" : "warning"}>
+            {activeRoles[0] ?? "Pending org"}
+          </Badge>
         </DropdownMenuLabel>
 
         <DropdownMenuSeparator />
