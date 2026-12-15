@@ -35,6 +35,9 @@ class Settings(BaseSettings):
     ocr_provider: str = "paddleocr"
     ocr_page_timeout_seconds: float = Field(default=30.0, ge=5.0, le=120.0)
     tesseract_cmd: str = ""
+    groq_enabled: bool = False
+    groq_api_key: str = ""
+    groq_model: str = "llama-3.3-70b-versatile"
 
 
 @lru_cache

@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session
 
 from app.authorization.patient_access import require_patient_access
 from app.authorization.permissions import AuthorizationContext, bind_rls_context
+from app.core.config import get_settings
 from app.db.models import (
     PrescriptionExtractionRow,
     PrescriptionMedicationDraftRow,
@@ -25,18 +26,34 @@ from .safety_validator import validate_ai_explanation
 from .schemas import PrescriptionExplanationOutput
 
 
+def _is_groq_enabled() -> bool:
+    env_val = os.getenv("GROQ_ENABLED")
+    if env_val is not None:
+        return env_val.lower() == "true"
+    return bool(get_settings().groq_enabled)
+
+
+def _get_groq_api_key() -> str:
+    return (os.getenv("GROQ_API_KEY") or get_settings().groq_api_key).strip()
+
+
+def _get_groq_model() -> str:
+    return (os.getenv("GROQ_MODEL") or get_settings().groq_model or GROQ_MODEL).strip()
+
+
 def _call_groq_structured(prompt: str) -> str:
-    api_key = os.getenv("GROQ_API_KEY", "").strip()
+    api_key = _get_groq_api_key()
     if not api_key:
         raise RuntimeError("GROQ_API_KEY is not configured")
     from groq import Groq
 
     client = Groq(api_key=api_key)
-    model = os.getenv("GROQ_MODEL", GROQ_MODEL)
+    model = _get_groq_model()
     resp = client.chat.completions.create(
         model=model,
         messages=[{"role": "user", "content": prompt}],
         temperature=0.1,
+        response_format={"type": "json_object"},
         timeout=GROQ_TIMEOUT,
     )
     content = resp.choices[0].message.content
@@ -108,14 +125,14 @@ def generate_prescription_explanation(
     pack = build_prescription_evidence_pack(job, drafts, analysis)
     references = retrieve_approved_references(pack)
 
-    if os.getenv("GROQ_ENABLED", "false").lower() != "true":
+    if not _is_groq_enabled():
         return build_deterministic_explanation(pack, references, fallback_reason="groq_disabled")
 
     prompt = build_prescription_explanation_prompt(
         pack.model_dump_json(),
         json.dumps([r.model_dump() for r in references]),
     )
-    model_id = os.getenv("GROQ_MODEL", GROQ_MODEL)
+    model_id = _get_groq_model()
 
     try:
         raw_out = _call_groq_structured(prompt)

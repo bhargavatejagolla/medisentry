@@ -68,10 +68,10 @@ def validate_ai_explanation(
         [v for d in pack.draft_summaries for v in d.values()]
         + [v for f in pack.finding_summaries for v in f.values()]
     ).lower()
-    pack_compact = pack_text.replace(" ", "")
+    pack_compact = re.sub(r"\s+", "", pack_text)
     for m in _DOSE_OR_STRENGTH_RE.finditer(combined_text):
         token = m.group(1).lower()
-        if token not in pack_text and token.replace(" ", "") not in pack_compact:
+        if token not in pack_text and re.sub(r"\s+", "", token) not in pack_compact:
             raise ValueError(f"AI output introduced unsupported strength/dose: {m.group(1)}")
 
     return parsed
