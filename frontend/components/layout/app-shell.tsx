@@ -283,6 +283,12 @@ function SidebarContent({
   collapsed: boolean;
   onToggleCollapse?: () => void;
 }) {
+  const { activePermissions, activeOrganization } = useAuth();
+  const canSeeItem = (required?: string[]) => {
+    if (!required || required.length === 0) return true;
+    if (!activeOrganization || activePermissions.length === 0) return true;
+    return required.some((perm) => activePermissions.includes(perm));
+  };
   return (
     <div className="flex h-full flex-col">
       {/* Brand Header */}
@@ -352,7 +358,9 @@ function SidebarContent({
               </div>
             )}
             <nav aria-label={section.label} className="space-y-1">
-              {section.items.map((item) => {
+              {section.items
+                .filter((item) => canSeeItem(item.requiredAnyPermissions))
+                .map((item) => {
                 const Icon = item.icon;
                 const active = isNavActive(pathname, item);
 

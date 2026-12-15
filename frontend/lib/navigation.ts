@@ -19,6 +19,7 @@ export interface NavItem {
   icon: LucideIcon;
   available: boolean;
   badge?: string;
+  requiredAnyPermissions?: string[];
 }
 
 export interface NavSection {
@@ -38,6 +39,7 @@ export const NAV_SECTIONS: NavSection[] = [
         href: "/",
         icon: LayoutDashboard,
         available: true,
+        requiredAnyPermissions: ["dashboard.read"],
       },
       {
         id: "patients",
@@ -45,6 +47,7 @@ export const NAV_SECTIONS: NavSection[] = [
         href: "/patients",
         icon: Users,
         available: true,
+        requiredAnyPermissions: ["patient.read"],
       },
       {
         id: "medications",
@@ -52,6 +55,7 @@ export const NAV_SECTIONS: NavSection[] = [
         href: "/medications",
         icon: Pill,
         available: true,
+        requiredAnyPermissions: ["patient.read"],
       },
       {
         id: "safety",
@@ -59,6 +63,7 @@ export const NAV_SECTIONS: NavSection[] = [
         href: "/safety",
         icon: ShieldAlert,
         available: true,
+        requiredAnyPermissions: ["assessment.preview", "patient.read"],
       },
       {
         id: "reviews",
@@ -66,6 +71,7 @@ export const NAV_SECTIONS: NavSection[] = [
         href: "/workqueue",
         icon: CheckSquare,
         available: true,
+        requiredAnyPermissions: ["alert.read"],
       },
       {
         id: "monitoring",
@@ -73,6 +79,7 @@ export const NAV_SECTIONS: NavSection[] = [
         href: "/monitoring",
         icon: Activity,
         available: true,
+        requiredAnyPermissions: ["patient.read", "audit.read"],
       },
       {
         id: "intelligence",
@@ -80,6 +87,7 @@ export const NAV_SECTIONS: NavSection[] = [
         href: "/intelligence",
         icon: Brain,
         available: true,
+        requiredAnyPermissions: ["patient.read", "audit.read"],
       },
       {
         id: "analytics",
@@ -101,6 +109,7 @@ export const NAV_SECTIONS: NavSection[] = [
         href: "/settings",
         icon: Settings,
         available: true,
+        requiredAnyPermissions: ["membership.read"],
       },
       {
         id: "components",

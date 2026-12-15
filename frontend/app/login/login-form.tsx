@@ -6,9 +6,33 @@ import { Activity, ArrowRight, Eye, EyeOff, ShieldCheck } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { recordAuthEvent } from "@/lib/audit";
 
-export function LoginForm() {
+const PORTAL_META: Record<string, { title: string; subtitle: string }> = {
+  clinician: {
+    title: "Clinician Workspace Sign-In",
+    subtitle: "Authorized physicians and prescribers: access patient charts, prescriptions, and safety assessments.",
+  },
+  pharmacist: {
+    title: "Pharmacist & Medication Review Sign-In",
+    subtitle: "Medication reviewers: verify ambiguous identities, compare candidates, and resolve review queues.",
+  },
+  organization: {
+    title: "Organization Administration Sign-In",
+    subtitle: "Hospital administrators: manage staff memberships, roles, and organization governance.",
+  },
+  governance: {
+    title: "Clinical Governance Sign-In",
+    subtitle: "Governance reviewers: approve clinical evidence, feedback datasets, and signed ML models.",
+  },
+  auditor: {
+    title: "Auditor Workspace Sign-In",
+    subtitle: "Authorized auditors: read-only inspection of assessment provenance and audit trails.",
+  },
+};
+
+export function LoginForm({ portal }: { portal?: string }) {
   const router = useRouter();
   const search = useSearchParams();
+  const portalInfo = portal ? PORTAL_META[portal.toLowerCase()] : undefined;
   const [mode, setMode] = useState<"login" | "signup">("login");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -69,9 +93,17 @@ export function LoginForm() {
         <section className="p-7 sm:p-10">
           <div className="mb-8 md:hidden"><p className="text-lg font-semibold">MediSentry</p><p className="text-xs text-[var(--foreground-muted)]">Clinical Medication Safety Intelligence</p></div>
           <div className="mb-7">
-            <p className="text-xs font-semibold uppercase tracking-[0.16em] text-[var(--primary)]">Secure workspace</p>
+            <p className="text-xs font-semibold uppercase tracking-[0.16em] text-[var(--primary)]">
+              {portalInfo ? portalInfo.title : "Secure workspace"}
+            </p>
             <h2 className="mt-2 text-2xl font-semibold">{mode === "login" ? "Welcome back" : "Create your account"}</h2>
-            <p className="mt-2 text-sm text-[var(--foreground-muted)]">{mode === "login" ? "Sign in to continue to your clinical workspace." : "Register with your work email to get started."}</p>
+            <p className="mt-2 text-sm text-[var(--foreground-muted)]">
+              {portalInfo
+                ? portalInfo.subtitle
+                : mode === "login"
+                  ? "Sign in to continue to your clinical workspace."
+                  : "Register with your work email to get started."}
+            </p>
           </div>
           <div className="mb-6 grid grid-cols-2 rounded-lg bg-[var(--surface-sunken)] p-1">
             <button type="button" onClick={() => { setMode("login"); setError(""); setMessage(""); }} className={`rounded-md px-3 py-2 text-sm font-medium ${mode === "login" ? "bg-[var(--surface)] shadow-sm" : "text-[var(--foreground-muted)]"}`}>Sign in</button>
