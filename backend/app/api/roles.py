@@ -9,7 +9,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from ..authorization.permissions import AuthorizationContext, require_permission
-from ..authorization.role_service import assign_role, list_assignable_roles, revoke_role
+from ..authorization.role_service import assign_role, list_assignable_roles, onboard_member_by_email, revoke_role
 from ..db.models import OrganizationMembershipRow, ProfileRow, RoleRow
 from ..db.session import get_db
 
@@ -18,6 +18,12 @@ router = APIRouter(prefix="/roles", tags=["authorization"])
 
 class RoleAssignmentRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
+    role_key: str
+
+
+class MemberOnboardRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    email: str
     role_key: str
 
 
@@ -62,6 +68,15 @@ def list_organization_members(
         if role_key and role_key not in item["roles"]:
             item["roles"].append(role_key)
     return list(grouped.values())
+
+
+@router.post("/members", status_code=status.HTTP_201_CREATED)
+def add_organization_member(
+    payload: MemberOnboardRequest,
+    context: AuthorizationContext = Depends(require_permission("membership.role.assign")),
+    db: Session = Depends(get_db),
+) -> dict[str, str]:
+    return onboard_member_by_email(db, context, payload.email, payload.role_key)
 
 
 @router.post("/members/{user_id}", status_code=status.HTTP_204_NO_CONTENT)

@@ -75,24 +75,28 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       }
     };
 
-    supabase.auth.getSession().then(({ data }: { data: { session: Session | null } }) => {
-      if (active) {
-        setSession(data.session);
-        setLoading(false);
-        if (data.session?.access_token) void syncIdentity(data.session.access_token);
+    supabase.auth.getSession().then(async ({ data }: { data: { session: Session | null } }) => {
+      if (!active) return;
+      setSession(data.session);
+      if (data.session?.access_token) {
+        await syncIdentity(data.session.access_token);
       }
+      if (active) setLoading(false);
     });
     const { data: { subscription } } = supabase.auth.onAuthStateChange(
       (_event: AuthChangeEvent, nextSession: Session | null) => {
-      if (active) {
-        setSession(nextSession);
+      if (!active) return;
+      setSession(nextSession);
+      if (nextSession?.access_token) {
+        setLoading(true);
+        void syncIdentity(nextSession.access_token).finally(() => {
+          if (active) setLoading(false);
+        });
+      } else {
+        setOrganizations([]);
+        setActiveOrganizationIdState(null);
+        window.localStorage.removeItem("medisentry.activeOrganizationId");
         setLoading(false);
-        if (nextSession?.access_token) void syncIdentity(nextSession.access_token);
-        else {
-          setOrganizations([]);
-          setActiveOrganizationIdState(null);
-          window.localStorage.removeItem("medisentry.activeOrganizationId");
-        }
       }
     });
     return () => { active = false; subscription.unsubscribe(); };

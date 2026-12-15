@@ -17,6 +17,7 @@ import { CommandPalette } from "./command-palette";
 import { NotificationCenter } from "./notification-center";
 import { ProfileMenu } from "./profile-menu";
 import { ThemeToggle } from "./theme-toggle";
+import { useAuth } from "@/lib/auth-context";
 import {
   getRouteMeta,
   isNavActive,
@@ -36,6 +37,7 @@ const STORAGE_KEY = "medisentry:sidebar-collapsed";
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname() ?? "/";
+  const { user, loading: authLoading, organizations, activeOrganizationId } = useAuth();
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
@@ -242,10 +244,29 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           {/* Route Content */}
           <main
             id="main-content"
+            key={activeOrganizationId ?? "no-org"}
             tabIndex={-1}
             className="mx-auto w-full max-w-[1600px] flex-1 p-4 outline-none sm:p-6 lg:p-8"
           >
-            {children}
+            {pathname.startsWith("/login") || pathname.startsWith("/auth") ? (
+              children
+            ) : authLoading ? (
+              <div className="flex min-h-[40vh] items-center justify-center text-sm text-[var(--foreground-muted)]">
+                Verifying identity and organization workspace…
+              </div>
+            ) : user && organizations.length === 0 ? (
+              <div className="mx-auto max-w-xl rounded-xl border border-[var(--border)] bg-[var(--surface)] p-6 text-center space-y-3">
+                <h2 className="text-lg font-semibold">Pending Organization Access</h2>
+                <p className="text-sm text-[var(--foreground-muted)]">
+                  You are signed in as <strong>{user.email}</strong>, but your account does not belong to an active organization yet.
+                </p>
+                <p className="text-xs text-[var(--foreground-subtle)]">
+                  Ask your organization administrator to assign you a role using User ID: <code>{user.id}</code>
+                </p>
+              </div>
+            ) : (
+              children
+            )}
           </main>
         </div>
       </div>

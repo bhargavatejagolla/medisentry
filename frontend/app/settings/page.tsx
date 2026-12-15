@@ -9,7 +9,7 @@ import { ErrorPanel } from "@/components/feedback/error-panel";
 
 const RoleItemSchema = z.object({
   key: z.string(),
-  label: z.string(),
+  name: z.string(),
   description: z.string(),
 });
 
@@ -30,7 +30,7 @@ export default function AdministrationPage() {
   const [members, setMembers] = useState<MemberItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<ApiError | null>(null);
-  const [targetUserId, setTargetUserId] = useState("");
+  const [targetEmail, setTargetEmail] = useState("");
   const [selectedRole, setSelectedRole] = useState("clinician");
   const [actionMessage, setActionMessage] = useState<string | null>(null);
 
@@ -55,18 +55,18 @@ export default function AdministrationPage() {
     void loadAdminData();
   }, [loadAdminData, activeOrganization?.id]);
 
-  async function assignRole(userId: string, roleKey: string) {
+  async function onboardMember(email: string, roleKey: string) {
     setActionMessage(null);
     try {
-      await apiRequest(`/roles/members/${encodeURIComponent(userId)}`, z.any(), {
+      await apiRequest("/roles/members", z.any(), {
         method: "POST",
-        body: JSON.stringify({ role_key: roleKey }),
+        body: JSON.stringify({ email, role_key: roleKey }),
       });
-      setActionMessage(`Assigned role "${roleKey}" to ${userId}.`);
-      setTargetUserId("");
+      setActionMessage(`Added ${email} with role "${roleKey}".`);
+      setTargetEmail("");
       await loadAdminData();
     } catch (err) {
-      setActionMessage(err instanceof ApiError ? err.detail : "Failed to assign role.");
+      setActionMessage(err instanceof ApiError ? err.detail : "Failed to add member.");
     }
   }
 
@@ -142,9 +142,10 @@ export default function AdministrationPage() {
           </div>
           <div className="flex flex-wrap gap-2">
             <input
-              value={targetUserId}
-              onChange={(e) => setTargetUserId(e.target.value)}
-              placeholder="Supabase User UUID (already signed in once)"
+              type="email"
+              value={targetEmail}
+              onChange={(e) => setTargetEmail(e.target.value)}
+              placeholder="Staff email (must have signed in once)"
               className="min-w-[280px] flex-1 rounded-lg border border-[var(--border)] bg-[var(--background)] px-3 py-2 text-sm"
             />
             <select
@@ -154,17 +155,17 @@ export default function AdministrationPage() {
             >
               {roles.map((r) => (
                 <option key={r.key} value={r.key}>
-                  {r.label} ({r.key})
+                  {r.name} ({r.key})
                 </option>
               ))}
             </select>
             <button
               type="button"
-              disabled={!targetUserId.trim()}
-              onClick={() => void assignRole(targetUserId.trim(), selectedRole)}
+              disabled={!targetEmail.trim()}
+              onClick={() => void onboardMember(targetEmail.trim(), selectedRole)}
               className="rounded-lg bg-[var(--primary)] px-4 py-2 text-sm font-medium text-white disabled:opacity-50"
             >
-              Assign Role
+              Add / Assign Role
             </button>
           </div>
         </section>

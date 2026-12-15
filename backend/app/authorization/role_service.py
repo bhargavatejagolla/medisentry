@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session
 from ..db.models import (
     AuditEventRow,
     OrganizationMembershipRow,
+    ProfileRow,
     RoleRow,
 )
 from .permissions import AuthorizationContext
@@ -27,6 +28,61 @@ def list_assignable_roles(db: Session) -> list[dict[str, str]]:
         {"key": role.name, "name": role.name.replace("_", " ").title(), "description": role.description or ""}
         for role in roles
     ]
+
+
+def onboard_member_by_email(
+    db: Session,
+    context: AuthorizationContext,
+    email: str,
+    role_key: str,
+) -> dict[str, str]:
+    """Add an existing authenticated MediSentry profile to the organization with an explicit role."""
+    if role_key not in ASSIGNABLE_ROLE_KEYS:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="This role requires a separate privileged provisioning process",
+        )
+    profile = db.scalar(select(ProfileRow).where(ProfileRow.email == email.strip().lower(), ProfileRow.status == "active"))
+    if profile is None:
+        raise HTTPException(status_code=404, detail="No active user profile found for that email; user must sign in once first.")
+    role = db.scalar(select(RoleRow).where(RoleRow.name == role_key))
+    if role is None:
+        raise HTTPException(status_code=500, detail="Role catalogue is not installed")
+    membership = db.scalar(
+        select(OrganizationMembershipRow).where(
+            OrganizationMembershipRow.organization_id == str(context.organization_id),
+            OrganizationMembershipRow.user_id == profile.id,
+        )
+    )
+    if membership is None:
+        membership = OrganizationMembershipRow(
+            organization_id=str(context.organization_id),
+            user_id=profile.id,
+            role_id=role.id,
+            status="active",
+        )
+        db.add(membership)
+        db.flush()
+    else:
+        membership.role_id = role.id
+        membership.status = "active"
+    db.add(
+        AuditEventRow(
+            organization_id=str(context.organization_id),
+            actor_user_id=str(context.user_id),
+            action="permission_change",
+            target_type="organization_membership",
+            target_id=membership.id,
+            details_json=json.dumps({
+                "operation": "onboard_member",
+                "role_key": role_key,
+                "target_user_id": profile.id,
+                "email": profile.email,
+            }),
+        )
+    )
+    db.commit()
+    return {"user_id": profile.id, "email": profile.email or "", "role_key": role_key, "status": "active"}
 
 
 def assign_role(
