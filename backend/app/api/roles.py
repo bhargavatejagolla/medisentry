@@ -9,7 +9,13 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from ..authorization.permissions import AuthorizationContext, require_permission
-from ..authorization.role_service import assign_role, list_assignable_roles, onboard_member_by_email, revoke_role
+from ..authorization.role_service import (
+    assign_role,
+    list_assignable_roles,
+    onboard_member_by_email,
+    revoke_role,
+    update_membership_status,
+)
 from ..db.models import OrganizationMembershipRow, ProfileRow, RoleRow
 from ..db.session import get_db
 
@@ -25,6 +31,11 @@ class MemberOnboardRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
     email: str
     role_key: str
+
+
+class MembershipStatusRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    status: str
 
 
 @router.get("/catalogue")
@@ -87,6 +98,16 @@ def add_member_role(
     db: Session = Depends(get_db),
 ) -> None:
     assign_role(db, context, user_id, payload.role_key)
+
+
+@router.patch("/members/{user_id}/status")
+def patch_member_status(
+    user_id: UUID,
+    payload: MembershipStatusRequest,
+    context: AuthorizationContext = Depends(require_permission("membership.role.assign")),
+    db: Session = Depends(get_db),
+) -> dict[str, str]:
+    return update_membership_status(db, context, user_id, payload.status)
 
 
 @router.delete("/members/{user_id}/{role_key}", status_code=status.HTTP_204_NO_CONTENT)

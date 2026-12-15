@@ -83,6 +83,21 @@ export default function AdministrationPage() {
     }
   }
 
+  async function toggleMemberStatus(userId: string, currentStatus: string) {
+    setActionMessage(null);
+    const nextStatus = currentStatus === "active" ? "suspended" : "active";
+    try {
+      await apiRequest(`/roles/members/${encodeURIComponent(userId)}/status`, z.any(), {
+        method: "PATCH",
+        body: JSON.stringify({ status: nextStatus }),
+      });
+      setActionMessage(`Updated membership status for ${userId} to "${nextStatus}".`);
+      await loadAdminData();
+    } catch (err) {
+      setActionMessage(err instanceof ApiError ? err.detail : "Failed to update membership status.");
+    }
+  }
+
   if (error) {
     return (
       <div className="mx-auto max-w-5xl p-6">
@@ -219,7 +234,17 @@ export default function AdministrationPage() {
                       </div>
                     </td>
                     <td className="py-2.5 text-xs text-[var(--foreground-muted)]">
-                      {hasPermission("membership.role.assign") ? "Manage roles" : "Read-only"}
+                      {hasPermission("membership.role.assign") ? (
+                        <button
+                          type="button"
+                          onClick={() => void toggleMemberStatus(m.user_id, m.status)}
+                          className="rounded border border-[var(--border)] px-2.5 py-1 text-xs hover:bg-[var(--surface-sunken)]"
+                        >
+                          {m.status === "active" ? "Suspend" : "Reactivate"}
+                        </button>
+                      ) : (
+                        "Read-only"
+                      )}
                     </td>
                   </tr>
                 ))}

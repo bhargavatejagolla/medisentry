@@ -85,6 +85,45 @@ def onboard_member_by_email(
     return {"user_id": profile.id, "email": profile.email or "", "role_key": role_key, "status": "active"}
 
 
+def update_membership_status(
+    db: Session,
+    context: AuthorizationContext,
+    target_user_id: UUID,
+    new_status: str,
+) -> dict[str, str]:
+    """Suspend or reactivate an organization membership (cannot suspend self)."""
+    if new_status not in ("active", "suspended"):
+        raise HTTPException(status_code=400, detail="Status must be 'active' or 'suspended'")
+    if str(target_user_id) == str(context.user_id) and new_status == "suspended":
+        raise HTTPException(status_code=400, detail="Administrators cannot suspend their own active membership")
+    memberships = db.scalars(
+        select(OrganizationMembershipRow).where(
+            OrganizationMembershipRow.organization_id == str(context.organization_id),
+            OrganizationMembershipRow.user_id == str(target_user_id),
+        )
+    ).all()
+    if not memberships:
+        raise HTTPException(status_code=404, detail="Target membership not found")
+    for m in memberships:
+        m.status = new_status
+    db.add(
+        AuditEventRow(
+            organization_id=str(context.organization_id),
+            actor_user_id=str(context.user_id),
+            action="permission_change",
+            target_type="organization_membership",
+            target_id=memberships[0].id,
+            details_json=json.dumps({
+                "operation": "status_change",
+                "new_status": new_status,
+                "target_user_id": str(target_user_id),
+            }),
+        )
+    )
+    db.commit()
+    return {"user_id": str(target_user_id), "status": new_status}
+
+
 def assign_role(
     db: Session,
     context: AuthorizationContext,
