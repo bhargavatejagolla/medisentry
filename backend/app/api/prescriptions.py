@@ -2,12 +2,16 @@ from __future__ import annotations
 
 from typing import Any
 
-from fastapi import APIRouter, Depends, Header, Query, Request, status
+from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request, status
 from pydantic import BaseModel, ConfigDict, Field
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from ..authorization.permissions import AuthorizationContext, require_permission
+from ..authorization.patient_access import require_patient_access
+from ..authorization.permissions import AuthorizationContext, bind_rls_context, require_permission
+from ..db.models import PrescriptionProcessingJobRow
 from ..db.session import get_db
+from ..prescriptions.resolution.service import resolve_drafts_for_job
 from ..prescriptions.service import (
     enqueue_prescription_job,
     get_prescription_job_detail,
@@ -86,3 +90,73 @@ def get_prescription_job_extractions(
         "extractions": extractions,
         "drafts": drafts,
     }
+
+
+class ResolvePrescriptionJobRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    catalogue_version_id: str | None = None
+    max_candidates: int = Field(default=5, ge=1, le=10)
+
+
+@router.get("/prescription-jobs/{job_id}/resolutions")
+def get_prescription_job_resolutions(
+    patient_id: str,
+    job_id: str,
+    context: AuthorizationContext = Depends(require_permission("document.read")),
+    db: Session = Depends(get_db),
+) -> dict[str, Any]:
+    detail = get_prescription_job_detail(db, context, patient_id, job_id)
+    return {
+        "job": detail["job"],
+        "drafts": [
+            {
+                "id": d["id"],
+                "page_number": d["page_number"],
+                "line_index": d["line_index"],
+                "raw_line_text": d["raw_line_text"],
+                "resolution_outcome": d["resolution_outcome"],
+                "resolution_confidence": d["resolution_confidence"],
+                "catalogue_version_id": d["catalogue_version_id"],
+                "resolved_concept_id": d["resolved_concept_id"],
+                "resolved_product_id": d["resolved_product_id"],
+                "review_status": d["review_status"],
+                "resolution_snapshot": d["candidates"],
+            }
+            for d in detail["drafts"]
+        ],
+    }
+
+
+@router.post("/prescription-jobs/{job_id}/resolve")
+def resolve_prescription_job(
+    patient_id: str,
+    job_id: str,
+    payload: ResolvePrescriptionJobRequest | None = None,
+    context: AuthorizationContext = Depends(require_permission("document.upload")),
+    db: Session = Depends(get_db),
+) -> dict[str, Any]:
+    bind_rls_context(db, context, "document.upload")
+    patient = require_patient_access(db, context, patient_id, "write")
+    if patient.archived_at is not None:
+        raise HTTPException(
+            status_code=409,
+            detail="Archived patient records are read-only; restore the patient first",
+        )
+    job = db.scalar(
+        select(PrescriptionProcessingJobRow).where(
+            PrescriptionProcessingJobRow.id == job_id,
+            PrescriptionProcessingJobRow.patient_id == patient_id,
+            PrescriptionProcessingJobRow.organization_id == str(context.organization_id),
+        )
+    )
+    if job is None:
+        raise HTTPException(status_code=404, detail="Prescription processing job not found")
+
+    resolve_drafts_for_job(
+        db,
+        job,
+        catalogue_version_id=payload.catalogue_version_id if payload else None,
+        max_candidates=payload.max_candidates if payload else 5,
+        actor_id=str(context.user_id),
+    )
+    return get_prescription_job_resolutions(patient_id, job_id, context=context, db=db)
