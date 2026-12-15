@@ -40,7 +40,7 @@ export async function proxy(request: NextRequest) {
     destUrl.searchParams.set("next", request.nextUrl.pathname);
     return NextResponse.redirect(destUrl);
   }
-  if (claims && request.nextUrl.pathname === "/login") {
+  if (claims && request.nextUrl.pathname.startsWith("/login")) {
     const home = request.nextUrl.clone();
     home.pathname = "/";
     home.search = "";

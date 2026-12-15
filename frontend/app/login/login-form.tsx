@@ -59,14 +59,14 @@ export function LoginForm({ portal }: { portal?: string }) {
         if (!data.session) {
           setMessage("Account created. Check your email to confirm your address, then sign in.");
         } else {
-          router.replace("/"); router.refresh();
+          window.location.assign("/");
         }
       } else {
         const { data, error: authError } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
         if (authError) throw authError;
         if (data.session) await recordAuthEvent(data.session, "login");
         const next = search.get("next");
-        router.replace(next?.startsWith("/") ? next : "/"); router.refresh();
+        window.location.assign(next?.startsWith("/") ? next : "/");
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : "Authentication failed. Please try again.");

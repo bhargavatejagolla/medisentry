@@ -3,6 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { motion } from "framer-motion";
+import { useAuth } from "@/lib/auth-context";
 import {
   Activity,
   ArrowRight,
@@ -130,6 +131,7 @@ const SAFETY_PILLARS = [
 ];
 
 export default function WelcomeLandingPage() {
+  const { user } = useAuth();
   const [activeStep, setActiveStep] = useState(0);
   const currentStep = PIPELINE_STEPS[activeStep]!;
   const ActiveIcon = currentStep.icon;
@@ -173,10 +175,11 @@ export default function WelcomeLandingPage() {
               Sign in
             </Link>
             <Link
-              href="/"
+              href={user ? "/" : "/login"}
+              prefetch={false}
               className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--primary)] px-4 py-2 text-xs font-semibold text-white shadow-[var(--shadow-sm)] transition hover:opacity-90"
             >
-              Open Workspace
+              {user ? "Open Workspace" : "Get Started"}
               <ArrowRight className="h-3.5 w-3.5" />
             </Link>
           </nav>
