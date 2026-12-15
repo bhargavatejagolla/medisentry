@@ -6,9 +6,10 @@ export async function proxy(request: NextRequest) {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const key = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
   const isAuthRoute = request.nextUrl.pathname.startsWith("/login") || request.nextUrl.pathname.startsWith("/auth/callback");
+  const isPublicRoute = isAuthRoute || request.nextUrl.pathname === "/welcome";
 
   if (!url || !key) {
-    if (isAuthRoute) return response;
+    if (isPublicRoute) return response;
     const loginUrl = request.nextUrl.clone();
     loginUrl.pathname = "/login";
     loginUrl.searchParams.set("reason", "configuration");
@@ -29,11 +30,15 @@ export async function proxy(request: NextRequest) {
   // getClaims validates the JWT and refreshes an expiring session when necessary.
   const { data } = await supabase.auth.getClaims();
   const claims = data?.claims;
-  if (!claims && !isAuthRoute) {
-    const loginUrl = request.nextUrl.clone();
-    loginUrl.pathname = "/login";
-    loginUrl.searchParams.set("next", request.nextUrl.pathname);
-    return NextResponse.redirect(loginUrl);
+  if (!claims && !isPublicRoute) {
+    const destUrl = request.nextUrl.clone();
+    if (request.nextUrl.pathname === "/") {
+      destUrl.pathname = "/welcome";
+      return NextResponse.redirect(destUrl);
+    }
+    destUrl.pathname = "/login";
+    destUrl.searchParams.set("next", request.nextUrl.pathname);
+    return NextResponse.redirect(destUrl);
   }
   if (claims && request.nextUrl.pathname === "/login") {
     const home = request.nextUrl.clone();
