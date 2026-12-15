@@ -155,6 +155,163 @@ def test_8_9_1_live_supabase_rls_policies_and_role_boundaries() -> None:
         eng.dispose()
 
 
+def test_8_9_1_live_supabase_cross_tenant_rls_behavior() -> None:
+    """Execute actual cross-tenant reads & writes on live Supabase PostgreSQL under a non-owner NOBYPASSRLS role."""
+    from sqlalchemy import text
+    from sqlalchemy.exc import ProgrammingError
+    from app.core.config import get_settings
+    from app.db.models import (
+        OrganizationMembershipRow,
+        PatientAccessRow,
+        PrescriptionReviewEventRow,
+        RoleRow,
+    )
+
+    db_url = get_settings().database_url
+    if not db_url.startswith("postgresql"):
+        return
+
+    eng = create_engine(db_url, pool_pre_ping=True)
+    org_a, org_b, role_id = str(uuid4()), str(uuid4()), str(uuid4())
+    user_a, user_b = str(uuid4()), str(uuid4())
+    pat_a, pat_b = str(uuid4()), str(uuid4())
+    doc_a, doc_b = str(uuid4()), str(uuid4())
+    job_a, job_b = str(uuid4()), str(uuid4())
+    ev_a, ev_b = str(uuid4()), str(uuid4())
+    mem_a, mem_b, acc_a, acc_b = str(uuid4()), str(uuid4()), str(uuid4()), str(uuid4())
+
+    try:
+        with Session(eng) as admin:
+            admin.add(RoleRow(id=role_id, name=f"rls_ct_{role_id[:6]}", description="RLS Cross-Tenant"))
+            for uid in (user_a, user_b):
+                admin.add(ProfileRow(id=uid, email=f"rls-{uid[:8]}@test.org", display_name="RLS User", status="active"))
+            for oid, slug in ((org_a, f"rls-a-{org_a[:8]}"), (org_b, f"rls-b-{org_b[:8]}")):
+                admin.add(OrganizationRow(id=oid, name="RLS Clinic", slug=slug, status="active"))
+            admin.flush()
+            admin.add(OrganizationMembershipRow(id=mem_a, organization_id=org_a, user_id=user_a, role_id=role_id, status="active"))
+            admin.add(OrganizationMembershipRow(id=mem_b, organization_id=org_b, user_id=user_b, role_id=role_id, status="active"))
+            admin.add(PatientRow(id=pat_a, organization_id=org_a, created_by=user_a, display_name="Pat A", age=60))
+            admin.add(PatientRow(id=pat_b, organization_id=org_b, created_by=user_b, display_name="Pat B", age=61))
+            admin.flush()
+            admin.add(PatientAccessRow(id=acc_a, organization_id=org_a, patient_id=pat_a, user_id=user_a, access_level="write", granted_by=user_a))
+            admin.add(PatientAccessRow(id=acc_b, organization_id=org_b, patient_id=pat_b, user_id=user_b, access_level="write", granted_by=user_b))
+            for did, oid, pid, uid in ((doc_a, org_a, pat_a, user_a), (doc_b, org_b, pat_b, user_b)):
+                admin.add(
+                    PatientDocumentRow(
+                        id=did, organization_id=oid, patient_id=pid, uploaded_by=uid,
+                        bucket_id="patient-documents", object_path=f"{oid}/{pid}/{did}_rx.png",
+                        original_filename="rx.png", content_type="image/png", size_bytes=128,
+                        sha256_hex="b" * 64, status="active",
+                    )
+                )
+            admin.flush()
+            for jid, oid, pid, did, uid in ((job_a, org_a, pat_a, doc_a, user_a), (job_b, org_b, pat_b, doc_b, user_b)):
+                admin.add(
+                    PrescriptionProcessingJobRow(
+                        id=jid, organization_id=oid, patient_id=pid, document_id=did,
+                        requested_by=uid, status="needs_review", attempt_count=1,
+                    )
+                )
+            admin.flush()
+            for eid, oid, pid, jid, uid in ((ev_a, org_a, pat_a, job_a, user_a), (ev_b, org_b, pat_b, job_b, user_b)):
+                admin.add(
+                    PrescriptionReviewEventRow(
+                        id=eid, organization_id=oid, patient_id=pid, job_id=jid,
+                        reviewer_id=uid, event_type="field_review", field_name="frequency",
+                        event_version=1,
+                    )
+                )
+            admin.commit()
+
+        with eng.connect() as conn:
+            trans = conn.begin()
+            try:
+                probe_role = f"rls_probe_{uuid4().hex[:8]}"
+                conn.execute(text(f"CREATE ROLE {probe_role} NOLOGIN NOBYPASSRLS"))
+                conn.execute(text(f"GRANT {probe_role} TO CURRENT_USER"))
+                conn.execute(text(f"GRANT USAGE ON SCHEMA public TO {probe_role}"))
+                conn.execute(
+                    text(
+                        f"GRANT SELECT, INSERT, UPDATE ON public.patients, public.patient_documents, "
+                        f"public.prescription_processing_jobs, public.prescription_review_events, "
+                        f"public.patient_access TO {probe_role}"
+                    )
+                )
+                conn.execute(text(f"SET LOCAL ROLE {probe_role}"))
+                r_info = conn.execute(
+                    text("SELECT current_user, r.rolsuper, r.rolbypassrls FROM pg_roles r WHERE r.rolname = current_user")
+                ).one()
+                assert r_info[0] == probe_role and r_info[1] is False and r_info[2] is False
+
+                # Authenticate as User A -> read own records OK, User B records invisible
+                conn.execute(
+                    text("SELECT set_config('app.user_id', :u, true), set_config('app.organization_id', :o, true), set_config('app.permission', 'document.read', true)"),
+                    {"u": user_a, "o": org_a},
+                )
+                assert conn.execute(text("SELECT id FROM public.patients WHERE id = CAST(:id AS uuid)"), {"id": pat_a}).first() is not None
+                assert conn.execute(text("SELECT id FROM public.patient_documents WHERE id = CAST(:id AS uuid)"), {"id": doc_a}).first() is not None
+                assert conn.execute(text("SELECT id FROM public.prescription_processing_jobs WHERE id = CAST(:id AS uuid)"), {"id": job_a}).first() is not None
+                assert conn.execute(text("SELECT id FROM public.prescription_review_events WHERE id = CAST(:id AS uuid)"), {"id": ev_a}).first() is not None
+
+                assert conn.execute(text("SELECT id FROM public.patients WHERE id = CAST(:id AS uuid)"), {"id": pat_b}).first() is None
+                assert conn.execute(text("SELECT id FROM public.patient_documents WHERE id = CAST(:id AS uuid)"), {"id": doc_b}).first() is None
+                assert conn.execute(text("SELECT id FROM public.prescription_processing_jobs WHERE id = CAST(:id AS uuid)"), {"id": job_b}).first() is None
+                assert conn.execute(text("SELECT id FROM public.prescription_review_events WHERE id = CAST(:id AS uuid)"), {"id": ev_b}).first() is None
+
+                # User A write attempt against User B patient & review event blocked
+                conn.execute(
+                    text("SELECT set_config('app.user_id', :u, true), set_config('app.organization_id', :o, true), set_config('app.permission', 'patient.update', true)"),
+                    {"u": user_a, "o": org_a},
+                )
+                upd_b = conn.execute(text("UPDATE public.patients SET age = 99 WHERE id = CAST(:id AS uuid)"), {"id": pat_b})
+                assert upd_b.rowcount == 0
+
+                conn.execute(text("SAVEPOINT sp_ins"))
+                try:
+                    conn.execute(
+                        text(
+                            "INSERT INTO public.prescription_review_events (id, organization_id, patient_id, job_id, reviewer_id, event_type, event_version) "
+                            "VALUES (CAST(:id AS uuid), CAST(:o AS uuid), CAST(:p AS uuid), CAST(:j AS uuid), CAST(:u AS uuid), 'field_review', 2)"
+                        ),
+                        {"id": str(uuid4()), "o": org_b, "p": pat_b, "j": job_b, "u": user_a},
+                    )
+                    raise AssertionError("Cross-tenant review event insert should have been rejected by RLS")
+                except ProgrammingError:
+                    conn.execute(text("ROLLBACK TO SAVEPOINT sp_ins"))
+
+                # Reverse: Authenticate as User B -> read own records OK, User A records invisible, write to pat_a blocked
+                conn.execute(
+                    text("SELECT set_config('app.user_id', :u, true), set_config('app.organization_id', :o, true), set_config('app.permission', 'document.read', true)"),
+                    {"u": user_b, "o": org_b},
+                )
+                assert conn.execute(text("SELECT id FROM public.patients WHERE id = CAST(:id AS uuid)"), {"id": pat_b}).first() is not None
+                assert conn.execute(text("SELECT id FROM public.patient_documents WHERE id = CAST(:id AS uuid)"), {"id": doc_b}).first() is not None
+                assert conn.execute(text("SELECT id FROM public.prescription_processing_jobs WHERE id = CAST(:id AS uuid)"), {"id": job_b}).first() is not None
+                assert conn.execute(text("SELECT id FROM public.prescription_review_events WHERE id = CAST(:id AS uuid)"), {"id": ev_b}).first() is not None
+
+                assert conn.execute(text("SELECT id FROM public.patients WHERE id = CAST(:id AS uuid)"), {"id": pat_a}).first() is None
+                assert conn.execute(text("SELECT id FROM public.patient_documents WHERE id = CAST(:id AS uuid)"), {"id": doc_a}).first() is None
+                assert conn.execute(text("SELECT id FROM public.prescription_processing_jobs WHERE id = CAST(:id AS uuid)"), {"id": job_a}).first() is None
+                assert conn.execute(text("SELECT id FROM public.prescription_review_events WHERE id = CAST(:id AS uuid)"), {"id": ev_a}).first() is None
+
+                upd_a = conn.execute(text("UPDATE public.patients SET age = 99 WHERE id = CAST(:id AS uuid)"), {"id": pat_a})
+                assert upd_a.rowcount == 0
+            finally:
+                trans.rollback()
+    finally:
+        with eng.begin() as cleanup:
+            cleanup.execute(text("DELETE FROM prescription_review_events WHERE id IN (CAST(:a AS uuid), CAST(:b AS uuid))"), {"a": ev_a, "b": ev_b})
+            cleanup.execute(text("DELETE FROM prescription_processing_jobs WHERE id IN (CAST(:a AS uuid), CAST(:b AS uuid))"), {"a": job_a, "b": job_b})
+            cleanup.execute(text("DELETE FROM patient_documents WHERE id IN (CAST(:a AS uuid), CAST(:b AS uuid))"), {"a": doc_a, "b": doc_b})
+            cleanup.execute(text("DELETE FROM patient_access WHERE id IN (CAST(:a AS uuid), CAST(:b AS uuid))"), {"a": acc_a, "b": acc_b})
+            cleanup.execute(text("DELETE FROM patients WHERE id IN (CAST(:a AS uuid), CAST(:b AS uuid))"), {"a": pat_a, "b": pat_b})
+            cleanup.execute(text("DELETE FROM organization_memberships WHERE id IN (CAST(:a AS uuid), CAST(:b AS uuid))"), {"a": mem_a, "b": mem_b})
+            cleanup.execute(text("DELETE FROM organizations WHERE id IN (CAST(:a AS uuid), CAST(:b AS uuid))"), {"a": org_a, "b": org_b})
+            cleanup.execute(text("DELETE FROM profiles WHERE id IN (CAST(:a AS uuid), CAST(:b AS uuid))"), {"a": user_a, "b": user_b})
+            cleanup.execute(text("DELETE FROM roles WHERE id = CAST(:id AS uuid)"), {"id": role_id})
+        eng.dispose()
+
+
 def test_8_9_1_worker_runner_once_empty_queue(monkeypatch: object) -> None:
     from app.prescriptions import worker_runner
 
