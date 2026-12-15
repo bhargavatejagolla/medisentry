@@ -18,6 +18,15 @@ class Settings(BaseSettings):
     database_url: str = "sqlite:///./medisentry.db"
     migration_database_url: str = ""
     cors_origins: list[str] = ["http://localhost:3000", "http://127.0.0.1:3000"]
+    allowed_hosts: list[str] = ["localhost", "127.0.0.1", "testserver"]
+    rate_limit_enabled: bool = True
+    rate_limit_window_seconds: int = Field(default=60, ge=10, le=3600)
+    rate_limit_upload_max: int = Field(default=30, ge=1, le=1000)
+    rate_limit_ai_max: int = Field(default=30, ge=1, le=1000)
+    rate_limit_auth_max: int = Field(default=60, ge=1, le=1000)
+    prescription_worker_enabled: bool = False
+    prescription_worker_poll_seconds: float = Field(default=5.0, ge=1.0, le=300.0)
+    prescription_worker_stale_seconds: int = Field(default=300, ge=30, le=3600)
     supabase_url: str = ""
     supabase_publishable_key: str = ""
     auth_audience: str = "authenticated"

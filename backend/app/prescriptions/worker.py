@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from datetime import UTC, datetime
+from typing import Any
 
 from sqlalchemy import select, update
 from sqlalchemy.exc import DBAPIError, IntegrityError, OperationalError
@@ -162,3 +163,109 @@ def process_claimed_job(
             db.commit()
             return fresh
         raise
+
+
+def reclaim_stale_processing_jobs(
+    db: Session,
+    *,
+    stale_seconds: int = 300,
+    max_attempts: int = DEFAULT_MAX_ATTEMPTS,
+) -> int:
+    """Recover jobs stuck in 'processing' beyond stale_seconds (e.g., after worker crash)."""
+    from datetime import timedelta
+
+    cutoff = datetime.now(UTC) - timedelta(seconds=stale_seconds)
+    stale_jobs = list(
+        db.scalars(
+            select(PrescriptionProcessingJobRow).where(
+                PrescriptionProcessingJobRow.status == "processing",
+                PrescriptionProcessingJobRow.started_at.is_not(None),
+                PrescriptionProcessingJobRow.started_at < cutoff,
+            )
+        ).all()
+    )
+    reclaimed = 0
+    for job in stale_jobs:
+        if job.attempt_count < max_attempts:
+            job.status = "queued"
+            job.error_code = "WORKER_CRASH_RECOVERED"
+            job.error_message_sanitized = "Job recovered after interrupted processing."
+        else:
+            job.status = "failed"
+            job.error_code = "DEAD_LETTER_MAX_ATTEMPTS"
+            job.error_message_sanitized = "Job exceeded maximum processing attempts."
+            job.completed_at = datetime.now(UTC)
+        reclaimed += 1
+    if reclaimed:
+        db.commit()
+    return reclaimed
+
+
+_rx_worker_task: Any = None
+_rx_worker_status: dict[str, Any] = {
+    "enabled": False,
+    "running": False,
+    "last_cycle_at": None,
+    "last_error_code": None,
+    "processed_jobs": 0,
+}
+
+
+def get_prescription_worker_status() -> dict[str, Any]:
+    return dict(_rx_worker_status)
+
+
+def start_prescription_worker() -> None:
+    import asyncio
+    from app.core.config import get_settings
+    from app.db.session import SessionLocal
+
+    settings = get_settings()
+    _rx_worker_status["enabled"] = settings.prescription_worker_enabled
+    if not settings.prescription_worker_enabled:
+        return
+
+    global _rx_worker_task
+    if _rx_worker_task is not None and not _rx_worker_task.done():
+        return
+
+    async def _loop() -> None:
+        _rx_worker_status["running"] = True
+        try:
+            while True:
+                try:
+                    def _run_once() -> int:
+                        with SessionLocal() as db:
+                            reclaim_stale_processing_jobs(db, stale_seconds=settings.prescription_worker_stale_seconds)
+                            claimed = claim_next_prescription_job(db)
+                            if claimed is None:
+                                return 0
+                            process_claimed_job(db, claimed)
+                            return 1
+
+                    processed = await asyncio.to_thread(_run_once)
+                    _rx_worker_status["last_cycle_at"] = datetime.now(UTC).isoformat()
+                    _rx_worker_status["last_error_code"] = None
+                    _rx_worker_status["processed_jobs"] = int(_rx_worker_status["processed_jobs"]) + processed
+                except Exception as exc:
+                    _rx_worker_status["last_error_code"] = type(exc).__name__
+                await asyncio.sleep(settings.prescription_worker_poll_seconds)
+        except asyncio.CancelledError:
+            raise
+        finally:
+            _rx_worker_status["running"] = False
+
+    _rx_worker_task = asyncio.create_task(_loop())
+
+
+async def stop_prescription_worker() -> None:
+    import asyncio
+
+    global _rx_worker_task
+    if _rx_worker_task is not None:
+        _rx_worker_task.cancel()
+        try:
+            await _rx_worker_task
+        except asyncio.CancelledError:
+            pass
+        _rx_worker_task = None
