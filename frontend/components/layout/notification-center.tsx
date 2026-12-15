@@ -28,9 +28,9 @@ const STORAGE_KEY = "medisentry:notifications:v1";
 
 const INITIAL_NOTIFICATIONS: LocalNotification[] = [
   {
-    id: "welcome-prototype-1",
-    title: "MediSentry Workspace Ready (Prototype)",
-    body: "This is a local system notice — not a clinical alert. Real-time backend alert notifications connect in Phase 2.",
+    id: "welcome-workspace-1",
+    title: "MediSentry Workspace Ready",
+    body: "Local UI notice — clinical safety alerts and review queues are managed in Review Queue and Monitoring.",
     read: false,
     createdAt: "System notice",
     kind: "prototype",
@@ -109,8 +109,7 @@ export function NotificationCenter() {
             <Badge variant="neutral">Local state</Badge>
           </div>
           <DialogDescription>
-            Local prototype notices only. Backend clinical notification feeds
-            will connect in Phase 2.
+            Local UI notices only. For live clinical alerts and reassessment tasks, open Review Queue or Monitoring.
           </DialogDescription>
         </DialogHeader>
 

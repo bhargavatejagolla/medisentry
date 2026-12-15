@@ -85,7 +85,7 @@ export function ProfileMenu() {
             Profile details
           </span>
           <span className="text-[10px] text-[var(--foreground-subtle)]">
-            Phase 2
+            Active
           </span>
         </DropdownMenuItem>
 
@@ -95,7 +95,7 @@ export function ProfileMenu() {
             Account settings
           </span>
           <span className="text-[10px] text-[var(--foreground-subtle)]">
-            Phase 2
+            Managed
           </span>
         </DropdownMenuItem>
 
@@ -108,7 +108,7 @@ export function ProfileMenu() {
 
         <div className="mt-1 flex items-center gap-1.5 rounded-[var(--radius-sm)] bg-[var(--surface-sunken)] px-2.5 py-1.5 text-[10px] text-[var(--foreground-subtle)]">
           <ShieldAlert className="h-3 w-3 shrink-0" />
-          Patient-level permissions are being implemented separately.
+          Protected by organization RBAC, patient-level access, and PostgreSQL RLS.
         </div>
       </DropdownMenuContent>
       </DropdownMenu>

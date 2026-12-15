@@ -55,7 +55,7 @@ export function ErrorPanel({
         </p>
         {isUnauthorized && (
           <p className="text-xs text-[var(--foreground-subtle)]">
-            Authentication & role-based access control will connect in Phase 2.
+            Access requires an active organization membership and patient-level authorization.
           </p>
         )}
         <div className="mt-1 flex flex-wrap justify-center gap-2.5">
