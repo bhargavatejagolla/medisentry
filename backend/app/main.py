@@ -61,5 +61,5 @@ def health_db(_user: AuthenticatedUser = Depends(get_current_user), db: Session 
             db_name = "sqlite"
             dialect = "sqlite"
         except Exception as exc:
-            raise HTTPException(status_code=503, detail=f"DB unavailable: {exc}") from exc
+            raise HTTPException(status_code=503, detail="Database unavailable") from exc
     return {"status": "ok", "dialect": dialect, "database": str(db_name)}

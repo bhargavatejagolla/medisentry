@@ -41,10 +41,16 @@ class ReferencePassage(BaseModel):
 
     reference_id: str
     source_name: str
+    source_location: str
     version: str
+    publication_date: str
+    licensing: str
+    clinical_applicability: str
+    review_date: str
+    expiry_date: str
     section: str
     passage: str
-    review_status: Literal["approved"] = "approved"
+    review_status: Literal["approved", "draft", "expired"] = "approved"
 
 
 class PrescriptionExplanationOutput(BaseModel):

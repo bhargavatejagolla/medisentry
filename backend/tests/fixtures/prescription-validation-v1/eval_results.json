@@ -1,0 +1,265 @@
+{
+  "dataset_version": "prescription-validation-v1",
+  "provider": "paddleocr",
+  "profiles": {
+    "basic": {
+      "sample_count": 12,
+      "failures": 0,
+      "mean_cer": 0.0764,
+      "mean_wer": 0.2796,
+      "mean_latency_ms": 15797.0,
+      "p95_latency_ms": 29915.1,
+      "peak_rss_mb": 810.4,
+      "row_detection_recall": 0.9474,
+      "abstention_accuracy": 0.0,
+      "field_accuracy": {
+        "medication_name": 0.9444,
+        "strength": 0.8889,
+        "dose": 0.9444,
+        "frequency": 0.9444,
+        "route": 0.9444,
+        "duration": 0.9444
+      },
+      "per_sample": [
+        {
+          "sample_id": "clear_printed_001",
+          "category": "clear_printed",
+          "cer": 0.0121,
+          "wer": 0.0833,
+          "latency_ms": 29915.1,
+          "expected_rows": 2,
+          "detected_rows": 2
+        },
+        {
+          "sample_id": "low_res_phone_001",
+          "category": "low_resolution_phone",
+          "cer": 0.0494,
+          "wer": 0.3889,
+          "latency_ms": 11188.3,
+          "expected_rows": 2,
+          "detected_rows": 2
+        },
+        {
+          "sample_id": "rotated_skewed_001",
+          "category": "rotated_skewed",
+          "cer": 0.1585,
+          "wer": 0.1389,
+          "latency_ms": 12590.3,
+          "expected_rows": 2,
+          "detected_rows": 2
+        },
+        {
+          "sample_id": "blurred_poor_light_001",
+          "category": "blurred_poor_light",
+          "cer": 0.0593,
+          "wer": 0.4348,
+          "latency_ms": 8728.3,
+          "expected_rows": 1,
+          "detected_rows": 1
+        },
+        {
+          "sample_id": "multipage_pdf_001",
+          "category": "multipage_pdf",
+          "cer": 0.3976,
+          "wer": 0.3889,
+          "latency_ms": 50949.0,
+          "expected_rows": 2,
+          "detected_rows": 2
+        },
+        {
+          "sample_id": "two_column_table_001",
+          "category": "two_column_table",
+          "cer": 0.0303,
+          "wer": 0.1667,
+          "latency_ms": 13212.0,
+          "expected_rows": 2,
+          "detected_rows": 1
+        },
+        {
+          "sample_id": "handwritten_noisy_001",
+          "category": "handwritten_noisy",
+          "cer": 0.0593,
+          "wer": 0.5217,
+          "latency_ms": 9417.1,
+          "expected_rows": 1,
+          "detected_rows": 1
+        },
+        {
+          "sample_id": "missing_fields_001",
+          "category": "missing_fields",
+          "cer": 0.0882,
+          "wer": 0.6875,
+          "latency_ms": 10111.6,
+          "expected_rows": 1,
+          "detected_rows": 1
+        },
+        {
+          "sample_id": "brand_generic_ambiguity_001",
+          "category": "brand_generic_ambiguity",
+          "cer": 0.0256,
+          "wer": 0.2174,
+          "latency_ms": 10225.8,
+          "expected_rows": 1,
+          "detected_rows": 1
+        },
+        {
+          "sample_id": "combination_medicine_001",
+          "category": "combination_medicines",
+          "cer": 0.025,
+          "wer": 0.2174,
+          "latency_ms": 10028.2,
+          "expected_rows": 1,
+          "detected_rows": 1
+        },
+        {
+          "sample_id": "similar_names_forms_001",
+          "category": "similar_names_strengths_forms",
+          "cer": 0.0057,
+          "wer": 0.0541,
+          "latency_ms": 11709.1,
+          "expected_rows": 2,
+          "detected_rows": 2
+        },
+        {
+          "sample_id": "conflicting_duplicate_001",
+          "category": "conflicting_duplicate",
+          "cer": 0.0061,
+          "wer": 0.0556,
+          "latency_ms": 11489.2,
+          "expected_rows": 2,
+          "detected_rows": 2
+        }
+      ]
+    },
+    "enhanced": {
+      "sample_count": 12,
+      "failures": 0,
+      "mean_cer": 0.081,
+      "mean_wer": 0.3116,
+      "mean_latency_ms": 13988.3,
+      "p95_latency_ms": 13264.2,
+      "peak_rss_mb": 810.4,
+      "row_detection_recall": 0.9474,
+      "abstention_accuracy": 0.0,
+      "field_accuracy": {
+        "medication_name": 0.9444,
+        "strength": 0.8333,
+        "dose": 0.9444,
+        "frequency": 0.9444,
+        "route": 0.9444,
+        "duration": 0.9444
+      },
+      "per_sample": [
+        {
+          "sample_id": "clear_printed_001",
+          "category": "clear_printed",
+          "cer": 0.0121,
+          "wer": 0.0833,
+          "latency_ms": 11896.8,
+          "expected_rows": 2,
+          "detected_rows": 2
+        },
+        {
+          "sample_id": "low_res_phone_001",
+          "category": "low_resolution_phone",
+          "cer": 0.0494,
+          "wer": 0.3889,
+          "latency_ms": 11510.7,
+          "expected_rows": 2,
+          "detected_rows": 2
+        },
+        {
+          "sample_id": "rotated_skewed_001",
+          "category": "rotated_skewed",
+          "cer": 0.1768,
+          "wer": 0.3056,
+          "latency_ms": 12786.9,
+          "expected_rows": 2,
+          "detected_rows": 2
+        },
+        {
+          "sample_id": "blurred_poor_light_001",
+          "category": "blurred_poor_light",
+          "cer": 0.0763,
+          "wer": 0.5652,
+          "latency_ms": 8641.3,
+          "expected_rows": 1,
+          "detected_rows": 1
+        },
+        {
+          "sample_id": "multipage_pdf_001",
+          "category": "multipage_pdf",
+          "cer": 0.3976,
+          "wer": 0.3889,
+          "latency_ms": 49929.4,
+          "expected_rows": 2,
+          "detected_rows": 2
+        },
+        {
+          "sample_id": "two_column_table_001",
+          "category": "two_column_table",
+          "cer": 0.0242,
+          "wer": 0.1667,
+          "latency_ms": 13264.2,
+          "expected_rows": 2,
+          "detected_rows": 1
+        },
+        {
+          "sample_id": "handwritten_noisy_001",
+          "category": "handwritten_noisy",
+          "cer": 0.0763,
+          "wer": 0.6087,
+          "latency_ms": 8727.6,
+          "expected_rows": 1,
+          "detected_rows": 1
+        },
+        {
+          "sample_id": "missing_fields_001",
+          "category": "missing_fields",
+          "cer": 0.0882,
+          "wer": 0.6875,
+          "latency_ms": 9509.9,
+          "expected_rows": 1,
+          "detected_rows": 1
+        },
+        {
+          "sample_id": "brand_generic_ambiguity_001",
+          "category": "brand_generic_ambiguity",
+          "cer": 0.0256,
+          "wer": 0.2174,
+          "latency_ms": 9194.6,
+          "expected_rows": 1,
+          "detected_rows": 1
+        },
+        {
+          "sample_id": "combination_medicine_001",
+          "category": "combination_medicines",
+          "cer": 0.0333,
+          "wer": 0.2174,
+          "latency_ms": 9743.5,
+          "expected_rows": 1,
+          "detected_rows": 1
+        },
+        {
+          "sample_id": "similar_names_forms_001",
+          "category": "similar_names_strengths_forms",
+          "cer": 0.0057,
+          "wer": 0.0541,
+          "latency_ms": 11737.3,
+          "expected_rows": 2,
+          "detected_rows": 2
+        },
+        {
+          "sample_id": "conflicting_duplicate_001",
+          "category": "conflicting_duplicate",
+          "cer": 0.0061,
+          "wer": 0.0556,
+          "latency_ms": 10917.3,
+          "expected_rows": 2,
+          "detected_rows": 2
+        }
+      ]
+    }
+  },
+  "available": true
+}

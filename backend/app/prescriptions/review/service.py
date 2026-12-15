@@ -238,6 +238,7 @@ def _commit_review_event(
     extraction_version: int | None = None,
     catalogue_version_id: str | None = None,
     expected_event_version: int | None = None,
+    expected_extraction_version: int | None = None,
     idempotency_key: str | None = None,
 ) -> PrescriptionReviewEventRow:
     curr_ver = _current_event_version(db, job.id)
@@ -246,6 +247,17 @@ def _commit_review_event(
             status_code=409,
             detail=f"Concurrent review edit detected (expected version {expected_event_version}, current {curr_ver}). Refresh and retry.",
         )
+    if expected_extraction_version is not None:
+        latest_ext_ver = db.scalar(
+            select(func.max(PrescriptionExtractionRow.extraction_version)).where(
+                PrescriptionExtractionRow.job_id == job.id
+            )
+        )
+        if latest_ext_ver is not None and int(latest_ext_ver) != expected_extraction_version:
+            raise HTTPException(
+                status_code=409,
+                detail=f"Stale extraction version (expected {expected_extraction_version}, current {int(latest_ext_ver)}). Refresh and retry.",
+            )
 
     ev = PrescriptionReviewEventRow(
         id=str(uuid4()),
@@ -357,6 +369,7 @@ def review_draft_field(
         extraction_version=_extraction_version_for_draft(db, draft),
         catalogue_version_id=draft.catalogue_version_id,
         expected_event_version=payload.expected_event_version,
+        expected_extraction_version=payload.expected_extraction_version,
         idempotency_key=payload.idempotency_key,
     )
     return get_review_workspace(db, context, patient_id, job_id)
@@ -430,6 +443,7 @@ def review_draft_candidate(
         extraction_version=_extraction_version_for_draft(db, draft),
         catalogue_version_id=draft.catalogue_version_id,
         expected_event_version=payload.expected_event_version,
+        expected_extraction_version=payload.expected_extraction_version,
         idempotency_key=payload.idempotency_key,
     )
     return get_review_workspace(db, context, patient_id, job_id)
@@ -500,6 +514,7 @@ def decide_draft(
         extraction_version=_extraction_version_for_draft(db, draft),
         catalogue_version_id=draft.catalogue_version_id,
         expected_event_version=payload.expected_event_version,
+        expected_extraction_version=payload.expected_extraction_version,
         idempotency_key=payload.idempotency_key,
     )
     return get_review_workspace(db, context, patient_id, job_id)
@@ -572,6 +587,7 @@ def submit_prescription_verification(
         },
         reason=payload.notes,
         expected_event_version=payload.expected_event_version,
+        expected_extraction_version=payload.expected_extraction_version,
         idempotency_key=payload.idempotency_key,
     )
     return get_review_workspace(db, context, patient_id, job_id)

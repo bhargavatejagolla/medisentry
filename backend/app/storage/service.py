@@ -84,6 +84,20 @@ def upload_patient_document(
         raise HTTPException(status_code=415, detail="File extension does not match its actual content")
     if file.content_type and file.content_type not in _ALLOWED_MIME:
         raise HTTPException(status_code=415, detail="Declared content type is not allowed")
+    if detected == "application/pdf" and len(payload) > 64:
+        import pypdfium2
+
+        try:
+            pdf = pypdfium2.PdfDocument(payload)
+            page_count = len(pdf)
+            pdf.close()
+        except Exception as exc:
+            raise HTTPException(status_code=422, detail="Malformed or unreadable PDF document") from exc
+        if page_count < 1 or page_count > 20:
+            raise HTTPException(
+                status_code=422,
+                detail="PDF page count must be between 1 and 20 pages",
+            )
 
     document_id = str(uuid4())
     bucket = "patient-documents"

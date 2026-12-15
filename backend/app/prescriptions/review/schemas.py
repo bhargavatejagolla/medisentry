@@ -35,6 +35,7 @@ class FieldReviewRequest(BaseModel):
     value: str | None = Field(default=None, max_length=1000)
     reason: str | None = Field(default=None, max_length=1000)
     expected_event_version: int | None = Field(default=None, ge=0)
+    expected_extraction_version: int | None = Field(default=None, ge=1)
     idempotency_key: str | None = Field(default=None, min_length=1, max_length=128)
 
 
@@ -46,6 +47,7 @@ class CandidateReviewRequest(BaseModel):
     target_id: str | None = Field(default=None, max_length=64)
     reason: str | None = Field(default=None, max_length=1000)
     expected_event_version: int | None = Field(default=None, ge=0)
+    expected_extraction_version: int | None = Field(default=None, ge=1)
     idempotency_key: str | None = Field(default=None, min_length=1, max_length=128)
 
 
@@ -56,6 +58,7 @@ class DraftDecisionRequest(BaseModel):
     reason: str | None = Field(default=None, max_length=1000)
     override_incomplete: bool = False
     expected_event_version: int | None = Field(default=None, ge=0)
+    expected_extraction_version: int | None = Field(default=None, ge=1)
     idempotency_key: str | None = Field(default=None, min_length=1, max_length=128)
 
 
@@ -66,4 +69,5 @@ class PrescriptionVerificationRequest(BaseModel):
     patient_identity_confirmed: bool = False
     notes: str | None = Field(default=None, max_length=2000)
     expected_event_version: int | None = Field(default=None, ge=0)
+    expected_extraction_version: int | None = Field(default=None, ge=1)
     idempotency_key: str | None = Field(default=None, min_length=1, max_length=128)
