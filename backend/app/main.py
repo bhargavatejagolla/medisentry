@@ -16,7 +16,6 @@ from .auth.schemas import AuthenticatedUser
 from .core.config import get_settings
 from .core.security_middleware import SecurityAndObservabilityMiddleware
 from .db.session import get_db
-from .prescriptions.worker import start_prescription_worker, stop_prescription_worker
 from .services.assessment_service import get_reference
 from .services.monitoring_worker import start_monitoring_worker, stop_monitoring_worker
 
@@ -24,12 +23,11 @@ from .services.monitoring_worker import start_monitoring_worker, stop_monitoring
 @asynccontextmanager
 async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
     # Schema changes are applied explicitly through Alembic before startup.
+    # Prescription processing runs in a separate worker process (app.prescriptions.worker_runner).
     start_monitoring_worker()
-    start_prescription_worker()
     try:
         yield
     finally:
-        await stop_prescription_worker()
         await stop_monitoring_worker()
 
 

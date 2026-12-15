@@ -13,8 +13,10 @@
 1. Run database backup (`pg_dump` / Supabase snapshot).
 2. Apply migrations: `cd backend && alembic upgrade head && alembic check`.
 3. Start FastAPI backend: `uvicorn app.main:app --host 0.0.0.0 --port 8000`.
-4. Build & start Next.js frontend: `cd frontend && npm ci && npm run build && npm start`.
-5. Run post-deployment smoke checks: `GET /health` (`200 OK`) and authenticated `GET /health/db` (`200 OK`).
+4. Start standalone prescription worker service: `cd backend && python -m app.prescriptions.worker_runner`.
+5. Build & start Next.js frontend: `cd frontend && npm ci && npm run build && npm start`.
+6. Run post-deployment smoke checks: `GET /health` (`200 OK`) and authenticated `GET /health/db` (`200 OK`).
+   - *Note:* In-process rate limiting (`SlidingWindowRateLimiter`) is single-instance only; configure reverse-proxy / API gateway rate limits for multi-replica deployments.
 
 ## 4. Rollback Procedure
 1. Revert application deployment to previous known-good Git tag/image.

@@ -144,25 +144,16 @@ def generate_prescription_explanation(
             fallback_reason=f"fallback:{type(exc).__name__}",
         )
 
-    deterministic_findings_map = {
-        f["finding_id"]: f["explanation"] for f in pack.finding_summaries
-    }
-    deterministic_findings = [
-        item.model_copy(
-            update={"explanation": deterministic_findings_map[item.finding_id]}
-        )
-        for item in validated.established_findings
-        if item.finding_id in deterministic_findings_map
-    ]
+    det = build_deterministic_explanation(pack, references)
     merged_uncertainties = list(dict.fromkeys(pack.uncertainties + validated.uncertainties))
 
     return PrescriptionExplanationOutput(
         summary=validated.summary,
-        established_findings=deterministic_findings,
+        established_findings=det.established_findings,
         uncertainties=merged_uncertainties,
         supporting_evidence_ids=validated.supporting_evidence_ids,
-        clinician_review_questions=validated.clinician_review_questions,
-        limitations=validated.limitations or pack.limitations,
+        clinician_review_questions=det.clinician_review_questions,
+        limitations=pack.limitations,
         references_used=references,
         generated_at=datetime.now(UTC).isoformat(),
         model_id=model_id,

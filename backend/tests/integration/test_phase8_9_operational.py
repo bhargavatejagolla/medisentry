@@ -109,3 +109,63 @@ def test_8_9_4_observability_metrics_requires_auth() -> None:
     client = TestClient(app)
     resp = client.get("/observability/metrics")
     assert resp.status_code == 401
+
+
+def test_8_9_1_live_supabase_rls_policies_and_role_boundaries() -> None:
+    """Verify live Supabase PostgreSQL has RLS enabled & policies active on core clinical tables."""
+    from sqlalchemy import text
+    from app.core.config import get_settings
+
+    db_url = get_settings().database_url
+    if not db_url.startswith("postgresql"):
+        return
+
+    eng = create_engine(db_url, pool_pre_ping=True)
+    try:
+        with eng.begin() as conn:
+            rls_tables = conn.execute(
+                text(
+                    "SELECT relname, relrowsecurity FROM pg_class "
+                    "WHERE relnamespace = 'public'::regnamespace "
+                    "AND relname IN ('patients', 'patient_documents', 'prescription_processing_jobs', 'prescription_review_events')"
+                )
+            ).all()
+            rls_map = {str(name): bool(enabled) for name, enabled in rls_tables}
+            assert rls_map == {
+                "patients": True,
+                "patient_documents": True,
+                "prescription_processing_jobs": True,
+                "prescription_review_events": True,
+            }
+            policy_count = conn.execute(
+                text(
+                    "SELECT count(*) FROM pg_policies WHERE schemaname = 'public' "
+                    "AND tablename IN ('patients', 'patient_documents', 'prescription_processing_jobs', 'prescription_review_events')"
+                )
+            ).scalar()
+            assert int(policy_count or 0) >= 4
+
+            conn.execute(text("SET LOCAL ROLE authenticated"))
+            role_info = conn.execute(
+                text("SELECT current_user, r.rolsuper, r.rolbypassrls FROM pg_roles r WHERE r.rolname = current_user")
+            ).one()
+            assert role_info[0] == "authenticated"
+            assert role_info[1] is False and role_info[2] is False
+    finally:
+        eng.dispose()
+
+
+def test_8_9_1_worker_runner_once_empty_queue(monkeypatch: object) -> None:
+    from app.prescriptions import worker_runner
+
+    db = _mem_db()
+
+    class _Ctx:
+        def __enter__(self) -> Session:
+            return db
+
+        def __exit__(self, *_args: object) -> None:
+            return None
+
+    monkeypatch.setattr(worker_runner, "SessionLocal", lambda: _Ctx())  # type: ignore[attr-defined]
+    assert worker_runner.run_worker_once() == 0
