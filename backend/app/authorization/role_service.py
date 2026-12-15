@@ -17,7 +17,14 @@ from .permissions import AuthorizationContext
 
 # Organization administrators may manage day-to-day staff, but cannot grant
 # administrator privileges or change the permission catalogue.
-ASSIGNABLE_ROLE_KEYS = frozenset({"clinician", "reviewer"})
+ASSIGNABLE_ROLE_KEYS = frozenset({
+    "clinician",
+    "reviewer",
+    "pharmacist",
+    "intake_staff",
+    "governance_reviewer",
+    "auditor",
+})
 
 
 def list_assignable_roles(db: Session) -> list[dict[str, str]]:

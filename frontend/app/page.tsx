@@ -14,6 +14,7 @@ import {
   Users,
 } from "lucide-react";
 import { api } from "@/lib/api";
+import { useAuth } from "@/lib/auth-context";
 import { queryKeys } from "@/lib/query/keys";
 import {
   Badge,
@@ -44,8 +45,9 @@ const SEVERITY_ROWS: { key: Severity; label: string; dot: string }[] = [
 ];
 
 export default function DashboardPage() {
+  const { activeOrganization, activeRoles, hasPermission } = useAuth();
   const summary = useQuery({
-    queryKey: queryKeys.dashboard.summary,
+    queryKey: [...queryKeys.dashboard.summary, activeOrganization?.id ?? "none"],
     queryFn: api.getDashboardSummary,
   });
 
@@ -173,6 +175,48 @@ export default function DashboardPage() {
               <ArrowRight className="h-3.5 w-3.5" />
             </Link>
           </Button>
+        </div>
+      </div>
+
+      {/* Role-Oriented Glassmorphic Action Strip */}
+      <div className="rounded-2xl border border-[var(--glass-border)] bg-[var(--surface)]/75 p-4 backdrop-blur-md shadow-[var(--shadow-md)]">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.14em] text-[var(--primary)]">
+              <span>{activeOrganization?.name ?? "Active Workspace"}</span>
+              {activeRoles.length > 0 && (
+                <Badge variant="neutral">{activeRoles.join(" · ")}</Badge>
+              )}
+            </div>
+            <p className="mt-1 text-sm text-[var(--foreground-muted)]">
+              Decision support only · clinician decides. Select a priority workflow below based on your authorized role.
+            </p>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            {(hasPermission("alert.review") || hasPermission("alert.read")) && (
+              <Button asChild size="sm" variant={counts.open_alerts > 0 ? "primary" : "secondary"}>
+                <Link href="/workqueue">
+                  Review Queue ({counts.open_alerts} open)
+                  <ArrowRight className="h-3.5 w-3.5" />
+                </Link>
+              </Button>
+            )}
+            {hasPermission("patient.read") && (
+              <Button asChild size="sm" variant="secondary">
+                <Link href="/medications">Catalogue &amp; Resolution</Link>
+              </Button>
+            )}
+            {(hasPermission("organization.manage") || hasPermission("audit.read")) && (
+              <Button asChild size="sm" variant="secondary">
+                <Link href="/intelligence">Intelligence &amp; Governance</Link>
+              </Button>
+            )}
+            {hasPermission("membership.read") && (
+              <Button asChild size="sm" variant="secondary">
+                <Link href="/settings">Administration</Link>
+              </Button>
+            )}
+          </div>
         </div>
       </div>
 
