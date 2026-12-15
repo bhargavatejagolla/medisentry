@@ -60,6 +60,14 @@ from .prescription import (
     PrescriptionReviewEventRow,
     PrescriptionVerificationRow,
 )
+from .phase9 import (
+    EvidenceChunkRow,
+    EvidenceSourceRow,
+    FeedbackApprovalAuditRow,
+    FeedbackEventRow,
+    ModelGovernanceAuditRow,
+    ModelRegistryRow,
+)
 from .safety import (
     AlertAssignmentRow,
     AlertReviewRow,
@@ -96,6 +104,12 @@ __all__ = [
     "ReassessmentRequestRow",
     "DosageFormTermRow",
     "DrugInteractionRuleRow",
+    "EvidenceChunkRow",
+    "EvidenceSourceRow",
+    "FeedbackApprovalAuditRow",
+    "FeedbackEventRow",
+    "ModelGovernanceAuditRow",
+    "ModelRegistryRow",
     "MedicationAdministrationRow",
     "MedicationAliasEvidenceRow",
     "MedicationAliasRow",

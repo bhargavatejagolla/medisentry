@@ -47,6 +47,7 @@ class Settings(BaseSettings):
     groq_enabled: bool = False
     groq_api_key: str = ""
     groq_model: str = "llama-3.3-70b-versatile"
+    model_signing_secret: str = ""
 
 
 @lru_cache

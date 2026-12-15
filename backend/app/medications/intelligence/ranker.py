@@ -1,6 +1,9 @@
 from __future__ import annotations
 
+import hashlib
+import hmac
 import pickle
+from dataclasses import dataclass
 from functools import lru_cache
 from pathlib import Path
 from typing import Any, Literal
@@ -20,6 +23,56 @@ AmbiguityStatus = Literal[
     "hard_contradiction",
     "no_candidate",
 ]
+
+
+@dataclass(frozen=True)
+class ActiveDeployedModel:
+    model_id: str
+    version: str
+    artifact_path: Path
+    expected_sha256: str
+    expected_signature: str
+    signing_key: bytes
+
+
+_ACTIVE_DEPLOYED_MODEL: ActiveDeployedModel | None = None
+
+
+def set_active_deployed_model(model: ActiveDeployedModel | None) -> None:
+    """Set or clear the active governed model artifact used by rank_candidates_ml."""
+    global _ACTIVE_DEPLOYED_MODEL
+    _ACTIVE_DEPLOYED_MODEL = model
+
+
+def get_active_deployed_model() -> ActiveDeployedModel | None:
+    """Return the currently active governed model pointer, if any."""
+    return _ACTIVE_DEPLOYED_MODEL
+
+
+def verify_and_load_signed_bundle(
+    artifact_path: Path,
+    *,
+    expected_sha256: str,
+    expected_signature: str,
+    signing_key: bytes,
+) -> dict[str, Any] | None:
+    """Verify SHA-256 and HMAC-SHA256 signature BEFORE deserializing a pickle bundle."""
+    if not artifact_path.exists():
+        return None
+    raw = artifact_path.read_bytes()
+    actual_sha = hashlib.sha256(raw).hexdigest()
+    if not hmac.compare_digest(actual_sha, expected_sha256):
+        return None
+    actual_sig = hmac.new(signing_key, raw, hashlib.sha256).hexdigest()
+    if not hmac.compare_digest(actual_sig, expected_signature):
+        return None
+    try:
+        data = pickle.loads(raw)
+    except Exception:
+        return None
+    if not isinstance(data, dict) or data.get("feature_version") != FEATURE_VERSION:
+        return None
+    return data
 
 
 @lru_cache
@@ -50,7 +103,24 @@ def rank_candidates_ml(
         return [], "no_candidate", "No matching catalogue candidates were retrieved."
 
     q_id, _abbrs, q_missing = extract_medication_entity(query_text, known_ingredients=query_ingredients)
-    bundle = _load_model_bundle(str(artifact_dir / "ranker_model.pkl"))
+    active = _ACTIVE_DEPLOYED_MODEL
+    bundle: dict[str, Any] | None = None
+    if active is not None and artifact_dir == DEFAULT_ARTIFACT_DIR:
+        bundle = verify_and_load_signed_bundle(
+            active.artifact_path,
+            expected_sha256=active.expected_sha256,
+            expected_signature=active.expected_signature,
+            signing_key=active.signing_key,
+        )
+    elif active is not None and active.artifact_path.parent.resolve() == artifact_dir.resolve():
+        bundle = verify_and_load_signed_bundle(
+            active.artifact_path,
+            expected_sha256=active.expected_sha256,
+            expected_signature=active.expected_signature,
+            signing_key=active.signing_key,
+        )
+    else:
+        bundle = _load_model_bundle(str(artifact_dir / "ranker_model.pkl"))
     estimator = bundle["estimator"] if bundle else None
     model_ver = str(bundle["model_version"]) if bundle else f"{MODEL_ARTIFACT_VERSION}-heuristic-fallback"
 

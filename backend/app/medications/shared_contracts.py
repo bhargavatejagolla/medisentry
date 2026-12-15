@@ -138,8 +138,10 @@ class MedicationIntelligenceResult(BaseModel):
     missing_attributes: list[str] = Field(default_factory=list)
     identity_conflicts: list[IdentityConflict] = Field(default_factory=list)
     graph_relationships: list[GraphEdgeSummary] = Field(default_factory=list)
+    catalogue_provenance: list[dict[str, str]] = Field(default_factory=list)
     burden_indicators: list[BurdenIndicator] = Field(default_factory=list)
     evidence_references: list[dict[str, str]] = Field(default_factory=list)
+    resolver_ml_disagreement: bool = False
     component_status: dict[str, str] = Field(default_factory=dict)
     fallback_reasons: list[str] = Field(default_factory=list)
     review_required: bool = True

@@ -3,7 +3,9 @@ from .service import (
     FeedbackDecision,
     FeedbackEvent,
     FeedbackIntelligenceStore,
+    FeedbackTaskType,
     GovernedTrainingDataset,
+    scrub_free_text_pii,
 )
 
 __all__ = [
@@ -11,5 +13,7 @@ __all__ = [
     "FeedbackDecision",
     "FeedbackEvent",
     "FeedbackIntelligenceStore",
+    "FeedbackTaskType",
     "GovernedTrainingDataset",
+    "scrub_free_text_pii",
 ]
