@@ -122,6 +122,8 @@ class BurdenIndicator(BaseModel):
 class MedicationIntelligenceResult(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
+    request_id: str | None = None
+    trace_id: str | None = None
     raw_input: str
     medication_identity: MedicationIdentity
     candidate_rankings: list[RankedCandidateResult] = Field(default_factory=list)
@@ -138,8 +140,13 @@ class MedicationIntelligenceResult(BaseModel):
     graph_relationships: list[GraphEdgeSummary] = Field(default_factory=list)
     burden_indicators: list[BurdenIndicator] = Field(default_factory=list)
     evidence_references: list[dict[str, str]] = Field(default_factory=list)
+    component_status: dict[str, str] = Field(default_factory=dict)
+    fallback_reasons: list[str] = Field(default_factory=list)
+    review_required: bool = True
+    processing_duration_ms: float = 0.0
     catalogue_version: str | None = None
     entity_model_version: str = "entity-9.1.0"
     ranking_model_version: str = "ranker-9.2.0"
     graph_version: str | None = None
+    evidence_version: str | None = None
     generated_at: str
