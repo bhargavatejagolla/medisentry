@@ -7,11 +7,15 @@ from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from ..audit.service import record_event
 from ..authorization.patient_access import require_patient_access
 from ..authorization.permissions import AuthorizationContext, bind_rls_context, require_permission
 from ..db.models import PrescriptionProcessingJobRow
 from ..db.session import get_db
-from ..prescriptions.resolution.service import resolve_drafts_for_job
+from ..prescriptions.reconciliation.service import (
+    list_reconciliation_analyses,
+    run_prescription_reconciliation_analysis,
+)
 from ..prescriptions.service import (
     enqueue_prescription_job,
     get_prescription_job_detail,
@@ -127,15 +131,18 @@ def get_prescription_job_resolutions(
     }
 
 
-@router.post("/prescription-jobs/{job_id}/resolve")
-def resolve_prescription_job(
+@router.post("/prescription-jobs/{job_id}/resolve", status_code=status.HTTP_202_ACCEPTED)
+def enqueue_prescription_resolution(
     patient_id: str,
     job_id: str,
+    request: Request,
     payload: ResolvePrescriptionJobRequest | None = None,
-    context: AuthorizationContext = Depends(require_permission("document.upload")),
+    context: AuthorizationContext = Depends(require_permission("patient.update")),
     db: Session = Depends(get_db),
+    x_request_id: str | None = Header(default=None),
 ) -> dict[str, Any]:
-    bind_rls_context(db, context, "document.upload")
+    """Queue asynchronous re-resolution for an extracted job without blocking the HTTP request."""
+    bind_rls_context(db, context, "patient.update")
     patient = require_patient_access(db, context, patient_id, "write")
     if patient.archived_at is not None:
         raise HTTPException(
@@ -151,12 +158,60 @@ def resolve_prescription_job(
     )
     if job is None:
         raise HTTPException(status_code=404, detail="Prescription processing job not found")
+    if job.status in {"queued", "processing"}:
+        raise HTTPException(status_code=409, detail="Prescription job is already queued or processing")
 
-    resolve_drafts_for_job(
+    job.status = "queued"
+    job.error_code = None
+    job.error_message_sanitized = None
+    record_event(
         db,
-        job,
-        catalogue_version_id=payload.catalogue_version_id if payload else None,
-        max_candidates=payload.max_candidates if payload else 5,
+        action="update",
+        target_type="prescription_processing_job",
+        target_id=job.id,
         actor_id=str(context.user_id),
+        organization_id=str(context.organization_id),
+        patient_id=patient_id,
+        request_id=x_request_id,
+        ip_address=request.client.host if request.client else None,
+        user_agent=request.headers.get("user-agent"),
+        details={
+            "operation": "enqueue_resolution",
+            "catalogue_version_id": payload.catalogue_version_id if payload else None,
+        },
     )
-    return get_prescription_job_resolutions(patient_id, job_id, context=context, db=db)
+    db.commit()
+    db.refresh(job)
+    return serialize_job(job)
+
+
+@router.post("/prescription-jobs/{job_id}/reconciliation-analysis", status_code=status.HTTP_201_CREATED)
+def create_prescription_reconciliation_analysis(
+    patient_id: str,
+    job_id: str,
+    request: Request,
+    context: AuthorizationContext = Depends(require_permission("patient.update")),
+    db: Session = Depends(get_db),
+    x_request_id: str | None = Header(default=None),
+) -> dict[str, Any]:
+    report = run_prescription_reconciliation_analysis(
+        db,
+        context,
+        patient_id,
+        job_id,
+        request_id=x_request_id,
+        ip_address=request.client.host if request.client else None,
+        user_agent=request.headers.get("user-agent"),
+    )
+    return report.model_dump()
+
+
+@router.get("/prescription-jobs/{job_id}/reconciliation-analysis")
+def get_prescription_reconciliation_analyses(
+    patient_id: str,
+    job_id: str,
+    context: AuthorizationContext = Depends(require_permission("document.read")),
+    db: Session = Depends(get_db),
+) -> list[dict[str, Any]]:
+    reports = list_reconciliation_analyses(db, context, patient_id, job_id)
+    return [r.model_dump() for r in reports]

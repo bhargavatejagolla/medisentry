@@ -55,6 +55,7 @@ from .prescription import (
     PrescriptionMedicationDraftRow,
     PrescriptionPageRow,
     PrescriptionProcessingJobRow,
+    PrescriptionReconciliationAnalysisRow,
     PrescriptionReconciliationRow,
     PrescriptionVerificationRow,
 )
@@ -130,6 +131,7 @@ __all__ = [
     "PrescriptionMedicationDraftRow",
     "PrescriptionPageRow",
     "PrescriptionProcessingJobRow",
+    "PrescriptionReconciliationAnalysisRow",
     "PrescriptionReconciliationRow",
     "PrescriptionVerificationRow",
     "ProductAttributeEvidenceRow",

@@ -274,3 +274,52 @@ def test_atomic_job_claiming_and_retry_recovery(monkeypatch: pytest.MonkeyPatch)
     after_exhaust = process_claimed_job(db, claimed_retry, max_attempts=2)
     assert after_exhaust.status == "failed"
     assert after_exhaust.completed_at is not None
+
+
+def test_phase8_4_1_hardening_interchangeability_malformed_provenance_and_retry_idempotency(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from sqlalchemy.exc import OperationalError
+    from app.prescriptions.resolution.adapter import resolve_prescription_draft
+
+    db = _mem_db()
+    ctx_a, _ctx_b, patient, doc, _ver_id = _seed_catalogue_and_patient(db)
+    job = prescription_service.enqueue_prescription_job(db, ctx_a, patient.id, doc.id)
+
+    # 1. Valid extraction -> verify therapeutically_interchangeable is False even on exact match
+    ocr = OCRDocumentResult(
+        document_id=doc.id, engine_name="paddleocr", engine_version="3.8.0", model_version="PP-OCRv4",
+        preprocessing_profile="basic",
+        pages=[OCRPageResult(page_number=1, blocks=[OCRTextBlock(text="1. Tab Glycomet (Metformin) 500 mg", confidence=0.96, bounding_box=[10, 10, 300, 35], page_number=1, reading_order=0)], full_text="1. Tab Glycomet (Metformin) 500 mg", mean_confidence=0.96, processing_time_ms=10, status="completed")],
+        status="completed", total_processing_time_ms=10,
+    )
+    exts, drafts = persist_extraction_for_job(db, job, ocr)
+    assert len(exts) == 1 and len(drafts) == 1
+    snap_ok = resolve_prescription_draft(db, drafts[0])
+    assert snap_ok.candidates[0].therapeutically_interchangeable is False
+    assert snap_ok.candidates[0].ingredient_composition_verified is False
+    assert snap_ok.candidates[0].dimensions.ingredient_composition == "partial_ingredient_match"
+
+    # 2. Malformed provenance payloads must fail safely to needs_review
+    for bad_json in ("[]", "{not-json", '{"fields": {"medication_name": {"status": "bogus"}}}'):
+        drafts[0].bbox_json = bad_json
+        snap_bad = resolve_prescription_draft(db, drafts[0])
+        assert snap_bad.prescription_resolution_status == "needs_review"
+        assert "malformed_provenance_payload" in snap_bad.review_reasons
+
+    # 3. Worker retry after extraction persisted must NOT create duplicate extraction versions
+    job.status = "queued"
+    job.attempt_count = 1
+    db.commit()
+    claimed = claim_next_prescription_job(db)
+    assert claimed is not None
+
+    def _raise_op(*_a: object, **_k: object) -> list[PrescriptionMedicationDraftRow]:
+        raise OperationalError("SELECT 1", {}, Exception("transient db"))
+
+    monkeypatch.setattr("app.prescriptions.worker.resolve_drafts_for_job", _raise_op)
+    retried = process_claimed_job(db, claimed, max_attempts=3)
+    assert retried.status == "queued"
+    assert retried.error_code == "TRANSIENT_INFRASTRUCTURE_ERROR"
+    assert len(db.scalars(select(PrescriptionExtractionRow).where(PrescriptionExtractionRow.job_id == job.id)).all()) == 1
+

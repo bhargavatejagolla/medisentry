@@ -94,35 +94,34 @@ def map_resolved_candidate(
         differences=differences,
     )
 
-    # Ingredient composition: Phase 4 resolver does not accept an independent OCR ingredient list.
+    # Ingredient composition: Phase 4 resolver does not accept an independent OCR ingredient list
+    # or ingredient quantities/proportions, so full composition is never verified here.
     ing_verified = False
     ing_cmp: DimensionComparisonStatus = "unsupported"
-    if cand.ingredients and built.generic_name:
+    if not cand.ingredients:
+        ing_cmp = "missing"
+        missing_attrs.append("catalogue_ingredients")
+    elif built.generic_name:
         ing_lower = {i.strip().lower() for i in cand.ingredients}
         if built.generic_name.strip().lower() in ing_lower:
-            ing_cmp = "compatible"
-            ing_verified = True
+            ing_cmp = "partial_ingredient_match"
+            if len(cand.ingredients) > 1:
+                differences.append(
+                    "Combination product contains multiple ingredients; single extracted generic cannot verify full composition."
+                )
+            else:
+                missing_attrs.append("unverified_ingredient_quantities_and_proportions")
         else:
             ing_cmp = "mismatch"
             differences.append(
                 f"Extracted generic {built.generic_name!r} not in catalogue ingredients {cand.ingredients}"
             )
-    elif not cand.ingredients:
-        missing_attrs.append("catalogue_ingredients")
     else:
         missing_attrs.append("unverified_ocr_ingredient_composition")
 
-    has_mismatch = any(
-        x == "mismatch" for x in (strength_cmp, form_cmp, route_cmp, release_cmp, ing_cmp)
-    )
-    interchangeable = (
-        not has_mismatch
-        and strength_cmp == "exact"
-        and form_cmp == "exact"
-        and route_cmp in ("exact", "missing")
-        and release_cmp in ("exact", "missing")
-        and ing_verified
-    )
+    # Phase 8.4 safety policy: OCR-driven identity candidate matching never establishes
+    # therapeutic interchangeability.
+    interchangeable = False
 
     dimensions = CandidateComparisonDimensions(
         name_alias_match=cand.evidence.match_method,

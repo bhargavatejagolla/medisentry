@@ -269,3 +269,36 @@ class PrescriptionReconciliationRow(UUIDPrimaryKeyMixin, Base):
     applied_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=utcnow, server_default=func.now(), nullable=False
     )
+
+
+class PrescriptionReconciliationAnalysisRow(UUIDPrimaryKeyMixin, CreatedAtMixin, Base):
+    __tablename__ = "prescription_reconciliation_analyses"
+    __table_args__ = (
+        UniqueConstraint("job_id", "analysis_version", name="uq_prescription_recon_analysis_ver"),
+        CheckConstraint("analysis_version >= 1", name="ck_prescription_recon_analysis_ver_pos"),
+        Index("ix_prescription_recon_analyses_patient", "patient_id", "created_at"),
+    )
+
+    organization_id: Mapped[str] = mapped_column(
+        GUID(), ForeignKey("organizations.id", ondelete="RESTRICT"), nullable=False
+    )
+    patient_id: Mapped[str] = mapped_column(
+        GUID(), ForeignKey("patients.id", ondelete="RESTRICT"), nullable=False
+    )
+    job_id: Mapped[str] = mapped_column(
+        GUID(), ForeignKey("prescription_processing_jobs.id", ondelete="RESTRICT"), nullable=False
+    )
+    requested_by: Mapped[str] = mapped_column(
+        GUID(), ForeignKey("profiles.id", ondelete="RESTRICT"), nullable=False
+    )
+    analysis_version: Mapped[int] = mapped_column(
+        Integer, default=1, server_default="1", nullable=False
+    )
+    verification_gate_passed: Mapped[bool] = mapped_column(
+        Boolean, default=False, server_default=false(), nullable=False
+    )
+    patient_history_incomplete: Mapped[bool] = mapped_column(
+        Boolean, default=False, server_default=false(), nullable=False
+    )
+    summary_json: Mapped[str] = mapped_column(Text, nullable=False)
+    findings_json: Mapped[str] = mapped_column(Text, nullable=False)

@@ -14,6 +14,8 @@ PrescriptionResolutionStatus = Literal[
 
 DimensionComparisonStatus = Literal[
     "exact",
+    "exact_composition",
+    "partial_ingredient_match",
     "compatible",
     "mismatch",
     "missing",
