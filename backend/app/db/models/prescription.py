@@ -302,3 +302,53 @@ class PrescriptionReconciliationAnalysisRow(UUIDPrimaryKeyMixin, CreatedAtMixin,
     )
     summary_json: Mapped[str] = mapped_column(Text, nullable=False)
     findings_json: Mapped[str] = mapped_column(Text, nullable=False)
+
+
+class PrescriptionReviewEventRow(UUIDPrimaryKeyMixin, CreatedAtMixin, Base):
+    __tablename__ = "prescription_review_events"
+    __table_args__ = (
+        UniqueConstraint("job_id", "event_version", name="uq_prescription_review_events_job_ver"),
+        CheckConstraint("event_version >= 1", name="ck_prescription_review_events_ver_pos"),
+        CheckConstraint(
+            "event_type IN ('field_review', 'candidate_select', 'candidate_reject', 'candidate_unresolved', 'draft_decision', 'prescription_verification', 'request_reupload')",
+            name="ck_prescription_review_events_type",
+        ),
+        Index("ix_prescription_review_events_job_created", "job_id", "created_at"),
+        Index("ix_prescription_review_events_patient", "patient_id", "created_at"),
+        Index(
+            "uq_prescription_review_events_idem",
+            "organization_id",
+            "job_id",
+            "idempotency_key",
+            unique=True,
+            sqlite_where=text("idempotency_key IS NOT NULL"),
+            postgresql_where=text("idempotency_key IS NOT NULL"),
+        ),
+    )
+
+    organization_id: Mapped[str] = mapped_column(
+        GUID(), ForeignKey("organizations.id", ondelete="RESTRICT"), nullable=False
+    )
+    patient_id: Mapped[str] = mapped_column(
+        GUID(), ForeignKey("patients.id", ondelete="RESTRICT"), nullable=False
+    )
+    job_id: Mapped[str] = mapped_column(
+        GUID(), ForeignKey("prescription_processing_jobs.id", ondelete="RESTRICT"), nullable=False
+    )
+    draft_id: Mapped[str | None] = mapped_column(
+        GUID(), ForeignKey("prescription_medication_drafts.id", ondelete="RESTRICT"), nullable=True
+    )
+    reviewer_id: Mapped[str] = mapped_column(
+        GUID(), ForeignKey("profiles.id", ondelete="RESTRICT"), nullable=False
+    )
+    event_type: Mapped[str] = mapped_column(String(32), nullable=False)
+    field_name: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    previous_value_json: Mapped[str | None] = mapped_column(Text, nullable=True)
+    new_value_json: Mapped[str | None] = mapped_column(Text, nullable=True)
+    reason: Mapped[str | None] = mapped_column(Text, nullable=True)
+    source_page: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    source_bbox_json: Mapped[str | None] = mapped_column(Text, nullable=True)
+    extraction_version: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    catalogue_version_id: Mapped[str | None] = mapped_column(GUID(), nullable=True)
+    event_version: Mapped[int] = mapped_column(Integer, default=1, server_default="1", nullable=False)
+    idempotency_key: Mapped[str | None] = mapped_column(String(128), nullable=True)

@@ -1,9 +1,11 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useRouter } from "next/navigation";
 import { useRef } from "react";
-import { Download, FileText, UploadCloud } from "lucide-react";
+import { Download, FileSearch, FileText, UploadCloud } from "lucide-react";
 import { api } from "@/lib/api";
+import { prescriptionReviewApi } from "@/lib/prescription-review-api";
 import { queryKeys } from "@/lib/query/keys";
 import { Button } from "@/components/ui";
 import { useToast } from "@/components/feedback/toast-provider";
@@ -13,10 +15,22 @@ const ACCEPT = ".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png";
 
 export function PatientDocuments({ patientId, readOnly = false }: { patientId: string; readOnly?: boolean }) {
   const input = useRef<HTMLInputElement>(null);
+  const router = useRouter();
   const qc = useQueryClient();
   const { toast } = useToast();
   const key = queryKeys.documents.patient(patientId);
   const documents = useQuery({ queryKey: key, queryFn: () => api.listPatientDocuments(patientId) });
+  const startRxReview = useMutation({
+    mutationFn: async (documentId: string) => {
+      const existing = await prescriptionReviewApi.listJobs(patientId, documentId);
+      if (existing.length > 0) return existing[0];
+      return prescriptionReviewApi.enqueueJob(patientId, documentId);
+    },
+    onSuccess: (job) => {
+      router.push(`/patients/${patientId}/prescriptions/${job.id}/review`);
+    },
+    onError: (error) => toast({ tone: "error", title: "Unable to open Rx review", description: (error as Error).message }),
+  });
   const upload = useMutation({
     mutationFn: (file: File) => api.uploadPatientDocument(patientId, file),
     onSuccess: () => {
@@ -78,9 +92,21 @@ export function PatientDocuments({ patientId, readOnly = false }: { patientId: s
                   <p className="type-small text-[var(--foreground-muted)]">{(document.size_bytes / 1024).toFixed(0)} KB · {document.content_type}</p>
                 </div>
               </div>
-              <Button type="button" size="sm" variant="ghost" onClick={() => void download(document.id)} aria-label={`Download ${document.filename}`}>
-                <Download className="h-4 w-4" />
-              </Button>
+              <div className="flex items-center gap-1.5">
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="secondary"
+                  disabled={startRxReview.isPending}
+                  onClick={() => startRxReview.mutate(document.id)}
+                >
+                  <FileSearch className="mr-1.5 h-3.5 w-3.5" />
+                  Review Rx
+                </Button>
+                <Button type="button" size="sm" variant="ghost" onClick={() => void download(document.id)} aria-label={`Download ${document.filename}`}>
+                  <Download className="h-4 w-4" />
+                </Button>
+              </div>
             </li>
           ))}
         </ul>

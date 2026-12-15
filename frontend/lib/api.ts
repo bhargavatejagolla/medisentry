@@ -52,6 +52,14 @@ export class ApiError extends Error {
   }
 }
 
+export async function apiRequest<T>(
+  path: string,
+  schema: z.ZodSchema<T>,
+  init?: RequestInit
+): Promise<T> {
+  return req(path, schema, init);
+}
+
 async function req<T>(
   path: string,
   schema: z.ZodSchema<T>,

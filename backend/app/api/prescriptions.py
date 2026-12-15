@@ -16,6 +16,20 @@ from ..prescriptions.reconciliation.service import (
     list_reconciliation_analyses,
     run_prescription_reconciliation_analysis,
 )
+from ..prescriptions.review.schemas import (
+    CandidateReviewRequest,
+    DraftDecisionRequest,
+    FieldReviewRequest,
+    PrescriptionVerificationRequest,
+)
+from ..prescriptions.review.service import (
+    decide_draft,
+    get_review_workspace,
+    list_review_history,
+    review_draft_candidate,
+    review_draft_field,
+    submit_prescription_verification,
+)
 from ..prescriptions.service import (
     enqueue_prescription_job,
     get_prescription_job_detail,
@@ -215,3 +229,83 @@ def get_prescription_reconciliation_analyses(
 ) -> list[dict[str, Any]]:
     reports = list_reconciliation_analyses(db, context, patient_id, job_id)
     return [r.model_dump() for r in reports]
+
+
+@router.get("/prescription-jobs/{job_id}/review")
+def get_prescription_review_workspace(
+    patient_id: str,
+    job_id: str,
+    context: AuthorizationContext = Depends(require_permission("document.read")),
+    db: Session = Depends(get_db),
+) -> dict[str, Any]:
+    return get_review_workspace(db, context, patient_id, job_id)
+
+
+@router.get("/prescription-jobs/{job_id}/review/history")
+def get_prescription_review_history(
+    patient_id: str,
+    job_id: str,
+    context: AuthorizationContext = Depends(require_permission("document.read")),
+    db: Session = Depends(get_db),
+) -> list[dict[str, Any]]:
+    return list_review_history(db, context, patient_id, job_id)
+
+
+@router.patch("/prescription-jobs/{job_id}/drafts/{draft_id}/fields/{field_name}")
+def patch_prescription_draft_field(
+    patient_id: str,
+    job_id: str,
+    draft_id: str,
+    field_name: str,
+    payload: FieldReviewRequest,
+    context: AuthorizationContext = Depends(require_permission("patient.update")),
+    db: Session = Depends(get_db),
+) -> dict[str, Any]:
+    return review_draft_field(db, context, patient_id, job_id, draft_id, field_name, payload)
+
+
+@router.post("/prescription-jobs/{job_id}/drafts/{draft_id}/candidate")
+def post_prescription_draft_candidate(
+    patient_id: str,
+    job_id: str,
+    draft_id: str,
+    payload: CandidateReviewRequest,
+    context: AuthorizationContext = Depends(require_permission("patient.update")),
+    db: Session = Depends(get_db),
+) -> dict[str, Any]:
+    return review_draft_candidate(db, context, patient_id, job_id, draft_id, payload)
+
+
+@router.post("/prescription-jobs/{job_id}/drafts/{draft_id}/decision")
+def post_prescription_draft_decision(
+    patient_id: str,
+    job_id: str,
+    draft_id: str,
+    payload: DraftDecisionRequest,
+    context: AuthorizationContext = Depends(require_permission("patient.update")),
+    db: Session = Depends(get_db),
+) -> dict[str, Any]:
+    return decide_draft(db, context, patient_id, job_id, draft_id, payload)
+
+
+@router.post("/prescription-jobs/{job_id}/verification")
+def post_prescription_verification(
+    patient_id: str,
+    job_id: str,
+    payload: PrescriptionVerificationRequest,
+    context: AuthorizationContext = Depends(require_permission("patient.update")),
+    db: Session = Depends(get_db),
+) -> dict[str, Any]:
+    return submit_prescription_verification(db, context, patient_id, job_id, payload)
+
+
+@router.post("/prescription-jobs/{job_id}/request-reupload")
+def post_prescription_request_reupload(
+    patient_id: str,
+    job_id: str,
+    payload: PrescriptionVerificationRequest,
+    context: AuthorizationContext = Depends(require_permission("patient.update")),
+    db: Session = Depends(get_db),
+) -> dict[str, Any]:
+    reupload_payload = payload.model_copy(update={"decision": "needs_reupload"})
+    return submit_prescription_verification(db, context, patient_id, job_id, reupload_payload)
