@@ -50,6 +50,14 @@ from .patient import (
     PatientIdentifierRow,
     PatientRow,
 )
+from .prescription import (
+    PrescriptionExtractionRow,
+    PrescriptionMedicationDraftRow,
+    PrescriptionPageRow,
+    PrescriptionProcessingJobRow,
+    PrescriptionReconciliationRow,
+    PrescriptionVerificationRow,
+)
 from .safety import (
     AlertAssignmentRow,
     AlertReviewRow,
@@ -118,6 +126,12 @@ __all__ = [
     "PatientMedicationRow",
     "PatientRow",
     "PermissionRow",
+    "PrescriptionExtractionRow",
+    "PrescriptionMedicationDraftRow",
+    "PrescriptionPageRow",
+    "PrescriptionProcessingJobRow",
+    "PrescriptionReconciliationRow",
+    "PrescriptionVerificationRow",
     "ProductAttributeEvidenceRow",
     "ProductIngredientStrengthRow",
     "ProfileRow",

@@ -8,6 +8,7 @@ from .documents import router as documents_router
 from .audit import router as audit_router
 from .catalogue import router as catalogue_router
 from .patients import router as patients_router
+from .prescriptions import router as prescriptions_router
 from .medications import router as medications_router
 from .monitoring import router as monitoring_router
 from .reconciliation import router as reconciliation_router
@@ -29,6 +30,7 @@ router.include_router(assessments_router)
 router.include_router(alerts_router)
 router.include_router(dashboard_router)
 router.include_router(documents_router)
+router.include_router(prescriptions_router)
 router.include_router(audit_router)
 router.include_router(roles_router)
 router.include_router(workqueue_router)

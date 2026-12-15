@@ -1,0 +1,21 @@
+{
+  "timestamp_utc": "2026-12-15T04:36:10.191239+00:00",
+  "os": "Windows-11-10.0.26300-SP0",
+  "architecture": "AMD64",
+  "python_version": "3.12.4",
+  "physical_cores": 12,
+  "logical_cores": 16,
+  "total_ram_gb": 15.65,
+  "available_ram_gb": 6.03,
+  "dependencies": {
+    "pillow": "11.3.0",
+    "opencv-python": "4.10.0.84",
+    "opencv-python-headless": "4.11.0.86",
+    "numpy": "1.26.4",
+    "pymupdf": "2.2",
+    "paddleocr": "3.8.0",
+    "paddlepaddle": "3.3.1",
+    "pytesseract": "0.3.13",
+    "psutil": "5.9.8"
+  }
+}

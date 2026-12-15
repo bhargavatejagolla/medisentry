@@ -32,6 +32,9 @@ class Settings(BaseSettings):
     openfda_api_key: str = ""
     dailymed_base_url: str = "https://dailymed.nlm.nih.gov/dailymed/services/v2"
     ingestion_http_timeout_seconds: float = Field(default=10.0, ge=1.0, le=60.0)
+    ocr_provider: str = "paddleocr"
+    ocr_page_timeout_seconds: float = Field(default=30.0, ge=5.0, le=120.0)
+    tesseract_cmd: str = ""
 
 
 @lru_cache

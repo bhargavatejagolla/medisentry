@@ -1,0 +1,13 @@
+{
+  "paddleocr": {
+    "medication_name_substitution": 0,
+    "strength_substitution": 0,
+    "decimal_point_loss": 0,
+    "unit_substitution": 0,
+    "dose_error": 0,
+    "frequency_error": 0,
+    "route_error": 0,
+    "duration_error": 0
+  },
+  "tesseract": {}
+}

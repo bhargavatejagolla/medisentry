@@ -1,0 +1,73 @@
+{
+  "samples": 10,
+  "expected_rows": 20,
+  "detected_rows": 23,
+  "exact_row_count_docs": 7,
+  "fields": {
+    "medication_name": [
+      14,
+      20
+    ],
+    "strength": [
+      15,
+      20
+    ],
+    "dose": [
+      16,
+      20
+    ],
+    "frequency": [
+      16,
+      20
+    ],
+    "route": [
+      0,
+      20
+    ],
+    "duration": [
+      14,
+      20
+    ]
+  },
+  "evidence_present": [
+    20,
+    20
+  ],
+  "by_category": {
+    "clean_printed": {
+      "docs": 2,
+      "exp_rows": 4,
+      "det_rows": 4,
+      "med_hits": 4,
+      "str_hits": 4
+    },
+    "scanned_noisy": {
+      "docs": 2,
+      "exp_rows": 4,
+      "det_rows": 5,
+      "med_hits": 2,
+      "str_hits": 2
+    },
+    "rotated_photo": {
+      "docs": 2,
+      "exp_rows": 4,
+      "det_rows": 6,
+      "med_hits": 0,
+      "str_hits": 1
+    },
+    "poor_quality": {
+      "docs": 2,
+      "exp_rows": 4,
+      "det_rows": 4,
+      "med_hits": 4,
+      "str_hits": 4
+    },
+    "multipage_pdf": {
+      "docs": 2,
+      "exp_rows": 4,
+      "det_rows": 4,
+      "med_hits": 4,
+      "str_hits": 4
+    }
+  }
+}

@@ -1,0 +1,119 @@
+{
+  "provider": "paddleocr",
+  "available": true,
+  "engine_version": "3.8.0",
+  "model_version": "PP-OCR-CPU",
+  "profile": "basic",
+  "dataset_version": "synthetic-rx-v1.0",
+  "sample_count": 10,
+  "init_and_warmup_ms": 3179,
+  "baseline_rss_mb": 823.32,
+  "peak_rss_mb": 851.36,
+  "mean_cer": 0.1446,
+  "mean_wer": 0.3059,
+  "medication_name_accuracy": 1.0,
+  "strength_accuracy": 1.0,
+  "dose_accuracy": 1.0,
+  "frequency_accuracy": 1.0,
+  "route_accuracy": 1.0,
+  "duration_accuracy": 1.0,
+  "unreadable_abstention_rate": null,
+  "avg_page_latency_ms": 5155.75,
+  "p95_page_latency_ms": 8533,
+  "pages_per_minute": 11.64,
+  "failure_count": 0,
+  "abstention_count": 2,
+  "errors_by_severity": {
+    "medication_name_substitution": 0,
+    "strength_substitution": 0,
+    "decimal_point_loss": 0,
+    "unit_substitution": 0,
+    "dose_error": 0,
+    "frequency_error": 0,
+    "route_error": 0,
+    "duration_error": 0
+  },
+  "confidence_calibration": {
+    "confidence_supported": true,
+    "bands": {
+      "low (<0.6)": {
+        "count": 0,
+        "exact_matches": 0,
+        "accuracy": null
+      },
+      "medium (0.6-0.85)": {
+        "count": 0,
+        "exact_matches": 0,
+        "accuracy": null
+      },
+      "high (>=0.85)": {
+        "count": 10,
+        "exact_matches": 10,
+        "accuracy": 1.0
+      }
+    }
+  },
+  "by_category": {
+    "clean_printed": {
+      "count": 2,
+      "mean_cer": 0.0282,
+      "mean_wer": 0.1471,
+      "medication_name_accuracy": 1.0,
+      "strength_accuracy": 1.0,
+      "mean_doc_latency_ms": 3371
+    },
+    "multipage_pdf": {
+      "count": 2,
+      "mean_cer": 0.4156,
+      "mean_wer": 0.4118,
+      "medication_name_accuracy": 1.0,
+      "strength_accuracy": 1.0,
+      "mean_doc_latency_ms": 16777
+    },
+    "poor_quality": {
+      "count": 2,
+      "mean_cer": 0.0563,
+      "mean_wer": 0.4265,
+      "medication_name_accuracy": 1.0,
+      "strength_accuracy": 1.0,
+      "mean_doc_latency_ms": 3516.5
+    },
+    "rotated_photo": {
+      "count": 2,
+      "mean_cer": 0.182,
+      "mean_wer": 0.2647,
+      "medication_name_accuracy": 1.0,
+      "strength_accuracy": 1.0,
+      "mean_doc_latency_ms": 4352.5
+    },
+    "scanned_noisy": {
+      "count": 2,
+      "mean_cer": 0.0408,
+      "mean_wer": 0.2794,
+      "medication_name_accuracy": 1.0,
+      "strength_accuracy": 1.0,
+      "mean_doc_latency_ms": 3446
+    }
+  },
+  "environment": {
+    "timestamp_utc": "2026-12-15T04:33:50.165737+00:00",
+    "os": "Windows-11-10.0.26300-SP0",
+    "architecture": "AMD64",
+    "python_version": "3.12.4",
+    "physical_cores": 12,
+    "logical_cores": 16,
+    "total_ram_gb": 15.65,
+    "available_ram_gb": 5.49,
+    "dependencies": {
+      "pillow": "11.3.0",
+      "opencv-python": "4.10.0.84",
+      "opencv-python-headless": "4.11.0.86",
+      "numpy": "1.26.4",
+      "pymupdf": "2.2",
+      "paddleocr": "3.8.0",
+      "paddlepaddle": "3.3.1",
+      "pytesseract": "0.3.13",
+      "psutil": "5.9.8"
+    }
+  }
+}

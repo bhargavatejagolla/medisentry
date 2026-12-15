@@ -1,0 +1,845 @@
+{
+  "dataset_version": "synthetic-rx-v1.0",
+  "samples": [
+    {
+      "sample_id": "clean_printed_001",
+      "split": "development",
+      "category": "clean_printed",
+      "source_group_id": "grp_0_0",
+      "relative_path": "fixtures/clean_printed_001.png",
+      "content_type": "image/png",
+      "sha256_hex": "99f830373d9acdedcc4a82cc215ced5308b995715cd700002a7877e75d4005fa",
+      "reference_text": "CHANDRAPURI CLINIC - SYNTHETIC RX\nDate: 2026-12-15 Rx ID: SYN-001\nTab Glycomet 500 mg - 1 tablet BD PO for 30 days\nCap Omez 20 mg - 1 capsule OD PO for 14 days",
+      "items": [
+        {
+          "medication_name": "Glycomet",
+          "strength": "500 mg",
+          "dose": "1 tablet",
+          "frequency": "BD",
+          "route": "PO",
+          "duration": "30 days"
+        },
+        {
+          "medication_name": "Omez",
+          "strength": "20 mg",
+          "dose": "1 capsule",
+          "frequency": "OD",
+          "route": "PO",
+          "duration": "14 days"
+        }
+      ]
+    },
+    {
+      "sample_id": "clean_printed_002",
+      "split": "validation",
+      "category": "clean_printed",
+      "source_group_id": "grp_0_1",
+      "relative_path": "fixtures/clean_printed_002.png",
+      "content_type": "image/png",
+      "sha256_hex": "30c6880c5c0f9526cc0adbd2b18b5c55b0354049c0a8ae2597113be8281bcb15",
+      "reference_text": "CHANDRAPURI CLINIC - SYNTHETIC RX\nDate: 2026-12-15 Rx ID: SYN-001\nTab Telma 40 mg - 1 tablet OD PO for 30 days\nTab Atorva 10 mg - 1 tablet HS PO for 30 days",
+      "items": [
+        {
+          "medication_name": "Telma",
+          "strength": "40 mg",
+          "dose": "1 tablet",
+          "frequency": "OD",
+          "route": "PO",
+          "duration": "30 days"
+        },
+        {
+          "medication_name": "Atorva",
+          "strength": "10 mg",
+          "dose": "1 tablet",
+          "frequency": "HS",
+          "route": "PO",
+          "duration": "30 days"
+        }
+      ]
+    },
+    {
+      "sample_id": "clean_printed_003",
+      "split": "test",
+      "category": "clean_printed",
+      "source_group_id": "grp_0_2",
+      "relative_path": "fixtures/clean_printed_003.png",
+      "content_type": "image/png",
+      "sha256_hex": "8e1c78be26a378389c0be8797c82c724a3d9bbc383f4b4b93713fafa9bae6cd2",
+      "reference_text": "CHANDRAPURI CLINIC - SYNTHETIC RX\nDate: 2026-12-15 Rx ID: SYN-001\nCap Omez 20 mg - 1 capsule OD PO for 14 days\nTab Ecosprin 75 mg - 1 tablet OD PO for 30 days",
+      "items": [
+        {
+          "medication_name": "Omez",
+          "strength": "20 mg",
+          "dose": "1 capsule",
+          "frequency": "OD",
+          "route": "PO",
+          "duration": "14 days"
+        },
+        {
+          "medication_name": "Ecosprin",
+          "strength": "75 mg",
+          "dose": "1 tablet",
+          "frequency": "OD",
+          "route": "PO",
+          "duration": "30 days"
+        }
+      ]
+    },
+    {
+      "sample_id": "clean_printed_004",
+      "split": "development",
+      "category": "clean_printed",
+      "source_group_id": "grp_0_3",
+      "relative_path": "fixtures/clean_printed_004.png",
+      "content_type": "image/png",
+      "sha256_hex": "1f2fc5e2654428e85667795885ddefab38d8f0a85e6889e9c6a2b6a23b6b4ce1",
+      "reference_text": "CHANDRAPURI CLINIC - SYNTHETIC RX\nDate: 2026-12-15 Rx ID: SYN-001\nTab Atorva 10 mg - 1 tablet HS PO for 30 days\nSyr Augmentin 228.5 mg/5ml - 5 ml BD PO for 5 days",
+      "items": [
+        {
+          "medication_name": "Atorva",
+          "strength": "10 mg",
+          "dose": "1 tablet",
+          "frequency": "HS",
+          "route": "PO",
+          "duration": "30 days"
+        },
+        {
+          "medication_name": "Augmentin",
+          "strength": "228.5 mg/5ml",
+          "dose": "5 ml",
+          "frequency": "BD",
+          "route": "PO",
+          "duration": "5 days"
+        }
+      ]
+    },
+    {
+      "sample_id": "clean_printed_005",
+      "split": "validation",
+      "category": "clean_printed",
+      "source_group_id": "grp_0_4",
+      "relative_path": "fixtures/clean_printed_005.png",
+      "content_type": "image/png",
+      "sha256_hex": "c1456e0c4d583294f4de43ec3c8e23123ec91114856cd686859cb2e993eb2df3",
+      "reference_text": "CHANDRAPURI CLINIC - SYNTHETIC RX\nDate: 2026-12-15 Rx ID: SYN-001\nTab Ecosprin 75 mg - 1 tablet OD PO for 30 days\nTab Thyronorm 50 mcg - 1 tablet OD PO for 60 days",
+      "items": [
+        {
+          "medication_name": "Ecosprin",
+          "strength": "75 mg",
+          "dose": "1 tablet",
+          "frequency": "OD",
+          "route": "PO",
+          "duration": "30 days"
+        },
+        {
+          "medication_name": "Thyronorm",
+          "strength": "50 mcg",
+          "dose": "1 tablet",
+          "frequency": "OD",
+          "route": "PO",
+          "duration": "60 days"
+        }
+      ]
+    },
+    {
+      "sample_id": "clean_printed_006",
+      "split": "test",
+      "category": "clean_printed",
+      "source_group_id": "grp_0_5",
+      "relative_path": "fixtures/clean_printed_006.png",
+      "content_type": "image/png",
+      "sha256_hex": "e31cd287e54fbbbad18b20ddfed54efc7807ad34a72c1b55b252f945a7a472e6",
+      "reference_text": "CHANDRAPURI CLINIC - SYNTHETIC RX\nDate: 2026-12-15 Rx ID: SYN-001\nSyr Augmentin 228.5 mg/5ml - 5 ml BD PO for 5 days\nTab Lasix 40 mg - 1 tablet OD PO for 15 days",
+      "items": [
+        {
+          "medication_name": "Augmentin",
+          "strength": "228.5 mg/5ml",
+          "dose": "5 ml",
+          "frequency": "BD",
+          "route": "PO",
+          "duration": "5 days"
+        },
+        {
+          "medication_name": "Lasix",
+          "strength": "40 mg",
+          "dose": "1 tablet",
+          "frequency": "OD",
+          "route": "PO",
+          "duration": "15 days"
+        }
+      ]
+    },
+    {
+      "sample_id": "scanned_noisy_001",
+      "split": "development",
+      "category": "scanned_noisy",
+      "source_group_id": "grp_1_0",
+      "relative_path": "fixtures/scanned_noisy_001.png",
+      "content_type": "image/png",
+      "sha256_hex": "cafb3219b05ff7ea34d74d180182d01aea604ff99621ac7de51a9a5bc3fbd059",
+      "reference_text": "CHANDRAPURI CLINIC - SYNTHETIC RX\nDate: 2026-12-15 Rx ID: SYN-001\nTab Atorva 10 mg - 1 tablet HS PO for 30 days\nSyr Augmentin 228.5 mg/5ml - 5 ml BD PO for 5 days",
+      "items": [
+        {
+          "medication_name": "Atorva",
+          "strength": "10 mg",
+          "dose": "1 tablet",
+          "frequency": "HS",
+          "route": "PO",
+          "duration": "30 days"
+        },
+        {
+          "medication_name": "Augmentin",
+          "strength": "228.5 mg/5ml",
+          "dose": "5 ml",
+          "frequency": "BD",
+          "route": "PO",
+          "duration": "5 days"
+        }
+      ]
+    },
+    {
+      "sample_id": "scanned_noisy_002",
+      "split": "validation",
+      "category": "scanned_noisy",
+      "source_group_id": "grp_1_1",
+      "relative_path": "fixtures/scanned_noisy_002.png",
+      "content_type": "image/png",
+      "sha256_hex": "b7c0bb01c1ef9f79e212f0b1b92e0e7089e3a0689b6512ebcd634fae90d9ccef",
+      "reference_text": "CHANDRAPURI CLINIC - SYNTHETIC RX\nDate: 2026-12-15 Rx ID: SYN-001\nTab Ecosprin 75 mg - 1 tablet OD PO for 30 days\nTab Thyronorm 50 mcg - 1 tablet OD PO for 60 days",
+      "items": [
+        {
+          "medication_name": "Ecosprin",
+          "strength": "75 mg",
+          "dose": "1 tablet",
+          "frequency": "OD",
+          "route": "PO",
+          "duration": "30 days"
+        },
+        {
+          "medication_name": "Thyronorm",
+          "strength": "50 mcg",
+          "dose": "1 tablet",
+          "frequency": "OD",
+          "route": "PO",
+          "duration": "60 days"
+        }
+      ]
+    },
+    {
+      "sample_id": "scanned_noisy_003",
+      "split": "test",
+      "category": "scanned_noisy",
+      "source_group_id": "grp_1_2",
+      "relative_path": "fixtures/scanned_noisy_003.png",
+      "content_type": "image/png",
+      "sha256_hex": "f0f1aa84e05353a0031a0fff21e59fb16cabd95993765ef7c87c2738d28f3cec",
+      "reference_text": "CHANDRAPURI CLINIC - SYNTHETIC RX\nDate: 2026-12-15 Rx ID: SYN-001\nSyr Augmentin 228.5 mg/5ml - 5 ml BD PO for 5 days\nTab Lasix 40 mg - 1 tablet OD PO for 15 days",
+      "items": [
+        {
+          "medication_name": "Augmentin",
+          "strength": "228.5 mg/5ml",
+          "dose": "5 ml",
+          "frequency": "BD",
+          "route": "PO",
+          "duration": "5 days"
+        },
+        {
+          "medication_name": "Lasix",
+          "strength": "40 mg",
+          "dose": "1 tablet",
+          "frequency": "OD",
+          "route": "PO",
+          "duration": "15 days"
+        }
+      ]
+    },
+    {
+      "sample_id": "scanned_noisy_004",
+      "split": "development",
+      "category": "scanned_noisy",
+      "source_group_id": "grp_1_3",
+      "relative_path": "fixtures/scanned_noisy_004.png",
+      "content_type": "image/png",
+      "sha256_hex": "140a2f6693bfa7b687522c0a1ea3a5a7419565ce8ac0f00d16875dd4d545b43b",
+      "reference_text": "CHANDRAPURI CLINIC - SYNTHETIC RX\nDate: 2026-12-15 Rx ID: SYN-001\nTab Thyronorm 50 mcg - 1 tablet OD PO for 60 days\nTab Glycomet 500 mg - 1 tablet BD PO for 30 days",
+      "items": [
+        {
+          "medication_name": "Thyronorm",
+          "strength": "50 mcg",
+          "dose": "1 tablet",
+          "frequency": "OD",
+          "route": "PO",
+          "duration": "60 days"
+        },
+        {
+          "medication_name": "Glycomet",
+          "strength": "500 mg",
+          "dose": "1 tablet",
+          "frequency": "BD",
+          "route": "PO",
+          "duration": "30 days"
+        }
+      ]
+    },
+    {
+      "sample_id": "scanned_noisy_005",
+      "split": "validation",
+      "category": "scanned_noisy",
+      "source_group_id": "grp_1_4",
+      "relative_path": "fixtures/scanned_noisy_005.png",
+      "content_type": "image/png",
+      "sha256_hex": "3ed63ddff773b4e11bf807d2feecd0bc7df9c7aedb1624444dbe467e1b317286",
+      "reference_text": "CHANDRAPURI CLINIC - SYNTHETIC RX\nDate: 2026-12-15 Rx ID: SYN-001\nTab Lasix 40 mg - 1 tablet OD PO for 15 days\nTab Telma 40 mg - 1 tablet OD PO for 30 days",
+      "items": [
+        {
+          "medication_name": "Lasix",
+          "strength": "40 mg",
+          "dose": "1 tablet",
+          "frequency": "OD",
+          "route": "PO",
+          "duration": "15 days"
+        },
+        {
+          "medication_name": "Telma",
+          "strength": "40 mg",
+          "dose": "1 tablet",
+          "frequency": "OD",
+          "route": "PO",
+          "duration": "30 days"
+        }
+      ]
+    },
+    {
+      "sample_id": "scanned_noisy_006",
+      "split": "test",
+      "category": "scanned_noisy",
+      "source_group_id": "grp_1_5",
+      "relative_path": "fixtures/scanned_noisy_006.png",
+      "content_type": "image/png",
+      "sha256_hex": "ccc0829fe023386d9ba3f291214cb87012155d58c4f8f5b6cc4de05b1784c7e0",
+      "reference_text": "CHANDRAPURI CLINIC - SYNTHETIC RX\nDate: 2026-12-15 Rx ID: SYN-001\nTab Glycomet 500 mg - 1 tablet BD PO for 30 days\nCap Omez 20 mg - 1 capsule OD PO for 14 days",
+      "items": [
+        {
+          "medication_name": "Glycomet",
+          "strength": "500 mg",
+          "dose": "1 tablet",
+          "frequency": "BD",
+          "route": "PO",
+          "duration": "30 days"
+        },
+        {
+          "medication_name": "Omez",
+          "strength": "20 mg",
+          "dose": "1 capsule",
+          "frequency": "OD",
+          "route": "PO",
+          "duration": "14 days"
+        }
+      ]
+    },
+    {
+      "sample_id": "rotated_photo_001",
+      "split": "development",
+      "category": "rotated_photo",
+      "source_group_id": "grp_2_0",
+      "relative_path": "fixtures/rotated_photo_001.png",
+      "content_type": "image/png",
+      "sha256_hex": "7c651a119d3acee25018021df37c63c3e16dc1bcb041f1963631f4ae55fd13a6",
+      "reference_text": "CHANDRAPURI CLINIC - SYNTHETIC RX\nDate: 2026-12-15 Rx ID: SYN-001\nTab Thyronorm 50 mcg - 1 tablet OD PO for 60 days\nTab Glycomet 500 mg - 1 tablet BD PO for 30 days",
+      "items": [
+        {
+          "medication_name": "Thyronorm",
+          "strength": "50 mcg",
+          "dose": "1 tablet",
+          "frequency": "OD",
+          "route": "PO",
+          "duration": "60 days"
+        },
+        {
+          "medication_name": "Glycomet",
+          "strength": "500 mg",
+          "dose": "1 tablet",
+          "frequency": "BD",
+          "route": "PO",
+          "duration": "30 days"
+        }
+      ]
+    },
+    {
+      "sample_id": "rotated_photo_002",
+      "split": "validation",
+      "category": "rotated_photo",
+      "source_group_id": "grp_2_1",
+      "relative_path": "fixtures/rotated_photo_002.png",
+      "content_type": "image/png",
+      "sha256_hex": "2412cdf98a147ff9b17ad40a097e419eaef2d13a0034a3cc1033a830425a2a30",
+      "reference_text": "CHANDRAPURI CLINIC - SYNTHETIC RX\nDate: 2026-12-15 Rx ID: SYN-001\nTab Lasix 40 mg - 1 tablet OD PO for 15 days\nTab Telma 40 mg - 1 tablet OD PO for 30 days",
+      "items": [
+        {
+          "medication_name": "Lasix",
+          "strength": "40 mg",
+          "dose": "1 tablet",
+          "frequency": "OD",
+          "route": "PO",
+          "duration": "15 days"
+        },
+        {
+          "medication_name": "Telma",
+          "strength": "40 mg",
+          "dose": "1 tablet",
+          "frequency": "OD",
+          "route": "PO",
+          "duration": "30 days"
+        }
+      ]
+    },
+    {
+      "sample_id": "rotated_photo_003",
+      "split": "test",
+      "category": "rotated_photo",
+      "source_group_id": "grp_2_2",
+      "relative_path": "fixtures/rotated_photo_003.png",
+      "content_type": "image/png",
+      "sha256_hex": "8444d8aeb1ea98f5507fdc4d69efd59bea2c386882df59d52cc8bb6d7be7e7ff",
+      "reference_text": "CHANDRAPURI CLINIC - SYNTHETIC RX\nDate: 2026-12-15 Rx ID: SYN-001\nTab Glycomet 500 mg - 1 tablet BD PO for 30 days\nCap Omez 20 mg - 1 capsule OD PO for 14 days",
+      "items": [
+        {
+          "medication_name": "Glycomet",
+          "strength": "500 mg",
+          "dose": "1 tablet",
+          "frequency": "BD",
+          "route": "PO",
+          "duration": "30 days"
+        },
+        {
+          "medication_name": "Omez",
+          "strength": "20 mg",
+          "dose": "1 capsule",
+          "frequency": "OD",
+          "route": "PO",
+          "duration": "14 days"
+        }
+      ]
+    },
+    {
+      "sample_id": "rotated_photo_004",
+      "split": "development",
+      "category": "rotated_photo",
+      "source_group_id": "grp_2_3",
+      "relative_path": "fixtures/rotated_photo_004.png",
+      "content_type": "image/png",
+      "sha256_hex": "5da1f4577e4eb56299de00ae1c2f13ad7a6c0a32ddb9ce851235998ed88dda91",
+      "reference_text": "CHANDRAPURI CLINIC - SYNTHETIC RX\nDate: 2026-12-15 Rx ID: SYN-001\nTab Telma 40 mg - 1 tablet OD PO for 30 days\nTab Atorva 10 mg - 1 tablet HS PO for 30 days",
+      "items": [
+        {
+          "medication_name": "Telma",
+          "strength": "40 mg",
+          "dose": "1 tablet",
+          "frequency": "OD",
+          "route": "PO",
+          "duration": "30 days"
+        },
+        {
+          "medication_name": "Atorva",
+          "strength": "10 mg",
+          "dose": "1 tablet",
+          "frequency": "HS",
+          "route": "PO",
+          "duration": "30 days"
+        }
+      ]
+    },
+    {
+      "sample_id": "rotated_photo_005",
+      "split": "validation",
+      "category": "rotated_photo",
+      "source_group_id": "grp_2_4",
+      "relative_path": "fixtures/rotated_photo_005.png",
+      "content_type": "image/png",
+      "sha256_hex": "5b954e0cff522776bd535915041f3e589a52ba4b24bffe5e757230e09e6b6b6b",
+      "reference_text": "CHANDRAPURI CLINIC - SYNTHETIC RX\nDate: 2026-12-15 Rx ID: SYN-001\nCap Omez 20 mg - 1 capsule OD PO for 14 days\nTab Ecosprin 75 mg - 1 tablet OD PO for 30 days",
+      "items": [
+        {
+          "medication_name": "Omez",
+          "strength": "20 mg",
+          "dose": "1 capsule",
+          "frequency": "OD",
+          "route": "PO",
+          "duration": "14 days"
+        },
+        {
+          "medication_name": "Ecosprin",
+          "strength": "75 mg",
+          "dose": "1 tablet",
+          "frequency": "OD",
+          "route": "PO",
+          "duration": "30 days"
+        }
+      ]
+    },
+    {
+      "sample_id": "rotated_photo_006",
+      "split": "test",
+      "category": "rotated_photo",
+      "source_group_id": "grp_2_5",
+      "relative_path": "fixtures/rotated_photo_006.png",
+      "content_type": "image/png",
+      "sha256_hex": "0d2d5a9294f94831ec328939066fa3cba8bbb7035557cbb7c815e8dce399bfe7",
+      "reference_text": "CHANDRAPURI CLINIC - SYNTHETIC RX\nDate: 2026-12-15 Rx ID: SYN-001\nTab Atorva 10 mg - 1 tablet HS PO for 30 days\nSyr Augmentin 228.5 mg/5ml - 5 ml BD PO for 5 days",
+      "items": [
+        {
+          "medication_name": "Atorva",
+          "strength": "10 mg",
+          "dose": "1 tablet",
+          "frequency": "HS",
+          "route": "PO",
+          "duration": "30 days"
+        },
+        {
+          "medication_name": "Augmentin",
+          "strength": "228.5 mg/5ml",
+          "dose": "5 ml",
+          "frequency": "BD",
+          "route": "PO",
+          "duration": "5 days"
+        }
+      ]
+    },
+    {
+      "sample_id": "poor_quality_001",
+      "split": "development",
+      "category": "poor_quality",
+      "source_group_id": "grp_3_0",
+      "relative_path": "fixtures/poor_quality_001.png",
+      "content_type": "image/png",
+      "sha256_hex": "4cc0eb693ec56a6ffd144721f87d7a9f8accdcbdd35e843deb77935dbba63fd7",
+      "reference_text": "CHANDRAPURI CLINIC - SYNTHETIC RX\nDate: 2026-12-15 Rx ID: SYN-001\nTab Telma 40 mg - 1 tablet OD PO for 30 days\nTab Atorva 10 mg - 1 tablet HS PO for 30 days",
+      "items": [
+        {
+          "medication_name": "Telma",
+          "strength": "40 mg",
+          "dose": "1 tablet",
+          "frequency": "OD",
+          "route": "PO",
+          "duration": "30 days"
+        },
+        {
+          "medication_name": "Atorva",
+          "strength": "10 mg",
+          "dose": "1 tablet",
+          "frequency": "HS",
+          "route": "PO",
+          "duration": "30 days"
+        }
+      ]
+    },
+    {
+      "sample_id": "poor_quality_002",
+      "split": "validation",
+      "category": "poor_quality",
+      "source_group_id": "grp_3_1",
+      "relative_path": "fixtures/poor_quality_002.png",
+      "content_type": "image/png",
+      "sha256_hex": "05e0a64927265ede1cb6f130a2e180933bfb3890e5ec12d9eba3395ae73a8ffc",
+      "reference_text": "CHANDRAPURI CLINIC - SYNTHETIC RX\nDate: 2026-12-15 Rx ID: SYN-001\nCap Omez 20 mg - 1 capsule OD PO for 14 days\nTab Ecosprin 75 mg - 1 tablet OD PO for 30 days",
+      "items": [
+        {
+          "medication_name": "Omez",
+          "strength": "20 mg",
+          "dose": "1 capsule",
+          "frequency": "OD",
+          "route": "PO",
+          "duration": "14 days"
+        },
+        {
+          "medication_name": "Ecosprin",
+          "strength": "75 mg",
+          "dose": "1 tablet",
+          "frequency": "OD",
+          "route": "PO",
+          "duration": "30 days"
+        }
+      ]
+    },
+    {
+      "sample_id": "poor_quality_003",
+      "split": "test",
+      "category": "poor_quality",
+      "source_group_id": "grp_3_2",
+      "relative_path": "fixtures/poor_quality_003.png",
+      "content_type": "image/png",
+      "sha256_hex": "800f73415863110375430cf6685daeac89770abdccf4115f40f5697c3628aed0",
+      "reference_text": "CHANDRAPURI CLINIC - SYNTHETIC RX\nDate: 2026-12-15 Rx ID: SYN-001\nTab Atorva 10 mg - 1 tablet HS PO for 30 days\nSyr Augmentin 228.5 mg/5ml - 5 ml BD PO for 5 days",
+      "items": [
+        {
+          "medication_name": "Atorva",
+          "strength": "10 mg",
+          "dose": "1 tablet",
+          "frequency": "HS",
+          "route": "PO",
+          "duration": "30 days"
+        },
+        {
+          "medication_name": "Augmentin",
+          "strength": "228.5 mg/5ml",
+          "dose": "5 ml",
+          "frequency": "BD",
+          "route": "PO",
+          "duration": "5 days"
+        }
+      ]
+    },
+    {
+      "sample_id": "poor_quality_004",
+      "split": "development",
+      "category": "poor_quality",
+      "source_group_id": "grp_3_3",
+      "relative_path": "fixtures/poor_quality_004.png",
+      "content_type": "image/png",
+      "sha256_hex": "3cd64dccee9b98c2c45caa8bef5d2eefb128c7556113d2694a984df3ad76540d",
+      "reference_text": "CHANDRAPURI CLINIC - SYNTHETIC RX\nDate: 2026-12-15 Rx ID: SYN-001\nTab Ecosprin 75 mg - 1 tablet OD PO for 30 days\nTab Thyronorm 50 mcg - 1 tablet OD PO for 60 days",
+      "items": [
+        {
+          "medication_name": "Ecosprin",
+          "strength": "75 mg",
+          "dose": "1 tablet",
+          "frequency": "OD",
+          "route": "PO",
+          "duration": "30 days"
+        },
+        {
+          "medication_name": "Thyronorm",
+          "strength": "50 mcg",
+          "dose": "1 tablet",
+          "frequency": "OD",
+          "route": "PO",
+          "duration": "60 days"
+        }
+      ]
+    },
+    {
+      "sample_id": "poor_quality_005",
+      "split": "validation",
+      "category": "poor_quality",
+      "source_group_id": "grp_3_4",
+      "relative_path": "fixtures/poor_quality_005.png",
+      "content_type": "image/png",
+      "sha256_hex": "7fddc81bdfd57bf56b521f5f72eaf3a04c263f5fa2a0decf659b40e1d8be5785",
+      "reference_text": "CHANDRAPURI CLINIC - SYNTHETIC RX\nDate: 2026-12-15 Rx ID: SYN-001\nSyr Augmentin 228.5 mg/5ml - 5 ml BD PO for 5 days\nTab Lasix 40 mg - 1 tablet OD PO for 15 days",
+      "items": [
+        {
+          "medication_name": "Augmentin",
+          "strength": "228.5 mg/5ml",
+          "dose": "5 ml",
+          "frequency": "BD",
+          "route": "PO",
+          "duration": "5 days"
+        },
+        {
+          "medication_name": "Lasix",
+          "strength": "40 mg",
+          "dose": "1 tablet",
+          "frequency": "OD",
+          "route": "PO",
+          "duration": "15 days"
+        }
+      ]
+    },
+    {
+      "sample_id": "poor_quality_006",
+      "split": "test",
+      "category": "poor_quality",
+      "source_group_id": "grp_3_5",
+      "relative_path": "fixtures/poor_quality_006.png",
+      "content_type": "image/png",
+      "sha256_hex": "01e51ad94acab01130c6ce93d1363d024c5a322860bab2fa187b84c3a0179009",
+      "reference_text": "CHANDRAPURI CLINIC - SYNTHETIC RX\nDate: 2026-12-15 Rx ID: SYN-001\nTab Thyronorm 50 mcg - 1 tablet OD PO for 60 days\nTab Glycomet 500 mg - 1 tablet BD PO for 30 days",
+      "items": [
+        {
+          "medication_name": "Thyronorm",
+          "strength": "50 mcg",
+          "dose": "1 tablet",
+          "frequency": "OD",
+          "route": "PO",
+          "duration": "60 days"
+        },
+        {
+          "medication_name": "Glycomet",
+          "strength": "500 mg",
+          "dose": "1 tablet",
+          "frequency": "BD",
+          "route": "PO",
+          "duration": "30 days"
+        }
+      ]
+    },
+    {
+      "sample_id": "multipage_pdf_001",
+      "split": "development",
+      "category": "multipage_pdf",
+      "source_group_id": "grp_4_0",
+      "relative_path": "fixtures/multipage_pdf_001.pdf",
+      "content_type": "application/pdf",
+      "sha256_hex": "1392ca1237458e8d8d89d7b015ce42838a74a97b3037b1239856beab4ee53ebd",
+      "reference_text": "CHANDRAPURI CLINIC - SYNTHETIC RX\nDate: 2026-12-15 Rx ID: SYN-001\nTab Ecosprin 75 mg - 1 tablet OD PO for 30 days\nTab Thyronorm 50 mcg - 1 tablet OD PO for 60 days",
+      "items": [
+        {
+          "medication_name": "Ecosprin",
+          "strength": "75 mg",
+          "dose": "1 tablet",
+          "frequency": "OD",
+          "route": "PO",
+          "duration": "30 days"
+        },
+        {
+          "medication_name": "Thyronorm",
+          "strength": "50 mcg",
+          "dose": "1 tablet",
+          "frequency": "OD",
+          "route": "PO",
+          "duration": "60 days"
+        }
+      ]
+    },
+    {
+      "sample_id": "multipage_pdf_002",
+      "split": "validation",
+      "category": "multipage_pdf",
+      "source_group_id": "grp_4_1",
+      "relative_path": "fixtures/multipage_pdf_002.pdf",
+      "content_type": "application/pdf",
+      "sha256_hex": "c1635b29b5c5b103919c2822e77305b8e6d3569aad37000ec368e3ad79b27d54",
+      "reference_text": "CHANDRAPURI CLINIC - SYNTHETIC RX\nDate: 2026-12-15 Rx ID: SYN-001\nSyr Augmentin 228.5 mg/5ml - 5 ml BD PO for 5 days\nTab Lasix 40 mg - 1 tablet OD PO for 15 days",
+      "items": [
+        {
+          "medication_name": "Augmentin",
+          "strength": "228.5 mg/5ml",
+          "dose": "5 ml",
+          "frequency": "BD",
+          "route": "PO",
+          "duration": "5 days"
+        },
+        {
+          "medication_name": "Lasix",
+          "strength": "40 mg",
+          "dose": "1 tablet",
+          "frequency": "OD",
+          "route": "PO",
+          "duration": "15 days"
+        }
+      ]
+    },
+    {
+      "sample_id": "multipage_pdf_003",
+      "split": "test",
+      "category": "multipage_pdf",
+      "source_group_id": "grp_4_2",
+      "relative_path": "fixtures/multipage_pdf_003.pdf",
+      "content_type": "application/pdf",
+      "sha256_hex": "86cb809ff1f04706b3f3ddf3bdf2d92d822dd14e2a18e7fbcc1f4771231eec56",
+      "reference_text": "CHANDRAPURI CLINIC - SYNTHETIC RX\nDate: 2026-12-15 Rx ID: SYN-001\nTab Thyronorm 50 mcg - 1 tablet OD PO for 60 days\nTab Glycomet 500 mg - 1 tablet BD PO for 30 days",
+      "items": [
+        {
+          "medication_name": "Thyronorm",
+          "strength": "50 mcg",
+          "dose": "1 tablet",
+          "frequency": "OD",
+          "route": "PO",
+          "duration": "60 days"
+        },
+        {
+          "medication_name": "Glycomet",
+          "strength": "500 mg",
+          "dose": "1 tablet",
+          "frequency": "BD",
+          "route": "PO",
+          "duration": "30 days"
+        }
+      ]
+    },
+    {
+      "sample_id": "multipage_pdf_004",
+      "split": "development",
+      "category": "multipage_pdf",
+      "source_group_id": "grp_4_3",
+      "relative_path": "fixtures/multipage_pdf_004.pdf",
+      "content_type": "application/pdf",
+      "sha256_hex": "7e1080c857805c6f5c5f57d582beba76f751922cb4b240a4e45eb12f9fbd0f0b",
+      "reference_text": "CHANDRAPURI CLINIC - SYNTHETIC RX\nDate: 2026-12-15 Rx ID: SYN-001\nTab Lasix 40 mg - 1 tablet OD PO for 15 days\nTab Telma 40 mg - 1 tablet OD PO for 30 days",
+      "items": [
+        {
+          "medication_name": "Lasix",
+          "strength": "40 mg",
+          "dose": "1 tablet",
+          "frequency": "OD",
+          "route": "PO",
+          "duration": "15 days"
+        },
+        {
+          "medication_name": "Telma",
+          "strength": "40 mg",
+          "dose": "1 tablet",
+          "frequency": "OD",
+          "route": "PO",
+          "duration": "30 days"
+        }
+      ]
+    },
+    {
+      "sample_id": "multipage_pdf_005",
+      "split": "validation",
+      "category": "multipage_pdf",
+      "source_group_id": "grp_4_4",
+      "relative_path": "fixtures/multipage_pdf_005.pdf",
+      "content_type": "application/pdf",
+      "sha256_hex": "fc5d188665f2030c4cad39eed75a58f9a79d1d4ef3dbb53d21f00d7f62532e17",
+      "reference_text": "CHANDRAPURI CLINIC - SYNTHETIC RX\nDate: 2026-12-15 Rx ID: SYN-001\nTab Glycomet 500 mg - 1 tablet BD PO for 30 days\nCap Omez 20 mg - 1 capsule OD PO for 14 days",
+      "items": [
+        {
+          "medication_name": "Glycomet",
+          "strength": "500 mg",
+          "dose": "1 tablet",
+          "frequency": "BD",
+          "route": "PO",
+          "duration": "30 days"
+        },
+        {
+          "medication_name": "Omez",
+          "strength": "20 mg",
+          "dose": "1 capsule",
+          "frequency": "OD",
+          "route": "PO",
+          "duration": "14 days"
+        }
+      ]
+    },
+    {
+      "sample_id": "multipage_pdf_006",
+      "split": "test",
+      "category": "multipage_pdf",
+      "source_group_id": "grp_4_5",
+      "relative_path": "fixtures/multipage_pdf_006.pdf",
+      "content_type": "application/pdf",
+      "sha256_hex": "2403d997212fbd99d7f73b1ee9d44e44e3b15c32f720a822072c41cae459769b",
+      "reference_text": "CHANDRAPURI CLINIC - SYNTHETIC RX\nDate: 2026-12-15 Rx ID: SYN-001\nTab Telma 40 mg - 1 tablet OD PO for 30 days\nTab Atorva 10 mg - 1 tablet HS PO for 30 days",
+      "items": [
+        {
+          "medication_name": "Telma",
+          "strength": "40 mg",
+          "dose": "1 tablet",
+          "frequency": "OD",
+          "route": "PO",
+          "duration": "30 days"
+        },
+        {
+          "medication_name": "Atorva",
+          "strength": "10 mg",
+          "dose": "1 tablet",
+          "frequency": "HS",
+          "route": "PO",
+          "duration": "30 days"
+        }
+      ]
+    }
+  ]
+}

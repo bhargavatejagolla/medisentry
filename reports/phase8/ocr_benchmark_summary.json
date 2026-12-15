@@ -1,0 +1,34 @@
+{
+  "paddleocr": {
+    "available": true,
+    "engine_version": "3.8.0",
+    "model_version": "PP-OCR-CPU",
+    "profile": "basic",
+    "sample_count": 10,
+    "mean_cer": 0.1446,
+    "mean_wer": 0.3059,
+    "medication_name_accuracy": 1.0,
+    "strength_accuracy": 1.0,
+    "avg_page_latency_ms": 5155.75,
+    "p95_page_latency_ms": 8533,
+    "peak_rss_mb": 851.36,
+    "failure_count": 0,
+    "abstention_count": 2
+  },
+  "tesseract": {
+    "available": false,
+    "engine_version": null,
+    "model_version": null,
+    "profile": "basic",
+    "sample_count": 10,
+    "mean_cer": null,
+    "mean_wer": null,
+    "medication_name_accuracy": null,
+    "strength_accuracy": null,
+    "avg_page_latency_ms": null,
+    "p95_page_latency_ms": null,
+    "peak_rss_mb": null,
+    "failure_count": null,
+    "abstention_count": null
+  }
+}
