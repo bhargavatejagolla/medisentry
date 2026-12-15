@@ -1,8 +1,9 @@
 "use client";
 
 import { useState } from "react";
-import { useRouter, useSearchParams } from "next/navigation";
-import { Activity, ArrowRight, Eye, EyeOff, ShieldCheck } from "lucide-react";
+import Link from "next/link";
+import { useSearchParams } from "next/navigation";
+import { Activity, ArrowLeft, ArrowRight, Eye, EyeOff, ShieldCheck } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { recordAuthEvent } from "@/lib/audit";
 
@@ -30,7 +31,6 @@ const PORTAL_META: Record<string, { title: string; subtitle: string }> = {
 };
 
 export function LoginForm({ portal }: { portal?: string }) {
-  const router = useRouter();
   const search = useSearchParams();
   const portalInfo = portal ? PORTAL_META[portal.toLowerCase()] : undefined;
   const [mode, setMode] = useState<"login" | "signup">("login");
@@ -91,7 +91,16 @@ export function LoginForm({ portal }: { portal?: string }) {
         </section>
 
         <section className="p-7 sm:p-10">
-          <div className="mb-8 md:hidden"><p className="text-lg font-semibold">MediSentry</p><p className="text-xs text-[var(--foreground-muted)]">Clinical Medication Safety Intelligence</p></div>
+          <div className="mb-5 flex items-center justify-between">
+            <Link
+              href="/welcome"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border)] bg-[var(--surface-sunken)] px-3 py-1.5 text-xs font-medium text-[var(--foreground-muted)] transition hover:border-[var(--primary)]/40 hover:text-[var(--foreground)]"
+            >
+              <ArrowLeft className="h-3.5 w-3.5" />
+              Back to MediSentry
+            </Link>
+            <span className="text-[11px] text-[var(--foreground-subtle)] md:hidden">MediSentry</span>
+          </div>
           <div className="mb-7">
             <p className="text-xs font-semibold uppercase tracking-[0.16em] text-[var(--primary)]">
               {portalInfo ? portalInfo.title : "Secure workspace"}
