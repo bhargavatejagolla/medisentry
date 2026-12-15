@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { apiRequest } from "./api";
 import {
+  PrescriptionExplanationOutputSchema,
   PrescriptionJobSchema,
   PrescriptionReviewWorkspaceSchema,
 } from "./prescription-review-schemas";
@@ -105,6 +106,13 @@ export const prescriptionReviewApi = {
     apiRequest(
       `/patients/${patientId}/prescription-jobs/${jobId}/reconciliation-analysis`,
       z.any(),
+      { method: "POST" }
+    ),
+
+  generateAiExplanation: (patientId: string, jobId: string) =>
+    apiRequest(
+      `/patients/${patientId}/prescription-jobs/${jobId}/ai-explanation`,
+      PrescriptionExplanationOutputSchema,
       { method: "POST" }
     ),
 };

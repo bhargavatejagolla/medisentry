@@ -150,6 +150,25 @@ export const PrescriptionReviewWorkspaceSchema = z.object({
   approval_blockers: z.array(z.string()),
 });
 
+export const PrescriptionExplanationOutputSchema = z.object({
+  summary: z.string(),
+  established_findings: z.array(z.object({ finding_id: z.string(), explanation: z.string() })),
+  uncertainties: z.array(z.string()),
+  supporting_evidence_ids: z.array(z.string()),
+  clinician_review_questions: z.array(z.string()),
+  limitations: z.array(z.string()),
+  references_used: z.array(z.any()),
+  generated_at: z.string(),
+  model_id: z.string(),
+  prompt_version: z.string(),
+  evidence_pack_version: z.string(),
+  generation_mode: z.enum(["groq_ai", "deterministic_fallback"]),
+  validation_passed: z.boolean(),
+  fallback_reason: z.string().nullable().optional(),
+  disclaimer: z.string(),
+});
+
+export type PrescriptionExplanationOutput = z.infer<typeof PrescriptionExplanationOutputSchema>;
 export type PrescriptionJob = z.infer<typeof PrescriptionJobSchema>;
 export type PrescriptionDraft = z.infer<typeof PrescriptionDraftSchema>;
 export type PrescriptionReviewEvent = z.infer<typeof PrescriptionReviewEventSchema>;

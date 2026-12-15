@@ -6,8 +6,10 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowLeft } from "lucide-react";
 import { queryKeys } from "@/lib/query/keys";
 import { prescriptionReviewApi } from "@/lib/prescription-review-api";
+import type { PrescriptionExplanationOutput } from "@/lib/prescription-review-schemas";
 import { Badge, Button, Skeleton } from "@/components/ui";
 import { useToast } from "@/components/feedback/toast-provider";
+import { AiExplanationPanel } from "./ai-explanation-panel";
 import { DocumentViewer } from "./document-viewer";
 import { MedicationDraftCard } from "./medication-draft-card";
 import { ReconciliationFindings } from "./reconciliation-findings";
@@ -34,6 +36,16 @@ export function PrescriptionReviewWorkspace({
     approximate?: boolean;
   } | null>(null);
   const [highlightText, setHighlightText] = useState<string | null>(null);
+  const [aiExplanation, setAiExplanation] = useState<PrescriptionExplanationOutput | null>(null);
+
+  const aiMut = useMutation({
+    mutationFn: () => prescriptionReviewApi.generateAiExplanation(patientId, jobId),
+    onSuccess: (res) => {
+      setAiExplanation(res);
+      toast({ tone: "success", title: "Explanation draft ready" });
+    },
+    onError: (err) => toast({ tone: "error", title: "Explanation failed", description: (err as Error).message }),
+  });
 
   const workspace = useQuery({
     queryKey: qk,
@@ -201,6 +213,12 @@ export function PrescriptionReviewWorkspace({
             analysis={data.reconciliation_analysis}
             isRunning={reconMut.isPending}
             onRunAnalysis={() => reconMut.mutate()}
+          />
+
+          <AiExplanationPanel
+            explanation={aiExplanation}
+            isGenerating={aiMut.isPending}
+            onGenerate={() => aiMut.mutate()}
           />
 
           <VerificationFooter

@@ -12,6 +12,7 @@ from ..authorization.patient_access import require_patient_access
 from ..authorization.permissions import AuthorizationContext, bind_rls_context, require_permission
 from ..db.models import PrescriptionProcessingJobRow
 from ..db.session import get_db
+from ..intelligence.prescription_explainer import generate_prescription_explanation
 from ..prescriptions.reconciliation.service import (
     list_reconciliation_analyses,
     run_prescription_reconciliation_analysis,
@@ -309,3 +310,13 @@ def post_prescription_request_reupload(
 ) -> dict[str, Any]:
     reupload_payload = payload.model_copy(update={"decision": "needs_reupload"})
     return submit_prescription_verification(db, context, patient_id, job_id, reupload_payload)
+
+
+@router.post("/prescription-jobs/{job_id}/ai-explanation")
+def post_prescription_ai_explanation(
+    patient_id: str,
+    job_id: str,
+    context: AuthorizationContext = Depends(require_permission("document.read")),
+    db: Session = Depends(get_db),
+) -> dict[str, Any]:
+    return generate_prescription_explanation(db, context, patient_id, job_id).model_dump()
