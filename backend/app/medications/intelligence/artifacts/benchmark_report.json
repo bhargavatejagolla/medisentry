@@ -2,7 +2,7 @@
   "model_version": "ranker-9.2.0",
   "dataset_version": "med-rank-v1",
   "feature_version": "feat-9.2.0",
-  "trained_at": "2026-12-15T11:23:36.383338+00:00",
+  "trained_at": "2026-12-15T11:43:27.265059+00:00",
   "train_pairs": 171,
   "test_pairs": 68,
   "selected_model": "lightgbm_isotonic",

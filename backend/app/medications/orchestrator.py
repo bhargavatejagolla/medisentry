@@ -15,6 +15,7 @@ from app.medications.entities import (
     detect_identity_conflicts,
     extract_medication_entity,
 )
+from app.medications.governance_registry import ModelGovernanceRegistry
 from app.medications.graph import MedicationKnowledgeGraphStore
 from app.medications.intelligence import MODEL_ARTIFACT_VERSION, rank_candidates_ml
 from app.medications.resolver import ResolverInput, resolve_medication_against_catalogue
@@ -71,11 +72,13 @@ def analyze_medication_intelligence(
     ]
 
     try:
+        deployed_model = ModelGovernanceRegistry(db=db).resolve_active_deployed_model()
         ranked, ambiguity_status, abstention_reason = rank_candidates_ml(
             raw_text,
             cand_dicts,
             query_ingredients=known_ingredients,
             catalogue_version=res.catalogue_version_id,
+            deployed_model=deployed_model,
         )
         ranker_ver = ranked[0].model_version if ranked else MODEL_ARTIFACT_VERSION
         if "heuristic-fallback" in ranker_ver:

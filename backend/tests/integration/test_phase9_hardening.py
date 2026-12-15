@@ -26,7 +26,11 @@ from app.db.session import get_db
 from app.intelligence.evidence import EvidenceRegistry
 from app.main import app
 from app.medications.entities import detect_identity_conflicts, extract_medication_entity
-from app.medications.feedback import FeedbackIntelligenceStore, scrub_free_text_pii
+from app.medications.feedback import (
+    FeedbackIntelligenceStore,
+    assess_deidentification_risk,
+    scrub_free_text_pii,
+)
 from app.medications.governance_registry import ModelGovernanceRegistry, compute_file_hmac_sha256
 from app.medications.intelligence import rank_candidates_ml
 from app.medications.intelligence.features import FEATURE_VERSION
@@ -397,3 +401,218 @@ def test_red_team_release_route_and_prompt_injection() -> None:
     id_ir, _, _ = extract_medication_entity("Metformin 500 mg IR capsule iv", known_ingredients=["metformin"])
     c_types = {c.conflict_type for c in detect_identity_conflicts(id_sr, id_ir)}
     assert {"dosage_form_conflict", "route_conflict", "release_conflict"}.issubset(c_types)
+
+
+def test_active_model_persists_across_workers_without_global_override(tmp_path: Path) -> None:
+    from sqlalchemy.exc import IntegrityError
+    from app.db.models.phase9 import ModelRegistryRow
+
+    db_file = tmp_path / "workers.db"
+    art_v1 = tmp_path / "w_v1.pkl"
+    with art_v1.open("wb") as f:
+        pickle.dump({"feature_version": FEATURE_VERSION, "model_version": "worker-v1", "estimator": _StubEstimator(0.88)}, f)
+
+    set_active_deployed_model(None)
+    maker1 = _file_sessionmaker(db_file)
+    with maker1() as db1:
+        reg1 = ModelGovernanceRegistry(allowed_dir=tmp_path, db=db1, signing_secret="worker-secret")
+        reg1.register_trained_model(
+            model_id="ranker",
+            version="w1",
+            algorithm="lgbm",
+            dataset_version="ds1",
+            feature_version=FEATURE_VERSION,
+            training_code_revision="r1",
+            calibration_method="isotonic",
+            artifact_filename="w_v1.pkl",
+        )
+        reg1.record_evaluation("ranker", "w1", metrics={"ece": 0.02}, passed_red_team=True)
+        reg1.approve_model("ranker", "w1", approver_id="admin")
+        reg1.deploy_model("ranker", "w1")
+        db1.commit()
+
+    # Clear process-level global to simulate a completely separate worker process
+    set_active_deployed_model(None)
+    maker2 = _file_sessionmaker(db_file)
+    with maker2() as db2:
+        reg2 = ModelGovernanceRegistry(allowed_dir=tmp_path, db=db2, signing_secret="worker-secret")
+        active = reg2.resolve_active_deployed_model()
+        assert active is not None and active.version == "w1"
+        cands = [{"product_id": "p1", "canonical_name": "Metformin 500 mg Tablet", "ingredients": ["metformin"], "strength_text": "500 mg", "dosage_form": "tablet", "route": "oral"}]
+        ranked, _, _ = rank_candidates_ml(
+            "Metformin 500 mg Tablet",
+            cands,
+            query_ingredients=["metformin"],
+            artifact_dir=tmp_path,
+            deployed_model=active,
+        )
+        assert ranked[0].model_version == "worker-v1"
+
+        # Partial unique index prevents two rows from both being 'deployed' simultaneously
+        db2.add(
+            ModelRegistryRow(
+                model_id="ranker",
+                version="w2-dup-deploy",
+                algorithm="lgbm",
+                dataset_version="ds1",
+                feature_version=FEATURE_VERSION,
+                training_code_revision="r2",
+                calibration_method="isotonic",
+                artifact_filename="w_v1.pkl",
+                artifact_sha256="a" * 64,
+                artifact_signature="b" * 64,
+                status="deployed",
+            )
+        )
+        with pytest.raises(IntegrityError):
+            db2.commit()
+        db2.rollback()
+
+
+def test_deidentification_uncertainty_quarantine() -> None:
+    scrubbed_uncertain, flags = assess_deidentification_risk("Caregiver Ramesh brought Tab Metformin 500 mg, ref 98765432")
+    assert scrubbed_uncertain is not None
+    assert "uncertain_person_reference" in flags
+
+    store = FeedbackIntelligenceStore()
+    ev_clean = store.record_feedback(
+        review_event_id="rev-q1",
+        prediction_id="pred-q1",
+        candidate_id="c1",
+        reviewer_id="clin-1",
+        decision="confirmed",
+        query_text="Tab Metformin 500 mg",
+        candidate_text="Metformin 500 mg Tablet",
+        reason_code="exact_match",
+        model_version="v1",
+        catalogue_version="cat-1",
+    )
+    store.review_feedback_approval(ev_clean.feedback_id, approval_status="approved", reviewer_id="gov-1", reason="ok")
+
+    ev_uncertain = store.record_feedback(
+        review_event_id="rev-q2",
+        prediction_id="pred-q2",
+        candidate_id="c2",
+        reviewer_id="clin-1",
+        decision="confirmed",
+        query_text="Caregiver brought Tab Metformin 500 mg @ward4",
+        candidate_text="Metformin 500 mg Tablet",
+        reason_code="exact_match",
+        model_version="v1",
+        catalogue_version="cat-1",
+    )
+    store.review_feedback_approval(ev_uncertain.feedback_id, approval_status="approved", reviewer_id="gov-1", reason="ok")
+
+    ds = store.export_governed_dataset(dataset_version="ds-quarantine", task_type="candidate_ranking")
+    assert ds.deidentification_method == "regex_scrub_with_uncertainty_quarantine_not_hipaa_certified"
+    assert ds.record_count == 1
+    assert ds.quarantined_count == 1
+    assert ds.quarantined_feedback_ids == [ev_uncertain.feedback_id]
+    assert ds.records[0]["deidentification_status"] == "verified_scrubbed"
+
+
+def test_live_postgresql_phase9_rls_and_cross_tenant_isolation() -> None:
+    from sqlalchemy import text
+    from sqlalchemy.exc import ProgrammingError
+    from app.core.config import get_settings
+
+    db_url = get_settings().database_url
+    if not db_url.startswith("postgresql"):
+        pytest.skip("PostgreSQL DATABASE_URL not configured")
+
+    eng = create_engine(db_url, pool_pre_ping=True)
+    phase9_tables = (
+        "evidence_sources",
+        "evidence_chunks",
+        "intelligence_feedback_events",
+        "intelligence_feedback_audits",
+        "intelligence_model_registry",
+        "intelligence_model_audits",
+    )
+
+    with eng.connect() as conn:
+        for tbl in phase9_tables:
+            row = conn.execute(
+                text(
+                    "SELECT c.relrowsecurity, c.relforcerowsecurity "
+                    "FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace "
+                    "WHERE n.nspname = 'public' AND c.relname = :tbl"
+                ),
+                {"tbl": tbl},
+            ).one()
+            assert row[0] is True and row[1] is True, f"RLS not enabled+forced on {tbl}"
+
+    org_a, org_b = str(uuid4()), str(uuid4())
+    user_a, user_b = str(uuid4()), str(uuid4())
+    fb_a, fb_b = str(uuid4()), str(uuid4())
+    aud_a = str(uuid4())
+
+    try:
+        with Session(eng) as admin:
+            for oid, slug in ((org_a, f"p9-a-{org_a[:8]}"), (org_b, f"p9-b-{org_b[:8]}")):
+                admin.add(OrganizationRow(id=oid, name="P9 RLS Clinic", slug=slug, status="active"))
+            admin.flush()
+            admin.execute(
+                text(
+                    "INSERT INTO public.intelligence_feedback_events "
+                    "(id, organization_id, review_event_id, prediction_id, reviewer_id, decision, query_text, reason_code, model_version, catalogue_version, reviewed_at, approval_status, validation_issues_json) "
+                    "VALUES (:id, :oid, :rev, :pred, :uid, 'confirmed', 'Metformin 500', 'ok', 'v1', 'c1', '2026-12-15T00:00:00Z', 'pending', '[]')"
+                ),
+                {"id": fb_a, "oid": org_a, "rev": "r-a", "pred": "p-a", "uid": user_a},
+            )
+            admin.execute(
+                text(
+                    "INSERT INTO public.intelligence_feedback_events "
+                    "(id, organization_id, review_event_id, prediction_id, reviewer_id, decision, query_text, reason_code, model_version, catalogue_version, reviewed_at, approval_status, validation_issues_json) "
+                    "VALUES (:id, :oid, :rev, :pred, :uid, 'confirmed', 'Amlodipine 5', 'ok', 'v1', 'c1', '2026-12-15T00:00:00Z', 'pending', '[]')"
+                ),
+                {"id": fb_b, "oid": org_b, "rev": "r-b", "pred": "p-b", "uid": user_b},
+            )
+            admin.execute(
+                text(
+                    "INSERT INTO public.intelligence_feedback_audits (id, feedback_id, organization_id, reviewer_id, decision, reason) "
+                    "VALUES (:id, :fid, :oid, :uid, 'approved', 'test')"
+                ),
+                {"id": aud_a, "fid": fb_a, "oid": org_a, "uid": user_a},
+            )
+            admin.commit()
+
+        probe_role = f"p9_rls_probe_{uuid4().hex[:8]}"
+        with eng.connect() as conn:
+            with conn.begin() as trans:
+                conn.execute(text(f"CREATE ROLE {probe_role} NOLOGIN NOBYPASSRLS"))
+                conn.execute(text(f"GRANT {probe_role} TO CURRENT_USER"))
+                conn.execute(text(f"GRANT USAGE ON SCHEMA public TO {probe_role}"))
+                conn.execute(
+                    text(
+                        f"GRANT SELECT, INSERT, UPDATE, DELETE ON public.intelligence_feedback_events, "
+                        f"public.intelligence_feedback_audits TO {probe_role}"
+                    )
+                )
+                conn.execute(text(f"SET LOCAL ROLE {probe_role}"))
+                conn.execute(
+                    text("SELECT set_config('app.user_id', :u, true), set_config('app.organization_id', :o, true)"),
+                    {"u": user_a, "o": org_a},
+                )
+                assert conn.execute(text("SELECT id FROM public.intelligence_feedback_events WHERE id = CAST(:id AS uuid)"), {"id": fb_a}).first() is not None
+                assert conn.execute(text("SELECT id FROM public.intelligence_feedback_events WHERE id = CAST(:id AS uuid)"), {"id": fb_b}).first() is None
+                assert conn.execute(text("SELECT id FROM public.intelligence_feedback_audits WHERE id = CAST(:id AS uuid)"), {"id": aud_a}).first() is not None
+
+                # Cross-tenant insert into Org B blocked by RLS
+                with pytest.raises(ProgrammingError):
+                    conn.execute(
+                        text(
+                            "INSERT INTO public.intelligence_feedback_events "
+                            "(id, organization_id, review_event_id, prediction_id, reviewer_id, decision, query_text, reason_code, model_version, catalogue_version, reviewed_at, approval_status, validation_issues_json) "
+                            "VALUES (:id, :oid, 'r-x', 'p-x', :uid, 'confirmed', 'X', 'ok', 'v1', 'c1', '2026-12-15T00:00:00Z', 'pending', '[]')"
+                        ),
+                        {"id": str(uuid4()), "oid": org_b, "uid": user_a},
+                    )
+                trans.rollback()
+    finally:
+        with Session(eng) as admin:
+            admin.execute(text("DELETE FROM public.intelligence_feedback_audits WHERE organization_id IN (CAST(:a AS uuid), CAST(:b AS uuid))"), {"a": org_a, "b": org_b})
+            admin.execute(text("DELETE FROM public.intelligence_feedback_events WHERE organization_id IN (CAST(:a AS uuid), CAST(:b AS uuid))"), {"a": org_a, "b": org_b})
+            admin.execute(text("DELETE FROM public.organizations WHERE id IN (CAST(:a AS uuid), CAST(:b AS uuid))"), {"a": org_a, "b": org_b})
+            admin.commit()
+        eng.dispose()

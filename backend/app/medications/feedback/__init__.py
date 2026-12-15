@@ -5,6 +5,7 @@ from .service import (
     FeedbackIntelligenceStore,
     FeedbackTaskType,
     GovernedTrainingDataset,
+    assess_deidentification_risk,
     scrub_free_text_pii,
 )
 
@@ -15,5 +16,6 @@ __all__ = [
     "FeedbackIntelligenceStore",
     "FeedbackTaskType",
     "GovernedTrainingDataset",
+    "assess_deidentification_risk",
     "scrub_free_text_pii",
 ]

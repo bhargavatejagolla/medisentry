@@ -382,6 +382,32 @@ class ModelGovernanceRegistry:
         self._activate_for_inference(restored)
         return restored
 
+    def resolve_active_deployed_model(self) -> ActiveDeployedModel | None:
+        """Resolve the currently deployed model from PostgreSQL/DB (authoritative across workers/restarts)."""
+        if self._db is not None:
+            row = self._db.execute(
+                select(ModelRegistryRow).where(ModelRegistryRow.status == "deployed")
+            ).scalar_one_or_none()
+            if row is None:
+                return None
+            entry = self._row_to_entry(row)
+            self._models[f"{entry.model_id}:{entry.version}"] = entry
+        elif self._deployed_key and self._deployed_key in self._models:
+            entry = self._models[self._deployed_key]
+        else:
+            return None
+
+        if not self.verify_artifact_integrity(entry.model_id, entry.version):
+            return None
+        return ActiveDeployedModel(
+            model_id=entry.model_id,
+            version=entry.version,
+            artifact_path=self._safe_artifact_path(entry.artifact_filename),
+            expected_sha256=entry.artifact_sha256,
+            expected_signature=entry.artifact_signature,
+            signing_key=self._signing_key,
+        )
+
     def list_models(self) -> list[ModelRegistryEntry]:
         return list(self._models.values())
 

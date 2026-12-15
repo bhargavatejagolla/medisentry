@@ -12,6 +12,9 @@ from sqlalchemy import (
     String,
     Text,
     UniqueConstraint,
+    text,
+    Text,
+    UniqueConstraint,
 )
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -133,6 +136,13 @@ class ModelRegistryRow(UUIDPrimaryKeyMixin, CreatedAtMixin, Base):
     __tablename__ = "intelligence_model_registry"
     __table_args__ = (
         UniqueConstraint("model_id", "version", name="uq_intel_model_registry_id_ver"),
+        Index(
+            "uq_intel_model_registry_one_deployed",
+            "status",
+            unique=True,
+            sqlite_where=text("status = 'deployed'"),
+            postgresql_where=text("status = 'deployed'"),
+        ),
         CheckConstraint(
             "status IN ('draft', 'trained', 'evaluated', 'pending_approval', 'approved', 'deployed', 'deprecated', 'rejected')",
             name="ck_intel_model_registry_status",

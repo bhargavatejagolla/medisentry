@@ -97,22 +97,16 @@ def rank_candidates_ml(
     query_ingredients: list[str] | None = None,
     catalogue_version: str | None = None,
     artifact_dir: Path = DEFAULT_ARTIFACT_DIR,
+    deployed_model: ActiveDeployedModel | None = None,
 ) -> tuple[list[RankedCandidateResult], AmbiguityStatus, str | None]:
     """Rank candidates with calibrated ML scores while enforcing hard contradiction & abstention guards."""
     if not candidates:
         return [], "no_candidate", "No matching catalogue candidates were retrieved."
 
     q_id, _abbrs, q_missing = extract_medication_entity(query_text, known_ingredients=query_ingredients)
-    active = _ACTIVE_DEPLOYED_MODEL
+    active = deployed_model if deployed_model is not None else _ACTIVE_DEPLOYED_MODEL
     bundle: dict[str, Any] | None = None
-    if active is not None and artifact_dir == DEFAULT_ARTIFACT_DIR:
-        bundle = verify_and_load_signed_bundle(
-            active.artifact_path,
-            expected_sha256=active.expected_sha256,
-            expected_signature=active.expected_signature,
-            signing_key=active.signing_key,
-        )
-    elif active is not None and active.artifact_path.parent.resolve() == artifact_dir.resolve():
+    if active is not None and (deployed_model is not None or artifact_dir == DEFAULT_ARTIFACT_DIR or active.artifact_path.parent.resolve() == artifact_dir.resolve()):
         bundle = verify_and_load_signed_bundle(
             active.artifact_path,
             expected_sha256=active.expected_sha256,
