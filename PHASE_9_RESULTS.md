@@ -22,7 +22,7 @@
 
 ## 2. Final Verification Results
 
-- **Backend Pytest (`backend\.venv\Scripts\python.exe -m pytest -q`)**: **185 passed, 1 skipped** *(1 skipped: `test_postgres_rls.py`, which requires separate `RLS_TEST_ADMIN_DATABASE_URL` and `RLS_TEST_APP_DATABASE_URL` credentials; `test_8_9_1_live_supabase_cross_tenant_rls_behavior` ran and passed against live Supabase).*
+- **Backend Pytest (`backend\.venv\Scripts\python.exe -m pytest -q`)**: **187 passed, 1 skipped** *(1 skipped: `test_postgres_rls.py`, which requires separate `RLS_TEST_ADMIN_DATABASE_URL` and `RLS_TEST_APP_DATABASE_URL` credentials; `test_8_9_1_live_supabase_cross_tenant_rls_behavior` and `test_phase9_verification.py` ran and passed against live Supabase).*
 - **Backend Strict Typecheck (`mypy --config-file pyproject.toml app`)**: **Success: no issues found in 179 source files**.
 - **Frontend Typecheck & Production Build (`npx tsc --noEmit; npm run build`)**: **Passed** (Next.js 16.5.1, 11/11 routes).
 - **HC-04 Isolation (`backend/app/h4/`)**: **Untouched** (`804b11b`, clean `git status`).

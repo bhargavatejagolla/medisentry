@@ -149,7 +149,26 @@ def analyze_patient_medication_burden(
             )
 
     # 3. Graph-backed therapeutic class duplication & Beers screening (only when graph edges exist)
-    if graph_store is not None and graph_store.get_active_snapshot() is not None:
+    active_snap = graph_store.get_active_snapshot() if graph_store is not None else None
+    graph_available = active_snap is not None and len(active_snap.edges) > 0
+    if not graph_available:
+        missing_patient_ctx.append("graph_catalogue_unavailable")
+        if active_meds:
+            indicators.append(
+                BurdenIndicator(
+                    indicator_id="burden-graph-unavailable",
+                    category="missing_history",
+                    title="Knowledge graph / catalogue unavailable for class & Beers screening",
+                    involved_medications=[m.original_name for m in active_meds],
+                    reason="No published catalogue graph edges are available; therapeutic class duplication and Beers screening could not be evaluated (absence of findings does not imply safety).",
+                    source_records=[m.id for m in active_meds],
+                    patient_context_used=patient_ctx_used,
+                    missing_context=missing_patient_ctx,
+                    criteria_version=BURDEN_ENGINE_VERSION,
+                    review_status="needs_clinician_review",
+                )
+            )
+    elif graph_store is not None:
         cls_to_meds: dict[str, list[PatientMedicationRow]] = defaultdict(list)
         for m in active_meds:
             q_term = (m.normalized_name or m.original_name).lower()

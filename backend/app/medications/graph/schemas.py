@@ -60,8 +60,8 @@ class GraphEdge(BaseModel):
     source_name: str
     source_location: str
     source_version: str
-    publication_date: str
-    review_date: str
+    publication_date: str | None = None
+    review_date: str | None = None
     jurisdiction: str = "India"
     evidence_type: str
     applicability: str = "general"

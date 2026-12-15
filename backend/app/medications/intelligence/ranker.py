@@ -10,7 +10,7 @@ import numpy as np
 from app.medications.entities import extract_medication_entity
 from app.medications.shared_contracts import MedicationIdentity, RankedCandidateResult
 
-from .features import extract_pair_features
+from .features import FEATURE_VERSION, extract_pair_features
 from .trainer import DEFAULT_ARTIFACT_DIR, MODEL_ARTIFACT_VERSION, _heuristic_score
 
 AmbiguityStatus = Literal[
@@ -27,9 +27,14 @@ def _load_model_bundle(artifact_path_str: str) -> dict[str, Any] | None:
     p = Path(artifact_path_str)
     if not p.exists():
         return None
-    with p.open("rb") as f:
-        data = pickle.load(f)
-    return data if isinstance(data, dict) else None
+    try:
+        with p.open("rb") as f:
+            data = pickle.load(f)
+    except Exception:
+        return None
+    if not isinstance(data, dict) or data.get("feature_version") != FEATURE_VERSION:
+        return None
+    return data
 
 
 def rank_candidates_ml(

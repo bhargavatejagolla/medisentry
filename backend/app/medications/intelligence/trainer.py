@@ -158,9 +158,10 @@ def train_and_evaluate_rankers(artifact_dir: Path = DEFAULT_ARTIFACT_DIR) -> dic
             "logistic_regression_platt": lr_metrics,
             "lightgbm_isotonic": lgbm_metrics,
         },
-        "approval_status": "approved_for_decision_support",
+        "approval_status": "pending_governance_review",
         "limitations": [
             "Trained on curated non-PHI synthetic/catalogue pairs (med-rank-v1), not live clinical EHR labels.",
+            "Calibrated scores are not independent clinical probabilities without larger held-out validation.",
             "Hard attribute contradictions always override model scores.",
         ],
     }

@@ -34,7 +34,10 @@ def validate_graph_edge(edge: GraphEdge, nodes: dict[str, GraphNode], *, today_i
 
 
 class MedicationKnowledgeGraphStore:
-    """Versioned, provenance-aware PostgreSQL-backed medication graph projection with rollback."""
+    """In-memory versioned graph projection built on demand from PostgreSQL catalogue tables.
+
+    Note: Snapshots are held in process memory (not persisted to dedicated PostgreSQL graph tables).
+    """
 
     def __init__(self) -> None:
         self._snapshots: dict[str, GraphSnapshot] = {}
@@ -132,8 +135,8 @@ class MedicationKnowledgeGraphStore:
                         source_name="MediSentry Medication Catalogue",
                         source_location=f"medication_ingredients/{ing.id}",
                         source_version=graph_version,
-                        publication_date="2026-01-15",
-                        review_date="2026-12-01",
+                        publication_date=ing.created_at.date().isoformat() if ing.created_at else None,
+                        review_date=None,
                         evidence_type="catalogue_classification",
                         limitations="Shared therapeutic class is not proof of clinical drug interaction.",
                     )
@@ -162,8 +165,8 @@ class MedicationKnowledgeGraphStore:
                         source_name="MediSentry Medication Catalogue",
                         source_location=f"medication_concepts/{c.id}",
                         source_version=graph_version,
-                        publication_date="2026-01-15",
-                        review_date="2026-12-01",
+                        publication_date=c.created_at.date().isoformat() if c.created_at else None,
+                        review_date=None,
                         evidence_type="catalogue_attribute",
                     )
                 )
@@ -183,8 +186,8 @@ class MedicationKnowledgeGraphStore:
                         source_name="MediSentry Medication Catalogue",
                         source_location=f"medication_concept_ingredients/{lk.concept_id}/{lk.ingredient_id}",
                         source_version=graph_version,
-                        publication_date="2026-01-15",
-                        review_date="2026-12-01",
+                        publication_date=None,
+                        review_date=None,
                         evidence_type="catalogue_composition",
                     )
                 )
@@ -209,8 +212,8 @@ class MedicationKnowledgeGraphStore:
                         source_name="MediSentry Medication Catalogue",
                         source_location=f"medication_products/{p.id}",
                         source_version=graph_version,
-                        publication_date="2026-01-15",
-                        review_date="2026-12-01",
+                        publication_date=p.created_at.date().isoformat() if p.created_at else None,
+                        review_date=None,
                         evidence_type="catalogue_product_mapping",
                     )
                 )

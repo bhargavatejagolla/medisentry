@@ -143,6 +143,116 @@ def build_med_rank_v1_dataset() -> list[CandidatePairExample]:
                 ("lookalike", "Tramadol 50 mg Tablet oral", ("tramadol",)),
             ],
         ),
+        (
+            "losartan",
+            ("losartan",),
+            ["Tab Losartan 50 mg PO", "Losartn 50 mg Tablet oral", "Losar 50 mg Tab"],
+            "Losartan 50 mg Tablet oral",
+            [
+                ("hard_neg_strength", "Losartan 25 mg Tablet oral", ("losartan",)),
+                ("hard_neg_combo", "Losartan 50 mg + Hydrochlorothiazide 12.5 mg Tablet oral", ("losartan", "hydrochlorothiazide")),
+                ("lookalike", "Valsartan 80 mg Tablet oral", ("valsartan",)),
+            ],
+        ),
+        (
+            "clopidogrel",
+            ("clopidogrel",),
+            ["Tab Clopidogrel 75 mg PO", "Clopidogrl 75 mg Tablet oral", "Clopilet 75 mg Tab"],
+            "Clopidogrel 75 mg Tablet oral",
+            [
+                ("hard_neg_strength", "Clopidogrel 300 mg Tablet oral", ("clopidogrel",)),
+                ("hard_neg_combo", "Clopidogrel 75 mg + Aspirin 75 mg Tablet oral", ("clopidogrel", "aspirin")),
+                ("lookalike", "Prasugrel 10 mg Tablet oral", ("prasugrel",)),
+            ],
+        ),
+        (
+            "pantoprazole",
+            ("pantoprazole",),
+            ["Tab Pantoprazole 40 mg PO", "Pantoprazol 40 mg DR Tablet oral", "Pan 40 mg Tab"],
+            "Pantoprazole 40 mg Tablet oral",
+            [
+                ("hard_neg_strength", "Pantoprazole 20 mg Tablet oral", ("pantoprazole",)),
+                ("hard_neg_form", "Pantoprazole 40 mg Injection intravenous", ("pantoprazole",)),
+                ("lookalike", "Rabeprazole 20 mg Tablet oral", ("rabeprazole",)),
+            ],
+        ),
+        (
+            "azithromycin",
+            ("azithromycin",),
+            ["Tab Azithromycin 500 mg PO", "Azithromycyn 500 mg Tablet oral", "Azee 500 mg Tab"],
+            "Azithromycin 500 mg Tablet oral",
+            [
+                ("hard_neg_strength", "Azithromycin 250 mg Tablet oral", ("azithromycin",)),
+                ("hard_neg_form", "Azithromycin 200 mg/5 ml Suspension oral", ("azithromycin",)),
+                ("lookalike", "Erythromycin 500 mg Tablet oral", ("erythromycin",)),
+            ],
+        ),
+        (
+            "glimepiride",
+            ("glimepiride",),
+            ["Tab Glimepiride 2 mg PO", "Glimeprid 2 mg Tablet oral", "Amaryl 2 mg Tab"],
+            "Glimepiride 2 mg Tablet oral",
+            [
+                ("hard_neg_strength", "Glimepiride 1 mg Tablet oral", ("glimepiride",)),
+                ("hard_neg_combo", "Glimepiride 2 mg + Metformin 500 mg Tablet oral", ("glimepiride", "metformin")),
+                ("lookalike", "Glipizide 5 mg Tablet oral", ("glipizide",)),
+            ],
+        ),
+        (
+            "ramipril",
+            ("ramipril",),
+            ["Cap Ramipril 5 mg PO", "Ramiprl 5 mg Capsule oral", "Cardace 5 mg Cap"],
+            "Ramipril 5 mg Capsule oral",
+            [
+                ("hard_neg_strength", "Ramipril 2.5 mg Capsule oral", ("ramipril",)),
+                ("hard_neg_strength", "Ramipril 10 mg Capsule oral", ("ramipril",)),
+                ("lookalike", "Enalapril 5 mg Tablet oral", ("enalapril",)),
+            ],
+        ),
+        (
+            "rosuvastatin",
+            ("rosuvastatin",),
+            ["Tab Rosuvastatin 10 mg PO", "Rosuvastatn 10 mg Tablet oral", "Rosuvas 10 mg Tab"],
+            "Rosuvastatin 10 mg Tablet oral",
+            [
+                ("hard_neg_strength", "Rosuvastatin 20 mg Tablet oral", ("rosuvastatin",)),
+                ("hard_neg_combo", "Rosuvastatin 10 mg + Aspirin 75 mg Capsule oral", ("rosuvastatin", "aspirin")),
+                ("lookalike", "Simvastatin 20 mg Tablet oral", ("simvastatin",)),
+            ],
+        ),
+        (
+            "bisoprolol",
+            ("bisoprolol",),
+            ["Tab Bisoprolol 5 mg PO", "Bisoprol 5 mg Tablet oral", "Concor 5 mg Tab"],
+            "Bisoprolol 5 mg Tablet oral",
+            [
+                ("hard_neg_strength", "Bisoprolol 2.5 mg Tablet oral", ("bisoprolol",)),
+                ("hard_neg_strength", "Bisoprolol 10 mg Tablet oral", ("bisoprolol",)),
+                ("lookalike", "Nebivolol 5 mg Tablet oral", ("nebivolol",)),
+            ],
+        ),
+        (
+            "cefixime",
+            ("cefixime",),
+            ["Tab Cefixime 200 mg PO", "Cefixim 200 mg Tablet oral", "Taxim-O 200 mg Tab"],
+            "Cefixime 200 mg Tablet oral",
+            [
+                ("hard_neg_strength", "Cefixime 100 mg Tablet oral", ("cefixime",)),
+                ("hard_neg_form", "Cefixime 100 mg/5 ml Suspension oral", ("cefixime",)),
+                ("lookalike", "Cefuroxime 250 mg Tablet oral", ("cefuroxime",)),
+            ],
+        ),
+        (
+            "ibuprofen",
+            ("ibuprofen",),
+            ["Tab Ibuprofen 400 mg PO", "Ibuprofn 400 mg Tablet oral", "Brufen 400 mg Tab"],
+            "Ibuprofen 400 mg Tablet oral",
+            [
+                ("hard_neg_strength", "Ibuprofen 200 mg Tablet oral", ("ibuprofen",)),
+                ("hard_neg_form", "Ibuprofen 100 mg/5 ml Syrup oral", ("ibuprofen",)),
+                ("lookalike", "Naproxen 500 mg Tablet oral", ("naproxen",)),
+            ],
+        ),
     ]
 
     examples: list[CandidatePairExample] = []
