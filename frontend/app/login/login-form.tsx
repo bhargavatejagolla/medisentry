@@ -28,6 +28,7 @@ import {
 import { createClient } from "@/lib/supabase/client";
 import { recordAuthEvent } from "@/lib/audit";
 import { ParticleBackground } from "@/components/landing/particle-background";
+import BorderGlow from "@/components/ui/border-glow";
 
 const ClinicalIdentityChamber = dynamic(
   () => import("@/components/auth/clinical-identity-chamber").then((mod) => mod.ClinicalIdentityChamber),
@@ -250,7 +251,20 @@ export function LoginForm({ portal }: { portal?: string }) {
         </motion.section>
 
         {/* Right: Luminous Iridescent Dual-Portal Sliding Auth Card */}
-        <section className="rounded-3xl border border-[#22C7C0]/45 bg-gradient-to-b from-[#0D2632]/72 via-[#081924]/84 to-[#06131C]/92 p-6 shadow-[0_0_54px_rgba(34,199,192,0.14),0_26px_64px_rgba(0,0,0,0.6),inset_0_1px_0_rgba(232,244,245,0.2)] backdrop-blur-2xl sm:p-8">
+        <BorderGlow
+          edgeSensitivity={28}
+          glowColor="184 78 65"
+          backgroundColor="#071923"
+          borderRadius={24}
+          glowRadius={36}
+          glowIntensity={0.85}
+          coneSpread={26}
+          animated
+          colors={["#22C7C0", "#69D9F0", "#A99BFF"]}
+          fillOpacity={0.35}
+          className="backdrop-blur-2xl"
+        >
+        <section className="p-6 sm:p-8">
           <div className="mb-5 flex items-center justify-between gap-2">
             <Link
               href="/welcome"
@@ -665,6 +679,7 @@ export function LoginForm({ portal }: { portal?: string }) {
             </span>
           </div>
         </section>
+        </BorderGlow>
       </div>
     </main>
   );
