@@ -72,18 +72,17 @@ const FRESNEL_FRAGMENT = /* glsl */ `
     float ndotv = abs(dot(n, v));
     float fresnel = pow(1.0 - ndotv, uRimPower);
 
-    // Smooth volumetric core shading + gentle upward bioluminescence wave (no harsh stripes)
-    float core = pow(ndotv, 1.4) * 0.12;
-    float wave = smoothstep(0.0, 0.45, 0.45 - abs(fract(vWorldPos.y * 0.28 - uTime * 0.12) - 0.5)) * 0.22;
+    // Crisp volumetric Fresnel rim + subtle upward telemetry wave (zero center haze)
+    float wave = smoothstep(0.0, 0.38, 0.38 - abs(fract(vWorldPos.y * 0.28 - uTime * 0.12) - 0.5)) * 0.16;
 
     // Dissolve cleanly into the holographic pedestal rings below y = -0.58
     float bottomMask = mix(1.0, smoothstep(-1.06, -0.54, vWorldPos.y), uBottomFade);
     if (bottomMask < 0.01) discard;
 
-    vec3 col = mix(uColor, uAccent, fresnel * 0.55 + wave);
-    float alpha = clamp(fresnel * 0.92 + core + wave * 0.35, 0.0, 0.92) * uOpacity * bottomMask;
+    vec3 col = mix(uColor, uAccent, fresnel * 0.58 + wave);
+    float alpha = clamp(fresnel * 0.94 + wave * 0.28, 0.0, 0.94) * uOpacity * bottomMask;
 
-    gl_FragColor = vec4(col * (0.85 + fresnel * 0.72 + wave * 0.6 + uPulse * 0.48), alpha);
+    gl_FragColor = vec4(col * (0.78 + fresnel * 0.72 + wave * 0.4 + uPulse * 0.32), alpha);
   }
 `;
 
@@ -301,9 +300,9 @@ export function HoloScene({ className = "" }: { className?: string }) {
       composer.addPass(new RenderPass(scene, camera));
       const bloomPass = new UnrealBloomPass(
         new THREE.Vector2(width, height),
-        0.36,
-        0.45,
-        0.62,
+        0.2,
+        0.32,
+        0.78,
       );
       composer.addPass(bloomPass);
       composer.addPass(new OutputPass());
@@ -311,12 +310,11 @@ export function HoloScene({ className = "" }: { className?: string }) {
       const stageGroup = new THREE.Group();
       scene.add(stageGroup);
 
-      // System-specific Fresnel holographic shaders
-      // Balanced rim power & opacity: luminous cyan silhouette with clear internal organ contrast
-      const bodyMat = createFresnelMaterial(0x22c7c0, 0x69d9f0, 3.4, 0.56, 1.0);
-      const lungMat = createFresnelMaterial(0x45c4e6, 0x9b8cff, 1.9, 0.64, 1.0);
-      const heartMat = createFresnelMaterial(0xf16d83, 0xa99bff, 1.5, 0.86, 0.0);
-      const renalMat = createFresnelMaterial(0xf5b94c, 0xf16d83, 1.65, 0.78, 0.0);
+      // System-specific Fresnel holographic shaders tuned for razor-sharp anatomical clarity
+      const bodyMat = createFresnelMaterial(0x22c7c0, 0x69d9f0, 4.1, 0.46, 1.0);
+      const lungMat = createFresnelMaterial(0x45c4e6, 0x9b8cff, 2.1, 0.68, 1.0);
+      const heartMat = createFresnelMaterial(0xf16d83, 0xa99bff, 1.85, 0.78, 0.0);
+      const renalMat = createFresnelMaterial(0xf5b94c, 0xf16d83, 1.85, 0.82, 0.0);
       disposables.push(bodyMat, lungMat, heartMat, renalMat);
 
       const systemMaterials: Record<TargetSystem, THREE.ShaderMaterial> = {

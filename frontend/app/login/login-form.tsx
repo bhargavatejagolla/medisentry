@@ -27,8 +27,8 @@ import {
 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { recordAuthEvent } from "@/lib/audit";
-import { ParticleBackground } from "@/components/landing/particle-background";
 import BorderGlow from "@/components/ui/border-glow";
+import CursorGrid from "@/components/ui/cursor-grid";
 
 const ClinicalIdentityChamber = dynamic(
   () => import("@/components/auth/clinical-identity-chamber").then((mod) => mod.ClinicalIdentityChamber),
@@ -163,7 +163,26 @@ export function LoginForm({ portal }: { portal?: string }) {
 
   return (
     <main className="relative flex min-h-screen items-center justify-center overflow-x-clip bg-[#06131C] px-4 py-4 text-[#E8F4F5] sm:px-6 lg:h-screen lg:overflow-hidden lg:px-10">
-      <ParticleBackground />
+      <div aria-hidden="true" className="pointer-events-none fixed inset-0 z-0">
+        <CursorGrid
+          cellSize={60}
+          color="#22C7C0"
+          gridColor="#69D9F0"
+          highlight="area"
+          gridStyle="lines"
+          radius={150}
+          holdTime={360}
+          fadeDuration={700}
+          maxOpacity={0.48}
+          fillOpacity={0.035}
+          gridOpacity={0.055}
+          spotlight={0.45}
+          ambient={0.1}
+          edgeFade={0.24}
+          clickPulse
+          dpr={1.5}
+        />
+      </div>
       <div
         aria-hidden="true"
         className="pointer-events-none fixed -left-40 -top-40 h-[520px] w-[520px] rounded-full bg-[#22C7C0]/14 blur-[150px]"

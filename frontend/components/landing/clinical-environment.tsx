@@ -36,7 +36,7 @@ export function ClinicalEnvironment({
     let width = (canvas.width = window.innerWidth);
     let height = (canvas.height = window.innerHeight);
 
-    const count = width < 768 ? 16 : 34;
+    const count = width < 768 ? 18 : 44;
     const particles: MicroParticle[] = Array.from({ length: count }, () => {
       const depth = 0.4 + Math.random() * 0.6;
       return {
@@ -74,18 +74,18 @@ export function ClinicalEnvironment({
         }
         ctx.beginPath();
         ctx.arc(a.x, a.y, a.r, 0, Math.PI * 2);
-        ctx.fillStyle = `rgba(105, 217, 240, ${(0.14 + a.depth * 0.18) * alphaScale})`;
+        ctx.fillStyle = `rgba(105, 217, 240, ${(0.22 + a.depth * 0.24) * alphaScale})`;
         ctx.fill();
 
         for (let j = i + 1; j < particles.length; j += 1) {
           const b = particles[j]!;
           const dist = Math.hypot(a.x - b.x, a.y - b.y);
-          if (dist < 140) {
+          if (dist < 165) {
             ctx.beginPath();
             ctx.moveTo(a.x, a.y);
             ctx.lineTo(b.x, b.y);
-            ctx.strokeStyle = `rgba(34, 199, 192, ${(1 - dist / 140) * 0.1 * alphaScale})`;
-            ctx.lineWidth = 0.7;
+            ctx.strokeStyle = `rgba(34, 199, 192, ${(1 - dist / 165) * 0.18 * alphaScale})`;
+            ctx.lineWidth = 0.85;
             ctx.stroke();
           }
         }

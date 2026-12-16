@@ -3,7 +3,6 @@
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { ArrowRight, Cpu, Database, Lock, ShieldCheck } from "lucide-react";
-import CursorGrid from "@/components/ui/cursor-grid";
 import GradientText from "@/components/ui/gradient-text";
 import { Reveal, SectionHeader } from "./motion-primitives";
 
@@ -43,28 +42,7 @@ const TECH_STACK = [
 export function GovernanceAndFinalSections({ isAuthenticated }: { isAuthenticated: boolean }) {
   return (
     <>
-      <section id="governance" className="relative z-10 overflow-hidden border-t border-[#123C46]/40 py-20">
-        {/* Scoped CursorGrid only in Governance & Engineering (no 3D models here) */}
-        <div aria-hidden="true" className="pointer-events-none absolute inset-0 -z-10 opacity-70">
-          <CursorGrid
-            cellSize={56}
-            color="#22C7C0"
-            gridColor="#69D9F0"
-            highlight="area"
-            gridStyle="crosses"
-            radius={140}
-            holdTime={300}
-            fadeDuration={650}
-            maxOpacity={0.38}
-            fillOpacity={0.03}
-            gridOpacity={0.055}
-            spotlight={0.4}
-            ambient={0.08}
-            edgeFade={0.28}
-            clickPulse={false}
-            dpr={1.5}
-          />
-        </div>
+      <section id="governance" className="relative z-10 border-t border-[#123C46]/40 py-20">
         <div className="mx-auto max-w-7xl px-5 sm:px-8">
           <div className="flex flex-wrap items-end justify-between gap-4">
             <SectionHeader

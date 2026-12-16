@@ -164,23 +164,40 @@ export function HeroSection({
             CLINICAL MEDICATION INTELLIGENCE PLATFORM
           </motion.div>
 
-          <motion.h1
-            initial={{ opacity: 0, y: 18 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.65, delay: 0.18, ease: [0.22, 1, 0.36, 1] }}
-            className="font-display mt-5 text-4xl font-bold leading-[1.06] tracking-tight text-[#E8F4F5] sm:text-5xl lg:text-[3.35rem]"
-          >
-            From fragmented prescriptions to{" "}
-            <GradientText
-              colors={["#22C7C0", "#69D9F0", "#A99BFF"]}
-              animationSpeed={7}
-              variant="flow"
-              glow={0.32}
-              followPointer
+          <h1 className="font-display mt-5 text-4xl font-bold leading-[1.06] tracking-tight text-[#E8F4F5] sm:text-5xl lg:text-[3.35rem]">
+            <motion.span
+              initial={{ opacity: 0, y: 18, filter: "blur(6px)" }}
+              animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
+              transition={{ duration: 0.55, delay: 0.14, ease: [0.22, 1, 0.36, 1] }}
+              className="block"
             >
-              confident clinical decisions.
-            </GradientText>
-          </motion.h1>
+              From fragmented
+            </motion.span>
+            <motion.span
+              initial={{ opacity: 0, y: 18, filter: "blur(6px)" }}
+              animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
+              transition={{ duration: 0.55, delay: 0.24, ease: [0.22, 1, 0.36, 1] }}
+              className="block"
+            >
+              prescriptions to
+            </motion.span>
+            <motion.span
+              initial={{ opacity: 0, y: 18, filter: "blur(6px)" }}
+              animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
+              transition={{ duration: 0.6, delay: 0.34, ease: [0.22, 1, 0.36, 1] }}
+              className="block"
+            >
+              <GradientText
+                colors={["#22C7C0", "#69D9F0", "#A99BFF"]}
+                animationSpeed={7}
+                variant="flow"
+                glow={0.32}
+                followPointer
+              >
+                confident clinical decisions.
+              </GradientText>
+            </motion.span>
+          </h1>
 
           <motion.p
             initial={{ opacity: 0, y: 14 }}
