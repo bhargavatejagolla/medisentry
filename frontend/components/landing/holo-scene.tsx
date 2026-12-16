@@ -2,10 +2,6 @@
 
 import { useEffect, useRef, useState } from "react";
 import * as THREE from "three";
-import { EffectComposer } from "three/examples/jsm/postprocessing/EffectComposer.js";
-import { OutputPass } from "three/examples/jsm/postprocessing/OutputPass.js";
-import { RenderPass } from "three/examples/jsm/postprocessing/RenderPass.js";
-import { UnrealBloomPass } from "three/examples/jsm/postprocessing/UnrealBloomPass.js";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 
 type TargetSystem = "integumentary" | "respiratory" | "cardiac" | "urinary";
@@ -264,7 +260,6 @@ export function HoloScene({ className = "" }: { className?: string }) {
       window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
     let renderer: THREE.WebGLRenderer | null = null;
-    let composer: EffectComposer | null = null;
     let rafId = 0;
     let isVisible = true;
     let disposed = false;
@@ -291,23 +286,6 @@ export function HoloScene({ className = "" }: { className?: string }) {
       const scene = new THREE.Scene();
       const camera = new THREE.PerspectiveCamera(38, width / height, 0.1, 40);
       camera.position.set(0, 0.16, 4.75);
-
-      const renderTarget = new THREE.WebGLRenderTarget(width, height, {
-        type: THREE.HalfFloatType,
-        samples: 4,
-      });
-      disposables.push(renderTarget);
-
-      composer = new EffectComposer(renderer, renderTarget);
-      composer.addPass(new RenderPass(scene, camera));
-      const bloomPass = new UnrealBloomPass(
-        new THREE.Vector2(width, height),
-        0.14,
-        0.3,
-        0.8,
-      );
-      composer.addPass(bloomPass);
-      composer.addPass(new OutputPass());
 
       const stageGroup = new THREE.Group();
       scene.add(stageGroup);
@@ -686,14 +664,12 @@ export function HoloScene({ className = "" }: { className?: string }) {
 
       const resizeObserver = new ResizeObserver((entries) => {
         const entry = entries[0];
-        if (!entry || !renderer || !composer) return;
+        if (!entry || !renderer) return;
         const w = Math.max(entry.contentRect.width, 280);
         const h = Math.max(entry.contentRect.height, 320);
         camera.aspect = w / h;
         camera.updateProjectionMatrix();
         renderer.setSize(w, h);
-        composer.setSize(w, h);
-        bloomPass.resolution.set(w, h);
       });
       resizeObserver.observe(container);
 
@@ -710,7 +686,7 @@ export function HoloScene({ className = "" }: { className?: string }) {
 
       const renderFrame = () => {
         rafId = requestAnimationFrame(renderFrame);
-        if (!isVisible || document.hidden || !composer) return;
+        if (!isVisible || document.hidden || !renderer) return;
 
         const t = performance.now() * 0.001 - startTime;
         bodyMat.uniforms.uTime.value = t;
@@ -758,11 +734,11 @@ export function HoloScene({ className = "" }: { className?: string }) {
           }
         }
 
-        composer.render();
+        renderer.render(scene, camera);
       };
 
       if (prefersReduced) {
-        composer.render();
+        renderer.render(scene, camera);
       } else {
         rafId = requestAnimationFrame(renderFrame);
       }
@@ -779,7 +755,6 @@ export function HoloScene({ className = "" }: { className?: string }) {
         for (const d of disposables) {
           d.dispose();
         }
-        composer?.dispose();
         if (renderer) {
           renderer.dispose();
           renderer.domElement.remove();
