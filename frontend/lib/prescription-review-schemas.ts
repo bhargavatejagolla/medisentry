@@ -27,6 +27,15 @@ export const PrescriptionJobSchema = z.object({
   updated_at: z.string().nullable().optional(),
 });
 
+export const OrganizationPrescriptionJobSchema = PrescriptionJobSchema.extend({
+  patient_display_name: z.string(),
+  filename: z.string(),
+  prescriber_name: z.string().nullable().optional(),
+  prescriber_specialty: z.string().nullable().optional(),
+  facility_name: z.string().nullable().optional(),
+  prescription_date: z.string().nullable().optional(),
+});
+
 export const PrescriptionPageSchema = z.object({
   id: z.string(),
   page_number: z.number(),

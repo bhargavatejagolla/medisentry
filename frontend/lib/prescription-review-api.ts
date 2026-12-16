@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { apiRequest } from "./api";
 import {
+  OrganizationPrescriptionJobSchema,
   PrescriptionExplanationOutputSchema,
   PrescriptionJobSchema,
   PrescriptionReviewWorkspaceSchema,
@@ -22,6 +23,12 @@ export const prescriptionReviewApi = {
       `/patients/${patientId}/prescription-jobs${documentId ? `?document_id=${encodeURIComponent(documentId)}` : ""}`,
       z.array(PrescriptionJobSchema)
     ),
+
+  listOrganizationJobs: (statusFilter?: string, limit = 50) => {
+    const params = new URLSearchParams({ limit: String(limit) });
+    if (statusFilter) params.set("status", statusFilter);
+    return apiRequest(`/prescription-jobs?${params.toString()}`, z.array(OrganizationPrescriptionJobSchema));
+  },
 
   getReviewWorkspace: (patientId: string, jobId: string) =>
     apiRequest(

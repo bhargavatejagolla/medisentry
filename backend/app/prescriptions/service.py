@@ -11,11 +11,12 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from ..audit.service import record_event
-from ..authorization.patient_access import require_patient_access
+from ..authorization.patient_access import patient_access_exists, require_patient_access
 from ..authorization.permissions import AuthorizationContext, bind_rls_context
 from ..core.config import get_settings
 from ..db.models import (
     PatientDocumentRow,
+    PatientRow,
     PrescriptionExtractionRow,
     PrescriptionMedicationDraftRow,
     PrescriptionPageRow,
@@ -187,6 +188,43 @@ def list_patient_prescription_jobs(
         stmt = stmt.where(PrescriptionProcessingJobRow.document_id == document_id)
     rows = db.scalars(stmt.order_by(PrescriptionProcessingJobRow.created_at.desc())).all()
     return [serialize_job(row) for row in rows]
+
+
+def list_organization_prescription_jobs(
+    db: Session,
+    context: AuthorizationContext,
+    *,
+    status_filter: str | None = None,
+    limit: int = 50,
+) -> list[dict[str, Any]]:
+    bind_rls_context(db, context, "document.read")
+    stmt = (
+        select(PrescriptionProcessingJobRow, PatientRow, PatientDocumentRow)
+        .join(PatientRow, PatientRow.id == PrescriptionProcessingJobRow.patient_id)
+        .join(PatientDocumentRow, PatientDocumentRow.id == PrescriptionProcessingJobRow.document_id)
+        .where(
+            PrescriptionProcessingJobRow.organization_id == str(context.organization_id),
+            PatientRow.archived_at.is_(None),
+            PatientDocumentRow.status == "active",
+            patient_access_exists(context, PatientRow.id, "read"),
+        )
+        .order_by(PrescriptionProcessingJobRow.created_at.desc())
+        .limit(max(1, min(limit, 100)))
+    )
+    if status_filter:
+        stmt = stmt.where(PrescriptionProcessingJobRow.status == status_filter)
+    rows = db.execute(stmt).all()
+    items: list[dict[str, Any]] = []
+    for job, pat, doc in rows:
+        payload = serialize_job(job)
+        payload["patient_display_name"] = pat.display_name
+        payload["filename"] = doc.original_filename
+        payload["prescriber_name"] = doc.prescriber_name
+        payload["prescriber_specialty"] = doc.prescriber_specialty
+        payload["facility_name"] = doc.facility_name
+        payload["prescription_date"] = doc.prescription_date
+        items.append(payload)
+    return items
 
 
 def _safe_json_loads(raw: str | None) -> Any:

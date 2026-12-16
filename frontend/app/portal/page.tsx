@@ -1,8 +1,8 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { z } from "zod";
-import { FileText, MessageSquarePlus, Pill, ShieldCheck } from "lucide-react";
+import { FileText, MessageSquarePlus, Pill, ShieldCheck, UploadCloud } from "lucide-react";
 import { ApiError, apiRequest } from "@/lib/api";
 import { ErrorPanel } from "@/components/feedback/error-panel";
 
@@ -38,6 +38,11 @@ const PortalRecordSchema = z.object({
       id: z.string(),
       filename: z.string(),
       uploaded_at: z.string().nullable().optional(),
+      prescriber_name: z.string().nullable().optional(),
+      prescriber_specialty: z.string().nullable().optional(),
+      facility_name: z.string().nullable().optional(),
+      prescription_date: z.string().nullable().optional(),
+      job_id: z.string().nullable().optional(),
       processing_status: z.string(),
     })
   ),
@@ -64,6 +69,13 @@ export default function PatientPortalPage() {
   const [medName, setMedName] = useState("");
   const [correctionMsg, setCorrectionMsg] = useState("");
   const [submitStatus, setSubmitStatus] = useState<string | null>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const [rxPrescriber, setRxPrescriber] = useState("");
+  const [rxSpecialty, setRxSpecialty] = useState("");
+  const [rxFacility, setRxFacility] = useState("");
+  const [rxDate, setRxDate] = useState("");
+  const [uploadingRx, setUploadingRx] = useState(false);
+  const [uploadMsg, setUploadMsg] = useState<string | null>(null);
 
   const loadPortal = useCallback(async () => {
     setLoading(true);
@@ -90,6 +102,43 @@ export default function PatientPortalPage() {
   useEffect(() => {
     void loadPortal();
   }, [loadPortal]);
+
+  async function uploadPrescription(file?: File) {
+    if (!file || !record) return;
+    if (file.size > 10 * 1024 * 1024) {
+      setUploadMsg("Maximum document size is 10 MB.");
+      return;
+    }
+    if (!["application/pdf", "image/jpeg", "image/png"].includes(file.type)) {
+      setUploadMsg("Please choose a PDF, JPEG, or PNG prescription file.");
+      return;
+    }
+    setUploadingRx(true);
+    setUploadMsg(null);
+    try {
+      const body = new FormData();
+      body.append("file", file);
+      if (rxPrescriber.trim()) body.append("prescriber_name", rxPrescriber.trim());
+      if (rxSpecialty.trim()) body.append("prescriber_specialty", rxSpecialty.trim());
+      if (rxFacility.trim()) body.append("facility_name", rxFacility.trim());
+      if (rxDate.trim()) body.append("prescription_date", rxDate.trim());
+      await apiRequest(`/portal/patients/${encodeURIComponent(record.patient.id)}/documents`, z.any(), {
+        method: "POST",
+        body,
+      });
+      setRxPrescriber("");
+      setRxSpecialty("");
+      setRxFacility("");
+      setRxDate("");
+      if (fileInputRef.current) fileInputRef.current.value = "";
+      setUploadMsg("Prescription uploaded and queued for pharmacist/OCR review.");
+      await loadPortal();
+    } catch (err) {
+      setUploadMsg(err instanceof ApiError ? err.message : "Failed to upload prescription.");
+    } finally {
+      setUploadingRx(false);
+    }
+  }
 
   async function submitCorrection(e: React.FormEvent) {
     e.preventDefault();
@@ -167,18 +216,80 @@ export default function PatientPortalPage() {
 
       <div className="grid gap-6 md:grid-cols-2">
         <section className="rounded-xl border border-[var(--border)] bg-[var(--surface)] p-5 space-y-3">
-          <div className="flex items-center gap-2 text-sm font-semibold">
-            <FileText className="h-4 w-4 text-[var(--primary)]" />
-            My Prescriptions ({record.documents.length})
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2 text-sm font-semibold">
+              <FileText className="h-4 w-4 text-[var(--primary)]" />
+              My Prescriptions ({record.documents.length})
+            </div>
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png"
+              className="sr-only"
+              aria-label="Upload prescription file"
+              onChange={(e) => void uploadPrescription(e.target.files?.[0])}
+            />
+            <button
+              type="button"
+              disabled={uploadingRx}
+              onClick={() => fileInputRef.current?.click()}
+              className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--primary)] px-3 py-1.5 text-xs font-medium text-white disabled:opacity-60"
+            >
+              <UploadCloud className="h-3.5 w-3.5" />
+              {uploadingRx ? "Uploading…" : "Upload Rx"}
+            </button>
           </div>
+          <div className="grid gap-2 rounded-lg border border-[var(--border)] bg-[var(--background)] p-2.5 sm:grid-cols-2">
+            <input
+              type="text"
+              value={rxPrescriber}
+              onChange={(e) => setRxPrescriber(e.target.value)}
+              placeholder="Prescribing doctor (optional)"
+              className="rounded border border-[var(--border)] bg-[var(--surface)] px-2.5 py-1.5 text-xs"
+            />
+            <input
+              type="text"
+              value={rxSpecialty}
+              onChange={(e) => setRxSpecialty(e.target.value)}
+              placeholder="Specialty (e.g. Cardiology)"
+              className="rounded border border-[var(--border)] bg-[var(--surface)] px-2.5 py-1.5 text-xs"
+            />
+            <input
+              type="text"
+              value={rxFacility}
+              onChange={(e) => setRxFacility(e.target.value)}
+              placeholder="Clinic / Hospital"
+              className="rounded border border-[var(--border)] bg-[var(--surface)] px-2.5 py-1.5 text-xs"
+            />
+            <input
+              type="date"
+              value={rxDate}
+              onChange={(e) => setRxDate(e.target.value)}
+              aria-label="Prescription date"
+              className="rounded border border-[var(--border)] bg-[var(--surface)] px-2.5 py-1.5 text-xs"
+            />
+          </div>
+          {uploadMsg && <p className="text-xs text-[var(--primary)]">{uploadMsg}</p>}
           {record.documents.length === 0 ? (
             <p className="text-sm text-[var(--foreground-muted)]">No prescription documents uploaded yet.</p>
           ) : (
             <ul className="space-y-2 text-sm">
               {record.documents.map((d) => (
-                <li key={d.id} className="flex items-center justify-between rounded border border-[var(--border)] p-2.5">
-                  <span className="truncate">{d.filename}</span>
-                  <span className="text-xs text-[var(--foreground-muted)]">{d.processing_status}</span>
+                <li key={d.id} className="flex items-center justify-between gap-2 rounded border border-[var(--border)] p-2.5">
+                  <div className="min-w-0">
+                    <div className="truncate font-medium">{d.filename}</div>
+                    {(d.prescriber_name || d.facility_name || d.prescription_date) && (
+                      <div className="truncate text-xs text-[var(--foreground-muted)]">
+                        {d.prescriber_name ?? "Prescriber unspecified"}
+                        {d.prescriber_specialty ? ` (${d.prescriber_specialty})` : ""}
+                        {d.facility_name ? ` · ${d.facility_name}` : ""}
+                        {d.prescription_date ? ` · ${d.prescription_date}` : ""}
+                      </div>
+                    )}
+                  </div>
+                  <span className="shrink-0 rounded bg-[var(--surface-sunken)] px-2 py-0.5 text-xs text-[var(--foreground-muted)]">
+                    {d.processing_status}
+                  </span>
                 </li>
               ))}
             </ul>

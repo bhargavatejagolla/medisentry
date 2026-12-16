@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
 import { ArrowRight, CheckSquare, FileSearch, Pill, Users } from "lucide-react";
 import { api } from "@/lib/api";
+import { prescriptionReviewApi } from "@/lib/prescription-review-api";
 import { useAuth } from "@/lib/auth-context";
 import { ErrorPanel } from "@/components/feedback/error-panel";
 import { Button } from "@/components/ui";
@@ -18,11 +19,16 @@ export default function PharmacyWorkspacePage() {
     queryKey: ["pharmacy-workqueue", activeOrganization?.id ?? "none"],
     queryFn: () => api.getWorkqueue({ status: "active", limit: 20 }),
   });
+  const rxJobsQ = useQuery({
+    queryKey: ["pharmacy-prescription-jobs", activeOrganization?.id ?? "none"],
+    queryFn: () => prescriptionReviewApi.listOrganizationJobs(undefined, 25),
+  });
 
   if (patientsQ.error) return <ErrorPanel error={patientsQ.error} onRetry={() => patientsQ.refetch()} />;
 
   const patients = patientsQ.data ?? [];
   const alerts = workqueueQ.data?.items ?? [];
+  const rxJobs = rxJobsQ.data ?? [];
 
   return (
     <main className="mx-auto max-w-6xl space-y-6 p-6">
@@ -49,6 +55,46 @@ export default function PharmacyWorkspacePage() {
           </Button>
         </div>
       </div>
+
+      <section className="rounded-xl border border-[var(--border)] bg-[var(--surface)] p-5 space-y-3">
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2 text-sm font-semibold">
+            <FileSearch className="h-4 w-4 text-[var(--primary)]" />
+            Prescription OCR &amp; Verification Queue ({rxJobs.length})
+          </div>
+          {rxJobsQ.isLoading && <span className="text-xs text-[var(--foreground-muted)]">Loading queue…</span>}
+        </div>
+        {rxJobs.length === 0 ? (
+          <p className="text-sm text-[var(--foreground-muted)]">
+            No prescription OCR jobs in this organization yet. Upload a prescription in Patient 360° or the Patient Portal.
+          </p>
+        ) : (
+          <div className="grid gap-2 md:grid-cols-2">
+            {rxJobs.map((job) => (
+              <Link
+                key={job.id}
+                href={`/patients/${job.patient_id}/prescriptions/${job.id}/review`}
+                className="flex items-center justify-between rounded-lg border border-[var(--border)] p-3 text-sm hover:border-[var(--primary)]/50"
+              >
+                <div className="min-w-0 pr-2">
+                  <div className="truncate font-medium">
+                    {job.patient_display_name} · {job.filename}
+                  </div>
+                  <div className="truncate text-xs text-[var(--foreground-muted)]">
+                    {job.prescriber_name ? `${job.prescriber_name}` : "Prescriber unspecified"}
+                    {job.prescriber_specialty ? ` (${job.prescriber_specialty})` : ""}
+                    {job.facility_name ? ` · ${job.facility_name}` : ""}
+                    {job.prescription_date ? ` · ${job.prescription_date}` : ""}
+                  </div>
+                </div>
+                <span className="shrink-0 rounded bg-[var(--surface-sunken)] px-2 py-0.5 text-xs font-medium">
+                  {job.status}
+                </span>
+              </Link>
+            ))}
+          </div>
+        )}
+      </section>
 
       <div className="grid gap-6 md:grid-cols-2">
         <section className="rounded-xl border border-[var(--border)] bg-[var(--surface)] p-5 space-y-3">

@@ -2,7 +2,7 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
-import { useRef } from "react";
+import { useRef, useState } from "react";
 import { Download, FileSearch, FileText, UploadCloud } from "lucide-react";
 import { api } from "@/lib/api";
 import { prescriptionReviewApi } from "@/lib/prescription-review-api";
@@ -15,6 +15,10 @@ const ACCEPT = ".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png";
 
 export function PatientDocuments({ patientId, readOnly = false }: { patientId: string; readOnly?: boolean }) {
   const input = useRef<HTMLInputElement>(null);
+  const [prescriberName, setPrescriberName] = useState("");
+  const [prescriberSpecialty, setPrescriberSpecialty] = useState("");
+  const [facilityName, setFacilityName] = useState("");
+  const [prescriptionDate, setPrescriptionDate] = useState("");
   const router = useRouter();
   const qc = useQueryClient();
   const { toast } = useToast();
@@ -32,11 +36,21 @@ export function PatientDocuments({ patientId, readOnly = false }: { patientId: s
     onError: (error) => toast({ tone: "error", title: "Unable to open Rx review", description: (error as Error).message }),
   });
   const upload = useMutation({
-    mutationFn: (file: File) => api.uploadPatientDocument(patientId, file),
+    mutationFn: (file: File) =>
+      api.uploadPatientDocument(patientId, file, {
+        prescriber_name: prescriberName,
+        prescriber_specialty: prescriberSpecialty,
+        facility_name: facilityName,
+        prescription_date: prescriptionDate,
+      }),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: key });
       toast({ tone: "success", title: "Document uploaded", description: "The private patient document is stored." });
       if (input.current) input.current.value = "";
+      setPrescriberName("");
+      setPrescriberSpecialty("");
+      setFacilityName("");
+      setPrescriptionDate("");
     },
     onError: (error) => toast({ tone: "error", title: "Upload failed", description: (error as Error).message }),
   });
@@ -78,6 +92,41 @@ export function PatientDocuments({ patientId, readOnly = false }: { patientId: s
         </>}
       </div>
       {readOnly && <p className="type-small text-[var(--foreground-muted)]" role="note">Archived patient records are read-only. Documents can be viewed but not added.</p>}
+      {!readOnly && (
+        <div className="grid gap-2 rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--surface-sunken)]/50 p-3 sm:grid-cols-2 lg:grid-cols-4">
+          <input
+            type="text"
+            value={prescriberName}
+            onChange={(e) => setPrescriberName(e.target.value)}
+            placeholder="Prescriber (e.g. Dr. Rao)"
+            aria-label="Prescriber name"
+            className="rounded border border-[var(--border)] bg-[var(--surface)] px-2.5 py-1.5 text-xs"
+          />
+          <input
+            type="text"
+            value={prescriberSpecialty}
+            onChange={(e) => setPrescriberSpecialty(e.target.value)}
+            placeholder="Specialty (e.g. Cardiology)"
+            aria-label="Prescriber specialty"
+            className="rounded border border-[var(--border)] bg-[var(--surface)] px-2.5 py-1.5 text-xs"
+          />
+          <input
+            type="text"
+            value={facilityName}
+            onChange={(e) => setFacilityName(e.target.value)}
+            placeholder="Clinic / Hospital"
+            aria-label="Clinic or hospital"
+            className="rounded border border-[var(--border)] bg-[var(--surface)] px-2.5 py-1.5 text-xs"
+          />
+          <input
+            type="date"
+            value={prescriptionDate}
+            onChange={(e) => setPrescriptionDate(e.target.value)}
+            aria-label="Prescription date"
+            className="rounded border border-[var(--border)] bg-[var(--surface)] px-2.5 py-1.5 text-xs"
+          />
+        </div>
+      )}
       {documents.isLoading && <p className="type-small text-[var(--foreground-muted)]" role="status">Loading documents…</p>}
       {documents.error && <p role="alert" className="type-small text-[var(--severity-high-fg)]">Unable to load documents: {(documents.error as Error).message}</p>}
       {documents.data?.length === 0 && <p className="type-small text-[var(--foreground-muted)]">No documents have been uploaded for this patient.</p>}
@@ -89,7 +138,13 @@ export function PatientDocuments({ patientId, readOnly = false }: { patientId: s
                 <FileText className="h-4 w-4 shrink-0 text-[var(--foreground-muted)]" />
                 <div className="min-w-0">
                   <p className="truncate text-sm font-medium">{document.filename}</p>
-                  <p className="type-small text-[var(--foreground-muted)]">{(document.size_bytes / 1024).toFixed(0)} KB · {document.content_type}</p>
+                  <p className="type-small text-[var(--foreground-muted)]">
+                    {(document.size_bytes / 1024).toFixed(0)} KB · {document.content_type}
+                    {document.prescriber_name ? ` · ${document.prescriber_name}` : ""}
+                    {document.prescriber_specialty ? ` (${document.prescriber_specialty})` : ""}
+                    {document.facility_name ? ` · ${document.facility_name}` : ""}
+                    {document.prescription_date ? ` · ${document.prescription_date}` : ""}
+                  </p>
                 </div>
               </div>
               <div className="flex items-center gap-1.5">

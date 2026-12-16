@@ -34,11 +34,23 @@ from ..prescriptions.review.service import (
 from ..prescriptions.service import (
     enqueue_prescription_job,
     get_prescription_job_detail,
+    list_organization_prescription_jobs,
     list_patient_prescription_jobs,
     serialize_job,
 )
 
 router = APIRouter(prefix="/patients/{patient_id}", tags=["prescription intelligence"])
+queue_router = APIRouter(prefix="/prescription-jobs", tags=["prescription intelligence"])
+
+
+@queue_router.get("")
+def get_organization_prescription_jobs(
+    status_filter: str | None = Query(default=None, alias="status"),
+    limit: int = Query(default=50, ge=1, le=100),
+    context: AuthorizationContext = Depends(require_permission("document.read")),
+    db: Session = Depends(get_db),
+) -> list[dict[str, Any]]:
+    return list_organization_prescription_jobs(db, context, status_filter=status_filter, limit=limit)
 
 
 class EnqueuePrescriptionJobRequest(BaseModel):

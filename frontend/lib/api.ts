@@ -234,15 +234,38 @@ export const api = {
   listPatientDocuments: (patientId: string) =>
     req(`/patients/${patientId}/documents`, z.array(z.object({
       id: z.string(), filename: z.string(), content_type: z.string(),
-      size_bytes: z.number(), created_at: z.string(),
+      size_bytes: z.number(),
+      prescriber_name: z.string().nullable().optional(),
+      prescriber_specialty: z.string().nullable().optional(),
+      facility_name: z.string().nullable().optional(),
+      prescription_date: z.string().nullable().optional(),
+      created_at: z.string(),
     }))),
 
-  uploadPatientDocument: (patientId: string, file: File) => {
+  uploadPatientDocument: (
+    patientId: string,
+    file: File,
+    meta?: {
+      prescriber_name?: string;
+      prescriber_specialty?: string;
+      facility_name?: string;
+      prescription_date?: string;
+    }
+  ) => {
     const body = new FormData();
     body.append("file", file);
+    if (meta?.prescriber_name?.trim()) body.append("prescriber_name", meta.prescriber_name.trim());
+    if (meta?.prescriber_specialty?.trim()) body.append("prescriber_specialty", meta.prescriber_specialty.trim());
+    if (meta?.facility_name?.trim()) body.append("facility_name", meta.facility_name.trim());
+    if (meta?.prescription_date?.trim()) body.append("prescription_date", meta.prescription_date.trim());
     return req(`/patients/${patientId}/documents`, z.object({
       id: z.string(), patient_id: z.string(), filename: z.string(),
-      content_type: z.string(), size_bytes: z.number(), created_at: z.string().nullable(),
+      content_type: z.string(), size_bytes: z.number(),
+      prescriber_name: z.string().nullable().optional(),
+      prescriber_specialty: z.string().nullable().optional(),
+      facility_name: z.string().nullable().optional(),
+      prescription_date: z.string().nullable().optional(),
+      created_at: z.string().nullable(),
     }), { method: "POST", body });
   },
 

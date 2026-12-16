@@ -4,7 +4,7 @@ import json
 from datetime import UTC, datetime
 from typing import Any
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, File, Form, Header, HTTPException, Request, UploadFile, status
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -31,6 +31,7 @@ from ..db.models import (
     ProfileRow,
 )
 from ..db.session import get_db
+from ..storage.service import upload_linked_patient_document
 
 router = APIRouter(prefix="/portal", tags=["patient portal"])
 
@@ -158,6 +159,11 @@ def get_my_patient_record(
                 "id": d.id,
                 "filename": d.original_filename,
                 "uploaded_at": d.created_at.isoformat() if d.created_at else None,
+                "prescriber_name": d.prescriber_name,
+                "prescriber_specialty": d.prescriber_specialty,
+                "facility_name": d.facility_name,
+                "prescription_date": d.prescription_date,
+                "job_id": job_by_doc[d.id].id if d.id in job_by_doc else None,
                 "processing_status": job_by_doc[d.id].status if d.id in job_by_doc else "uploaded",
             }
             for d in docs
@@ -176,6 +182,53 @@ def get_my_patient_record(
             "Decision support only · clinician decides. If your medication list is incomplete, "
             "no issue found in what was seen does not mean a medication list is safe."
         ),
+    }
+
+
+@router.post("/patients/{patient_id}/documents", status_code=status.HTTP_201_CREATED)
+def upload_my_prescription_document(
+    patient_id: str,
+    request: Request,
+    file: UploadFile = File(...),
+    prescriber_name: str | None = Form(default=None),
+    prescriber_specialty: str | None = Form(default=None),
+    facility_name: str | None = Form(default=None),
+    prescription_date: str | None = Form(default=None),
+    user: AuthenticatedUser = Depends(get_current_user),
+    db: Session = Depends(get_db),
+    x_request_id: str | None = Header(default=None),
+) -> dict[str, Any]:
+    link = _require_verified_patient_link(db, user, patient_id)
+    pat = db.get(PatientRow, link.patient_id)
+    if pat is None or pat.archived_at is not None:
+        raise HTTPException(status_code=404, detail="Patient record not found")
+    row, job = upload_linked_patient_document(
+        db,
+        organization_id=link.organization_id,
+        patient_id=pat.id,
+        actor_user_id=str(user.id),
+        file=file,
+        prescriber_name=prescriber_name,
+        prescriber_specialty=prescriber_specialty,
+        facility_name=facility_name,
+        prescription_date=prescription_date,
+        request_id=x_request_id,
+        ip_address=request.client.host if request.client else None,
+        user_agent=request.headers.get("user-agent"),
+    )
+    return {
+        "id": row.id,
+        "patient_id": row.patient_id,
+        "filename": row.original_filename,
+        "content_type": row.content_type,
+        "size_bytes": row.size_bytes,
+        "prescriber_name": row.prescriber_name,
+        "prescriber_specialty": row.prescriber_specialty,
+        "facility_name": row.facility_name,
+        "prescription_date": row.prescription_date,
+        "job_id": job.id,
+        "processing_status": job.status,
+        "created_at": row.created_at.isoformat() if row.created_at else None,
     }
 
 
