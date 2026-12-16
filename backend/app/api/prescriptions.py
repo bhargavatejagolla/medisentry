@@ -217,7 +217,7 @@ def create_prescription_reconciliation_analysis(
     patient_id: str,
     job_id: str,
     request: Request,
-    context: AuthorizationContext = Depends(require_permission("patient.update")),
+    context: AuthorizationContext = Depends(require_permission("prescription.reconcile")),
     db: Session = Depends(get_db),
     x_request_id: str | None = Header(default=None),
 ) -> dict[str, Any]:
@@ -237,7 +237,7 @@ def create_prescription_reconciliation_analysis(
 def get_prescription_reconciliation_analyses(
     patient_id: str,
     job_id: str,
-    context: AuthorizationContext = Depends(require_permission("document.read")),
+    context: AuthorizationContext = Depends(require_permission("prescription.reconcile")),
     db: Session = Depends(get_db),
 ) -> list[dict[str, Any]]:
     reports = list_reconciliation_analyses(db, context, patient_id, job_id)
@@ -248,7 +248,7 @@ def get_prescription_reconciliation_analyses(
 def get_prescription_review_workspace(
     patient_id: str,
     job_id: str,
-    context: AuthorizationContext = Depends(require_permission("document.read")),
+    context: AuthorizationContext = Depends(require_permission("prescription.review")),
     db: Session = Depends(get_db),
 ) -> dict[str, Any]:
     return get_review_workspace(db, context, patient_id, job_id)
@@ -258,7 +258,7 @@ def get_prescription_review_workspace(
 def get_prescription_review_history(
     patient_id: str,
     job_id: str,
-    context: AuthorizationContext = Depends(require_permission("document.read")),
+    context: AuthorizationContext = Depends(require_permission("prescription.review")),
     db: Session = Depends(get_db),
 ) -> list[dict[str, Any]]:
     return list_review_history(db, context, patient_id, job_id)
@@ -271,7 +271,7 @@ def patch_prescription_draft_field(
     draft_id: str,
     field_name: str,
     payload: FieldReviewRequest,
-    context: AuthorizationContext = Depends(require_permission("patient.update")),
+    context: AuthorizationContext = Depends(require_permission("prescription.review")),
     db: Session = Depends(get_db),
 ) -> dict[str, Any]:
     return review_draft_field(db, context, patient_id, job_id, draft_id, field_name, payload)
@@ -283,7 +283,7 @@ def post_prescription_draft_candidate(
     job_id: str,
     draft_id: str,
     payload: CandidateReviewRequest,
-    context: AuthorizationContext = Depends(require_permission("patient.update")),
+    context: AuthorizationContext = Depends(require_permission("prescription.review")),
     db: Session = Depends(get_db),
 ) -> dict[str, Any]:
     return review_draft_candidate(db, context, patient_id, job_id, draft_id, payload)
@@ -295,7 +295,7 @@ def post_prescription_draft_decision(
     job_id: str,
     draft_id: str,
     payload: DraftDecisionRequest,
-    context: AuthorizationContext = Depends(require_permission("patient.update")),
+    context: AuthorizationContext = Depends(require_permission("prescription.review")),
     db: Session = Depends(get_db),
 ) -> dict[str, Any]:
     return decide_draft(db, context, patient_id, job_id, draft_id, payload)
@@ -306,7 +306,7 @@ def post_prescription_verification(
     patient_id: str,
     job_id: str,
     payload: PrescriptionVerificationRequest,
-    context: AuthorizationContext = Depends(require_permission("patient.update")),
+    context: AuthorizationContext = Depends(require_permission("prescription.verify")),
     db: Session = Depends(get_db),
 ) -> dict[str, Any]:
     return submit_prescription_verification(db, context, patient_id, job_id, payload)
@@ -317,7 +317,7 @@ def post_prescription_request_reupload(
     patient_id: str,
     job_id: str,
     payload: PrescriptionVerificationRequest,
-    context: AuthorizationContext = Depends(require_permission("patient.update")),
+    context: AuthorizationContext = Depends(require_permission("prescription.verify")),
     db: Session = Depends(get_db),
 ) -> dict[str, Any]:
     reupload_payload = payload.model_copy(update={"decision": "needs_reupload"})
@@ -328,7 +328,7 @@ def post_prescription_request_reupload(
 def post_prescription_ai_explanation(
     patient_id: str,
     job_id: str,
-    context: AuthorizationContext = Depends(require_permission("document.read")),
+    context: AuthorizationContext = Depends(require_permission("prescription.review")),
     db: Session = Depends(get_db),
 ) -> dict[str, Any]:
     return generate_prescription_explanation(db, context, patient_id, job_id).model_dump()

@@ -67,6 +67,7 @@ class PrescriptionVerificationRequest(BaseModel):
 
     decision: Literal["approved", "rejected", "needs_reupload"]
     patient_identity_confirmed: bool = False
+    apply_reconciliation: bool = False
     notes: str | None = Field(default=None, max_length=2000)
     expected_event_version: int | None = Field(default=None, ge=0)
     expected_extraction_version: int | None = Field(default=None, ge=1)

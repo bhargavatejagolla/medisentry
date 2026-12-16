@@ -38,8 +38,26 @@ const PortalRecordSchema = z.object({
       frequency: z.string().nullable().optional(),
       status: z.string(),
       source: z.string().nullable().optional(),
+      verified: z.boolean().optional(),
+      verification_status: z.string().optional(),
+      verified_at: z.string().nullable().optional(),
     })
   ),
+  unconfirmed_medications: z
+    .array(
+      z.object({
+        id: z.string(),
+        name: z.string(),
+        raw_name: z.string(),
+        dose_text: z.string().nullable().optional(),
+        frequency: z.string().nullable().optional(),
+        status: z.string(),
+        source: z.string().nullable().optional(),
+        verified: z.boolean().optional(),
+        verification_status: z.string().optional(),
+      })
+    )
+    .optional(),
   documents: z.array(
     z.object({
       id: z.string(),
@@ -396,12 +414,17 @@ export default function PatientPortalPage() {
       </div>
 
       <section className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-5 space-y-3">
-        <div className="flex items-center gap-2 text-sm font-semibold">
-          <Pill className="h-4 w-4 text-[var(--primary)]" />
-          My Medication History ({record.medications.length})
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2 text-sm font-semibold">
+            <Pill className="h-4 w-4 text-[var(--primary)]" />
+            Verified Medication History ({record.medications.length})
+          </div>
+          <span className="rounded-full bg-[var(--status-active-bg)] px-2.5 py-0.5 text-[11px] font-medium text-[var(--status-active-fg)]">
+            Staff verified
+          </span>
         </div>
         {record.medications.length === 0 ? (
-          <p className="text-sm text-[var(--foreground-muted)]">No medications recorded yet.</p>
+          <p className="text-sm text-[var(--foreground-muted)]">No verified medications recorded yet.</p>
         ) : (
           <div className="space-y-2">
             {record.medications.map((m) => (
@@ -417,6 +440,39 @@ export default function PatientPortalPage() {
                 <span className="shrink-0 rounded-full border border-[var(--border)] bg-[var(--surface-sunken)] px-2.5 py-1 text-[11px] font-medium">{readableStatus(m.status)}</span>
               </div>
             ))}
+          </div>
+        )}
+
+        {(record.unconfirmed_medications?.length ?? 0) > 0 && (
+          <div className="mt-4 space-y-2 border-t border-[var(--border)] pt-4">
+            <div className="flex items-center justify-between gap-2">
+              <p className="text-xs font-semibold text-[var(--foreground-muted)]">
+                Patient-Reported / Pending Verification ({record.unconfirmed_medications?.length ?? 0})
+              </p>
+              <span className="rounded-full bg-[var(--surface-sunken)] px-2 py-0.5 text-[10px] font-medium text-[var(--foreground-muted)]">
+                Unverified
+              </span>
+            </div>
+            <p className="text-[11px] text-[var(--foreground-muted)]">
+              These entries are awaiting pharmacist or clinician verification and are not yet part of your confirmed medication list.
+            </p>
+            <div className="space-y-2">
+              {record.unconfirmed_medications?.map((m) => (
+                <div key={m.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-dashed border-[var(--border)] p-3 text-sm">
+                  <div className="min-w-0">
+                    <div className="font-medium">{m.name}</div>
+                    <div className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-xs text-[var(--foreground-muted)]">
+                      {m.dose_text && <span>{m.dose_text}</span>}
+                      {m.frequency && <span>{m.frequency}</span>}
+                      {m.source && <span>Source: {readableStatus(m.source)}</span>}
+                    </div>
+                  </div>
+                  <span className="shrink-0 rounded-full bg-[var(--surface-sunken)] px-2.5 py-1 text-[11px] font-medium text-[var(--foreground-muted)]">
+                    {readableStatus(m.verification_status ?? "unconfirmed")}
+                  </span>
+                </div>
+              ))}
+            </div>
           </div>
         )}
       </section>

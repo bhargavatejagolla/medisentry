@@ -21,6 +21,13 @@ from app.prescriptions.resolution.service import resolve_drafts_for_job
 from app.prescriptions.service import download_document_bytes_verified
 
 DEFAULT_MAX_ATTEMPTS = 3
+NON_RETRYABLE_ERROR_CODES = frozenset({
+    "DOCUMENT_VALIDATION_ERROR",
+    "DOCUMENT_UNAVAILABLE",
+    "UNREADABLE_DOCUMENT",
+    "DOCUMENT_CORRUPTED",
+    "REUPLOAD_REQUIRED",
+})
 
 
 def compute_retry_backoff_seconds(attempt_count: int) -> int:
@@ -142,8 +149,22 @@ def process_claimed_job(
                 )
 
         resolve_drafts_for_job(db, job, actor_id=job.requested_by)
-        job.status = "needs_review"
-        job.completed_at = datetime.now(UTC)
+        cas_res = db.execute(
+            update(PrescriptionProcessingJobRow)
+            .where(
+                PrescriptionProcessingJobRow.id == job.id,
+                PrescriptionProcessingJobRow.status == "processing",
+                PrescriptionProcessingJobRow.attempt_count == job.attempt_count,
+            )
+            .values(
+                status="needs_review",
+                completed_at=datetime.now(UTC),
+            )
+        )
+        if getattr(cas_res, "rowcount", 0) != 1:
+            db.rollback()
+            fresh = db.get(PrescriptionProcessingJobRow, job.id)
+            return fresh or job
         db.commit()
         db.refresh(job)
         return job
@@ -153,6 +174,8 @@ def process_claimed_job(
         err_code, err_msg, retryable = _classify_worker_exception(exc)
         fresh = db.get(PrescriptionProcessingJobRow, job.id)
         if fresh is not None:
+            if fresh.status != "processing" or fresh.attempt_count != job.attempt_count:
+                return fresh
             fresh.error_code = err_code
             fresh.error_message_sanitized = err_msg
             if retryable and fresh.attempt_count < max_attempts:

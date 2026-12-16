@@ -14,11 +14,16 @@ from app.audit.service import record_event
 from app.authorization.patient_access import require_patient_access
 from app.authorization.permissions import AuthorizationContext, bind_rls_context
 from app.db.models import (
+    MedicationReconciliationItemRow,
+    MedicationReconciliationSessionRow,
+    MedicationSourceRow,
     PatientDocumentRow,
+    PatientMedicationRow,
     PrescriptionExtractionRow,
     PrescriptionMedicationDraftRow,
     PrescriptionProcessingJobRow,
     PrescriptionReconciliationAnalysisRow,
+    PrescriptionReconciliationRow,
     PrescriptionReviewEventRow,
     PrescriptionVerificationRow,
 )
@@ -66,8 +71,10 @@ def _load_writable_job_and_draft(
     patient_id: str,
     job_id: str,
     draft_id: str | None = None,
+    *,
+    rls_permission: str = "prescription.review",
 ) -> tuple[PrescriptionProcessingJobRow, PrescriptionMedicationDraftRow | None]:
-    bind_rls_context(db, context, "patient.update")
+    bind_rls_context(db, context, rls_permission)
     patient = require_patient_access(db, context, patient_id, "write")
     if patient.archived_at is not None:
         raise HTTPException(
@@ -527,7 +534,13 @@ def submit_prescription_verification(
     job_id: str,
     payload: PrescriptionVerificationRequest,
 ) -> dict[str, Any]:
-    job, _ = _load_writable_job_and_draft(db, context, patient_id, job_id)
+    job, _ = _load_writable_job_and_draft(
+        db,
+        context,
+        patient_id,
+        job_id,
+        rls_permission="prescription.verify",
+    )
     existing = _check_idempotency(
         db, organization_id=job.organization_id, job_id=job.id, idempotency_key=payload.idempotency_key
     )
@@ -590,4 +603,203 @@ def submit_prescription_verification(
         expected_extraction_version=payload.expected_extraction_version,
         idempotency_key=payload.idempotency_key,
     )
+    if payload.decision == "approved" and payload.apply_reconciliation:
+        _apply_verified_prescription_to_reconciliation(
+            db,
+            context=context,
+            patient_id=patient_id,
+            job=job,
+            verification=verif,
+        )
     return get_review_workspace(db, context, patient_id, job_id)
+
+
+def _apply_verified_prescription_to_reconciliation(
+    db: Session,
+    *,
+    context: AuthorizationContext,
+    patient_id: str,
+    job: PrescriptionProcessingJobRow,
+    verification: PrescriptionVerificationRow,
+) -> PrescriptionReconciliationRow:
+    """Idempotently apply approved prescription drafts to verified patient medications."""
+    existing_recon = db.scalar(
+        select(PrescriptionReconciliationRow).where(
+            PrescriptionReconciliationRow.job_id == job.id
+        )
+    )
+    if existing_recon is not None:
+        if job.status != "applied":
+            job.status = "applied"
+            db.commit()
+        return existing_recon
+
+    now = datetime.now(UTC)
+    doc = db.get(PatientDocumentRow, job.document_id)
+    doc_label = doc.original_filename if doc is not None else f"Prescription {job.id[:8]}"
+
+    approved_drafts = db.scalars(
+        select(PrescriptionMedicationDraftRow)
+        .where(
+            PrescriptionMedicationDraftRow.job_id == job.id,
+            PrescriptionMedicationDraftRow.patient_id == patient_id,
+            PrescriptionMedicationDraftRow.review_status.in_(("confirmed", "edited")),
+        )
+        .order_by(
+            PrescriptionMedicationDraftRow.page_number.asc(),
+            PrescriptionMedicationDraftRow.line_index.asc(),
+        )
+    ).all()
+
+    session = MedicationReconciliationSessionRow(
+        id=str(uuid4()),
+        organization_id=job.organization_id,
+        patient_id=patient_id,
+        started_by=str(context.user_id),
+        completed_by=str(context.user_id),
+        status="completed",
+        source_label=f"Prescription verification: {doc_label}",
+        completeness_acknowledged=True,
+        completed_at=now,
+        created_at=now,
+        updated_at=now,
+    )
+    source = MedicationSourceRow(
+        id=str(uuid4()),
+        organization_id=job.organization_id,
+        patient_id=patient_id,
+        source_type="prescription_document",
+        source_label=f"{doc_label} (doc:{job.document_id})",
+        captured_by=str(context.user_id),
+    )
+    db.add_all([session, source])
+    db.flush()
+
+    existing_meds = list(db.scalars(
+        select(PatientMedicationRow).where(
+            PatientMedicationRow.patient_id == patient_id,
+            PatientMedicationRow.status != "discontinued",
+        )
+    ).all())
+
+    applied_med_ids: list[str] = []
+    for draft in approved_drafts:
+        med_name = (draft.final_medication_name or draft.medication_name or "").strip()
+        if not med_name:
+            continue
+        norm_draft_name = " ".join(med_name.lower().split())
+        matched = next(
+            (
+                m
+                for m in existing_meds
+                if (draft.resolved_concept_id and m.concept_id == draft.resolved_concept_id)
+                or " ".join((m.normalized_name or m.original_name).lower().split()) == norm_draft_name
+            ),
+            None,
+        )
+        if matched is not None:
+            matched.verified = True
+            matched.verification_status = "verified"
+            matched.verified_by = str(context.user_id)
+            matched.verified_at = now
+            matched.status = "active"
+            matched.source = "prescription"
+            matched.medication_kind = "prescribed"
+            matched.source_id = source.id
+            matched.concept_id = draft.resolved_concept_id or matched.concept_id
+            matched.normalized_name = med_name
+            matched.strength = draft.final_strength or draft.strength or matched.strength
+            matched.dose = draft.final_dose or draft.dose or matched.dose
+            matched.route = draft.final_route or draft.route or matched.route
+            matched.frequency = draft.final_frequency or draft.frequency or matched.frequency
+            if draft.resolved_concept_id or draft.resolved_product_id:
+                matched.resolution_status = "confirmed"
+            matched.updated_at = now
+            med_row = matched
+            decision = "continue"
+        else:
+            med_row = PatientMedicationRow(
+                id=str(uuid4()),
+                patient_id=patient_id,
+                concept_id=draft.resolved_concept_id,
+                source_id=source.id,
+                original_name=draft.medication_name or med_name,
+                normalized_name=med_name,
+                strength=draft.final_strength or draft.strength,
+                dose=draft.final_dose or draft.dose,
+                route=draft.final_route or draft.route,
+                frequency=draft.final_frequency or draft.frequency,
+                status="active",
+                source="prescription",
+                verified=True,
+                medication_kind="prescribed",
+                effective_at=now,
+                recorded_by=str(context.user_id),
+                verification_status="verified",
+                resolution_status=(
+                    "confirmed"
+                    if (draft.resolved_concept_id or draft.resolved_product_id)
+                    else "unmatched"
+                ),
+                resolution_ambiguity=False,
+                verified_by=str(context.user_id),
+                verified_at=now,
+            )
+            db.add(med_row)
+            db.flush()
+            existing_meds.append(med_row)
+            decision = "start"
+
+        db.add(
+            MedicationReconciliationItemRow(
+                id=str(uuid4()),
+                session_id=session.id,
+                patient_medication_id=med_row.id,
+                reported_name=med_name,
+                strength=med_row.strength,
+                dose=med_row.dose,
+                route=med_row.route,
+                frequency=med_row.frequency,
+                source_type="prescription_document",
+                source_label=doc_label,
+                medication_kind="prescribed",
+                match_status="confirmed",
+                decision=decision,
+                created_at=now,
+                updated_at=now,
+            )
+        )
+        applied_med_ids.append(med_row.id)
+
+    recon_row = PrescriptionReconciliationRow(
+        id=str(uuid4()),
+        organization_id=job.organization_id,
+        patient_id=patient_id,
+        job_id=job.id,
+        verification_id=verification.id,
+        reconciliation_session_id=session.id,
+        applied_by=str(context.user_id),
+        applied_at=now,
+    )
+    db.add(recon_row)
+    job.status = "applied"
+    record_event(
+        db,
+        action="update",
+        target_type="prescription_reconciliation",
+        target_id=recon_row.id,
+        actor_id=str(context.user_id),
+        organization_id=job.organization_id,
+        patient_id=patient_id,
+        details={
+            "operation": "apply_verified_prescription",
+            "job_id": job.id,
+            "document_id": job.document_id,
+            "verification_id": verification.id,
+            "reconciliation_session_id": session.id,
+            "applied_medication_ids": applied_med_ids,
+        },
+    )
+    db.commit()
+    db.refresh(recon_row)
+    return recon_row

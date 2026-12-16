@@ -90,7 +90,7 @@ def test_phase10_6_patient_link_isolation_and_three_roles() -> None:
     db.add(PatientRow(id=pat_b_id, organization_id=org_id, created_by=str(clin_uid), display_name="[SYNTHETIC] Pat B", age=70))
     db.add(PatientAccessRow(id=str(uuid4()), organization_id=org_id, patient_id=pat_a_id, user_id=str(clin_uid), access_level="write", granted_by=str(clin_uid)))
     db.add(PatientAccessRow(id=str(uuid4()), organization_id=org_id, patient_id=pat_b_id, user_id=str(clin_uid), access_level="write", granted_by=str(clin_uid)))
-    db.add(PatientMedicationRow(id=str(uuid4()), patient_id=pat_a_id, original_name="Metformin 500 mg", normalized_name="metformin", status="active"))
+    db.add(PatientMedicationRow(id=str(uuid4()), patient_id=pat_a_id, original_name="Metformin 500 mg", normalized_name="metformin", status="active", verified=True, verification_status="verified"))
     db.commit()
 
     # 1. Clinician links Patient A user to Patient A record

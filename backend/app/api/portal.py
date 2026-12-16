@@ -334,6 +334,16 @@ def get_my_patient_record(
         .order_by(AlertRow.reviewed_at.desc())
     ).all()
 
+    verified_meds = [
+        m for m in meds
+        if m.verified is True and m.verification_status == "verified"
+    ]
+    unconfirmed_meds = [
+        m for m in meds
+        if not (m.verified is True and m.verification_status == "verified")
+        and m.verification_status != "rejected"
+    ]
+
     return {
         "patient": {
             "id": pat.id,
@@ -355,8 +365,25 @@ def get_my_patient_record(
                 "frequency": m.frequency,
                 "status": m.status,
                 "source": m.source,
+                "verified": m.verified,
+                "verification_status": m.verification_status,
+                "verified_at": m.verified_at.isoformat() if m.verified_at else None,
             }
-            for m in meds
+            for m in verified_meds
+        ],
+        "unconfirmed_medications": [
+            {
+                "id": m.id,
+                "name": m.normalized_name or m.original_name,
+                "raw_name": m.original_name,
+                "dose_text": m.dose,
+                "frequency": m.frequency,
+                "status": m.status,
+                "source": m.source,
+                "verified": m.verified,
+                "verification_status": m.verification_status,
+            }
+            for m in unconfirmed_meds
         ],
         "documents": [
             {
@@ -633,12 +660,28 @@ def get_my_prescription_job_detail(
         PrescriptionVerificationRow.job_id == job_id, PrescriptionVerificationRow.patient_id == patient_id
     ).order_by(PrescriptionVerificationRow.verified_at.desc()))
     return {
-        "job": {"id": job.id, "document_id": job.document_id, "status": job.status,
-                "attempt_count": job.attempt_count, "created_at": job.created_at.isoformat() if job.created_at else None,
-                "updated_at": job.updated_at.isoformat() if job.updated_at else None,
-                "started_at": job.started_at.isoformat() if job.started_at else None,
-                "completed_at": job.completed_at.isoformat() if job.completed_at else None,
-                "error_message": job.error_message_sanitized if job.status == "failed" else None},
+        "job": {
+            "id": job.id,
+            "document_id": job.document_id,
+            "status": job.status,
+            "attempt_count": job.attempt_count,
+            "created_at": job.created_at.isoformat() if job.created_at else None,
+            "updated_at": job.updated_at.isoformat() if job.updated_at else None,
+            "started_at": job.started_at.isoformat() if job.started_at else None,
+            "completed_at": job.completed_at.isoformat() if job.completed_at else None,
+            "error_code": job.error_code if job.status == "failed" else None,
+            "error_message": job.error_message_sanitized if job.status == "failed" else None,
+            "retryable": (
+                job.status == "failed"
+                and (job.error_code or "") not in {
+                    "DOCUMENT_VALIDATION_ERROR",
+                    "DOCUMENT_UNAVAILABLE",
+                    "UNREADABLE_DOCUMENT",
+                    "DOCUMENT_CORRUPTED",
+                    "REUPLOAD_REQUIRED",
+                }
+            ),
+        },
         "pages": [{"page_number": page.page_number, "confidence": page.page_ocr_confidence} for page in pages],
         "extractions": [{"version": item.extraction_version, "confidence": item.overall_ocr_confidence,
                          "created_at": item.created_at.isoformat() if item.created_at else None} for item in extractions],
@@ -657,6 +700,96 @@ def get_my_prescription_job_detail(
         "verification": ({"decision": verification.decision, "verified_at": verification.verified_at.isoformat(),
                           "patient_identity_confirmed": verification.patient_identity_confirmed}
                          if verification else None),
+    }
+
+
+@router.get("/patients/{patient_id}/documents/{document_id}/download")
+def download_my_patient_document(
+    patient_id: str,
+    document_id: str,
+    request: Request,
+    user: AuthenticatedUser = Depends(get_current_user),
+    db: Session = Depends(get_db),
+    x_request_id: str | None = Header(default=None),
+) -> dict[str, str | int]:
+    """Return a short-lived signed download URL for the verified linked patient's document."""
+    from ..storage.service import create_linked_patient_document_download_url
+
+    link = _require_verified_patient_link(db, user, patient_id)
+    return create_linked_patient_document_download_url(
+        db,
+        patient_id=patient_id,
+        organization_id=str(link.organization_id),
+        document_id=document_id,
+        actor_user_id=str(user.id),
+        request_id=x_request_id,
+        ip_address=request.client.host if request.client else None,
+        user_agent=request.headers.get("user-agent"),
+    )
+
+
+@router.post("/patients/{patient_id}/prescription-jobs/{job_id}/retry")
+def retry_my_prescription_job(
+    patient_id: str,
+    job_id: str,
+    user: AuthenticatedUser = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> dict[str, Any]:
+    """Re-queue a recoverable failed prescription job while preserving prior review/extraction history."""
+    from ..prescriptions.worker import NON_RETRYABLE_ERROR_CODES
+
+    link = _require_verified_patient_link(db, user, patient_id)
+    job = db.scalar(
+        select(PrescriptionProcessingJobRow).where(
+            PrescriptionProcessingJobRow.id == job_id,
+            PrescriptionProcessingJobRow.patient_id == patient_id,
+            PrescriptionProcessingJobRow.organization_id == str(link.organization_id),
+        )
+    )
+    if job is None:
+        raise HTTPException(status_code=404, detail="Prescription processing job not found")
+
+    if job.status in {"queued", "processing"}:
+        raise HTTPException(status_code=409, detail="Prescription job is already queued or processing")
+    if job.status != "failed":
+        raise HTTPException(status_code=409, detail="Only failed prescription jobs can be retried")
+    if (job.error_code or "") in NON_RETRYABLE_ERROR_CODES:
+        raise HTTPException(
+            status_code=422,
+            detail="This document could not be read automatically. Please upload a clearer copy instead of retrying.",
+        )
+
+    prev_error = job.error_code
+    prev_attempts = job.attempt_count
+    job.status = "queued"
+    job.attempt_count = 0
+    job.error_code = None
+    job.error_message_sanitized = None
+    job.started_at = None
+    job.completed_at = None
+    db.add(
+        AuditEventRow(
+            organization_id=str(link.organization_id),
+            actor_user_id=str(user.id),
+            action="patient_prescription_job_retry",
+            target_type="prescription_job",
+            target_id=job.id,
+            details_json=json.dumps(
+                {
+                    "patient_id": patient_id,
+                    "document_id": job.document_id,
+                    "previous_error_code": prev_error,
+                    "previous_attempt_count": prev_attempts,
+                }
+            ),
+        )
+    )
+    db.commit()
+    db.refresh(job)
+    return {
+        "job_id": job.id,
+        "status": job.status,
+        "attempt_count": job.attempt_count,
     }
 
 

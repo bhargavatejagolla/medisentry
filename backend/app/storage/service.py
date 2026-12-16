@@ -335,3 +335,54 @@ def create_document_download_url(
     )
     db.commit()
     return {"signed_url": signed_url, "expires_in": seconds, "filename": row.original_filename}
+
+
+def create_linked_patient_document_download_url(
+    db: Session,
+    *,
+    patient_id: str,
+    organization_id: str,
+    document_id: str,
+    actor_user_id: str,
+    request_id: str | None = None,
+    ip_address: str | None = None,
+    user_agent: str | None = None,
+) -> dict[str, str | int]:
+    """Generate a short-lived signed download URL for a verified linked patient's own document."""
+    row = db.scalar(
+        select(PatientDocumentRow).where(
+            PatientDocumentRow.id == document_id,
+            PatientDocumentRow.patient_id == patient_id,
+            PatientDocumentRow.organization_id == organization_id,
+            PatientDocumentRow.status == "active",
+        )
+    )
+    if row is None:
+        raise HTTPException(status_code=404, detail="Document not found")
+    seconds = get_settings().storage_signed_url_seconds
+    result = _storage_client().storage.from_(row.bucket_id).create_signed_url(
+        row.object_path, seconds
+    )
+    signed_url = result.get("signedURL") or result.get("signedUrl")
+    if not signed_url:
+        raise HTTPException(status_code=502, detail="Storage provider did not return a download URL")
+    record_event(
+        db,
+        action="read",
+        target_type="patient_document",
+        target_id=row.id,
+        actor_id=actor_user_id,
+        organization_id=organization_id,
+        patient_id=patient_id,
+        request_id=request_id,
+        ip_address=ip_address,
+        user_agent=user_agent,
+        details={"operation": "patient_portal_signed_download", "expires_in": seconds},
+    )
+    db.commit()
+    return {
+        "signed_url": signed_url,
+        "expires_in": seconds,
+        "filename": row.original_filename,
+        "content_type": row.content_type,
+    }

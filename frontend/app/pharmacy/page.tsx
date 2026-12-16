@@ -73,7 +73,7 @@ export default function PharmacyWorkspacePage() {
             {rxJobs.map((job) => (
               <Link
                 key={job.id}
-                href={`/patients/${job.patient_id}/prescriptions/${job.id}/review`}
+                href={`/pharmacy/patients/${job.patient_id}/prescriptions/${job.id}/review`}
                 className="flex items-center justify-between rounded-lg border border-[var(--border)] p-3 text-sm hover:border-[var(--primary)]/50"
               >
                 <div className="min-w-0 pr-2">

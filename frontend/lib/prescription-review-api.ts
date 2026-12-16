@@ -98,6 +98,7 @@ export const prescriptionReviewApi = {
     payload: {
       decision: "approved" | "rejected" | "needs_reupload";
       patient_identity_confirmed: boolean;
+      apply_reconciliation?: boolean;
       notes?: string | null;
       expected_event_version?: number;
       idempotency_key?: string;

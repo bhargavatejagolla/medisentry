@@ -106,6 +106,7 @@ export function PrescriptionReviewWorkspace({
     mutationFn: (payload: { decision: "approved" | "rejected" | "needs_reupload"; patient_identity_confirmed: boolean; notes?: string }) =>
       prescriptionReviewApi.submitVerification(patientId, jobId, {
         ...payload,
+        apply_reconciliation: payload.decision === "approved",
         expected_event_version: workspace.data?.current_event_version,
       }),
     onSuccess: (updated) => {
