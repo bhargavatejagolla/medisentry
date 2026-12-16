@@ -6,6 +6,7 @@ import { FileText, MessageSquarePlus, Pill, ShieldCheck, UploadCloud } from "luc
 import { ApiError, apiRequest } from "@/lib/api";
 import { ErrorPanel } from "@/components/feedback/error-panel";
 import { PatientHealthRecords } from "@/components/patient-health-records";
+import { PatientPrescriptionWorkspace } from "@/components/patient-prescription-workspace";
 
 const LinkedPatientSchema = z.object({
   link_id: z.string(),
@@ -420,115 +421,21 @@ export default function PatientPortalPage() {
         )}
       </section>
 
-      <div className="grid gap-5 lg:grid-cols-2">
-        <section className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-5 space-y-3">
-          <div className="flex items-center justify-between gap-2">
-            <div className="flex items-center gap-2 text-sm font-semibold">
-              <FileText className="h-4 w-4 text-[var(--primary)]" />
-              My Prescriptions ({record.documents.length})
-            </div>
-            <input
-              ref={fileInputRef}
-              type="file"
-              accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png"
-              className="sr-only"
-              aria-label="Upload prescription file"
-              onChange={(e) => void uploadPrescription(e.target.files?.[0])}
-            />
-            <button
-              type="button"
-              disabled={uploadingRx}
-              onClick={() => fileInputRef.current?.click()}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--primary)] px-3 py-1.5 text-xs font-medium text-white disabled:opacity-60"
-            >
-              <UploadCloud className="h-3.5 w-3.5" />
-              {uploadingRx ? "Uploading…" : "Upload Rx"}
-            </button>
-          </div>
-          <div className="grid gap-2 rounded-lg border border-[var(--border)] bg-[var(--background)] p-2.5 sm:grid-cols-2">
-            <input
-              type="text"
-              value={rxPrescriber}
-              onChange={(e) => setRxPrescriber(e.target.value)}
-              placeholder="Prescribing doctor (optional)"
-              className="rounded border border-[var(--border)] bg-[var(--surface)] px-2.5 py-1.5 text-xs"
-            />
-            <input
-              type="text"
-              value={rxSpecialty}
-              onChange={(e) => setRxSpecialty(e.target.value)}
-              placeholder="Specialty (e.g. Cardiology)"
-              className="rounded border border-[var(--border)] bg-[var(--surface)] px-2.5 py-1.5 text-xs"
-            />
-            <input
-              type="text"
-              value={rxFacility}
-              onChange={(e) => setRxFacility(e.target.value)}
-              placeholder="Clinic / Hospital"
-              className="rounded border border-[var(--border)] bg-[var(--surface)] px-2.5 py-1.5 text-xs"
-            />
-            <input
-              type="date"
-              value={rxDate}
-              onChange={(e) => setRxDate(e.target.value)}
-              aria-label="Prescription date"
-              className="rounded border border-[var(--border)] bg-[var(--surface)] px-2.5 py-1.5 text-xs"
-            />
-          </div>
-          {uploadMsg && <p className="text-xs text-[var(--primary)]">{uploadMsg}</p>}
-          {record.documents.length === 0 ? (
-            <p className="text-sm text-[var(--foreground-muted)]">No prescription documents uploaded yet.</p>
-          ) : (
-            <ul className="space-y-2 text-sm">
-              {record.documents.map((d) => (
-                <li key={d.id} className="flex items-center justify-between gap-2 rounded border border-[var(--border)] p-2.5">
-                  <div className="min-w-0">
-                    <div className="truncate font-medium">{d.filename}</div>
-                    <div className="mt-1 text-xs text-[var(--foreground-subtle)]">{processingHelp(d.processing_status)}</div>
-                    {(d.prescriber_name || d.facility_name || d.prescription_date) && (
-                      <div className="mt-1 truncate text-xs text-[var(--foreground-muted)]">
-                        {d.prescriber_name ?? "Prescriber unspecified"}
-                        {d.prescriber_specialty ? ` (${d.prescriber_specialty})` : ""}
-                        {d.facility_name ? ` · ${d.facility_name}` : ""}
-                        {d.prescription_date ? ` · ${d.prescription_date}` : ""}
-                      </div>
-                    )}
-                  </div>
-                  <span className="shrink-0 rounded bg-[var(--surface-sunken)] px-2 py-0.5 text-xs text-[var(--foreground-muted)]">
-                    {readableStatus(d.processing_status)}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          )}
-        </section>
-
-        <section className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-5 space-y-3">
-          <div className="flex items-center gap-2 text-sm font-semibold">
-            <ShieldCheck className="h-4 w-4 text-[var(--primary)]" />
-            Reviewed Safety Notices ({record.reviewed_safety_notices.length})
-          </div>
-          {record.reviewed_safety_notices.length === 0 ? (
-            <p className="text-sm text-[var(--foreground-muted)]">
-              No reviewed safety notices to display. Remember: no issue found in what was seen does not mean a list is safe.
-            </p>
-          ) : (
-            <ul className="space-y-2 text-sm">
-              {record.reviewed_safety_notices.map((a) => (
-                <li key={a.id} className="rounded border border-[var(--border)] p-2.5">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="font-medium">{a.title}</div>
-                    <span className="rounded-full border border-[var(--border)] px-2 py-0.5 text-[11px] capitalize">{a.severity} · {readableStatus(a.status)}</span>
-                  </div>
-                  {a.recommended_action && (
-                    <div className="mt-1 text-xs text-[var(--foreground-muted)]">{a.recommended_action}</div>
-                  )}
-                </li>
-              ))}
-            </ul>
-          )}
-        </section>
-      </div>
+      <input
+        ref={fileInputRef}
+        type="file"
+        accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png"
+        className="sr-only"
+        aria-label="Upload prescription file"
+        onChange={(e) => void uploadPrescription(e.target.files?.[0])}
+      />
+      <PatientPrescriptionWorkspace
+        patientId={record.patient.id}
+        documents={record.documents}
+        onUpload={() => fileInputRef.current?.click()}
+        uploading={uploadingRx}
+        uploadMessage={uploadMsg}
+      />
 
       <section className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-5 space-y-3">
         <div className="flex items-center gap-2 text-sm font-semibold">

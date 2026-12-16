@@ -36,6 +36,10 @@ from ..db.models import (
     PatientUserLinkRow,
     PermissionRow,
     PrescriptionProcessingJobRow,
+    PrescriptionExtractionRow,
+    PrescriptionMedicationDraftRow,
+    PrescriptionPageRow,
+    PrescriptionVerificationRow,
     ProfileRow,
     RolePermissionRow,
 )
@@ -593,6 +597,66 @@ def upload_my_prescription_document(
         "job_id": job.id,
         "processing_status": job.status,
         "created_at": row.created_at.isoformat() if row.created_at else None,
+    }
+
+
+@router.get("/patients/{patient_id}/prescription-jobs/{job_id}")
+def get_my_prescription_job_detail(
+    patient_id: str,
+    job_id: str,
+    user: AuthenticatedUser = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> dict[str, Any]:
+    """Patient-safe view of their own prescription processing and OCR results.
+
+    OCR fields are deliberately returned as extracted/unverified data. This endpoint
+    never exposes candidate catalogue payloads, reviewer identities, or internal errors.
+    """
+    link = _require_verified_patient_link(db, user, patient_id)
+    job = db.scalar(select(PrescriptionProcessingJobRow).where(
+        PrescriptionProcessingJobRow.id == job_id,
+        PrescriptionProcessingJobRow.patient_id == patient_id,
+        PrescriptionProcessingJobRow.organization_id == link.organization_id,
+    ))
+    if job is None:
+        raise HTTPException(status_code=404, detail="Prescription processing job not found")
+    pages = db.scalars(select(PrescriptionPageRow).where(
+        PrescriptionPageRow.job_id == job_id, PrescriptionPageRow.patient_id == patient_id
+    ).order_by(PrescriptionPageRow.page_number.asc())).all()
+    extractions = db.scalars(select(PrescriptionExtractionRow).where(
+        PrescriptionExtractionRow.job_id == job_id, PrescriptionExtractionRow.patient_id == patient_id
+    ).order_by(PrescriptionExtractionRow.created_at.asc())).all()
+    drafts = db.scalars(select(PrescriptionMedicationDraftRow).where(
+        PrescriptionMedicationDraftRow.job_id == job_id, PrescriptionMedicationDraftRow.patient_id == patient_id
+    ).order_by(PrescriptionMedicationDraftRow.page_number.asc(), PrescriptionMedicationDraftRow.line_index.asc())).all()
+    verification = db.scalar(select(PrescriptionVerificationRow).where(
+        PrescriptionVerificationRow.job_id == job_id, PrescriptionVerificationRow.patient_id == patient_id
+    ).order_by(PrescriptionVerificationRow.verified_at.desc()))
+    return {
+        "job": {"id": job.id, "document_id": job.document_id, "status": job.status,
+                "attempt_count": job.attempt_count, "created_at": job.created_at.isoformat() if job.created_at else None,
+                "updated_at": job.updated_at.isoformat() if job.updated_at else None,
+                "started_at": job.started_at.isoformat() if job.started_at else None,
+                "completed_at": job.completed_at.isoformat() if job.completed_at else None,
+                "error_message": job.error_message_sanitized if job.status == "failed" else None},
+        "pages": [{"page_number": page.page_number, "confidence": page.page_ocr_confidence} for page in pages],
+        "extractions": [{"version": item.extraction_version, "confidence": item.overall_ocr_confidence,
+                         "created_at": item.created_at.isoformat() if item.created_at else None} for item in extractions],
+        "medication_drafts": [{
+            "id": draft.id, "page_number": draft.page_number,
+            "medication_name": draft.medication_name, "strength": draft.strength,
+            "dosage_form": draft.dosage_form, "route": draft.route, "dose": draft.dose,
+            "frequency": draft.frequency, "duration": draft.duration, "instructions": draft.instructions,
+            "ocr_confidence": draft.ocr_confidence, "extraction_confidence": draft.extraction_confidence,
+            "review_status": draft.review_status,
+            "confirmed_fields": ({"medication_name": draft.final_medication_name, "strength": draft.final_strength,
+                "dosage_form": draft.final_dosage_form, "route": draft.final_route, "dose": draft.final_dose,
+                "frequency": draft.final_frequency, "duration": draft.final_duration,
+                "instructions": draft.final_instructions} if draft.review_status in {"confirmed", "edited"} else None),
+        } for draft in drafts],
+        "verification": ({"decision": verification.decision, "verified_at": verification.verified_at.isoformat(),
+                          "patient_identity_confirmed": verification.patient_identity_confirmed}
+                         if verification else None),
     }
 
 
