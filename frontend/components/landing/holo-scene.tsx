@@ -73,16 +73,16 @@ const FRESNEL_FRAGMENT = /* glsl */ `
 
     // Subtle holographic scanlines & upward telemetry sweep
     float scan = sin(vWorldPos.y * 62.0 - uTime * 2.4) * 0.5 + 0.5;
-    float sweep = smoothstep(0.0, 0.24, 0.24 - abs(fract(vWorldPos.y * 0.36 - uTime * 0.16) - 0.5));
+    float sweep = smoothstep(0.0, 0.22, 0.22 - abs(fract(vWorldPos.y * 0.36 - uTime * 0.16) - 0.5));
 
     // Dissolve cleanly into the holographic pedestal rings below y = -0.58
     float bottomMask = mix(1.0, smoothstep(-1.06, -0.56, vWorldPos.y), uBottomFade);
     if (bottomMask < 0.01) discard;
 
-    vec3 col = mix(uColor, uAccent, fresnel * 0.48 + sweep * 0.36);
-    float alpha = clamp(fresnel * 0.88 + scan * 0.07 + sweep * 0.22 + 0.05, 0.0, 0.96) * uOpacity * bottomMask;
+    vec3 col = mix(uColor, uAccent, fresnel * 0.45 + sweep * 0.32);
+    float alpha = clamp(fresnel * 0.86 + scan * 0.05 + sweep * 0.16, 0.0, 0.9) * uOpacity * bottomMask;
 
-    gl_FragColor = vec4(col * (1.05 + fresnel * 0.8 + sweep * 0.45 + uPulse * 0.55), alpha);
+    gl_FragColor = vec4(col * (0.82 + fresnel * 0.65 + sweep * 0.35 + uPulse * 0.45), alpha);
   }
 `;
 
@@ -235,7 +235,7 @@ export function HoloScene({ className = "" }: { className?: string }) {
       renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.75));
       renderer.setSize(width, height);
       renderer.toneMapping = THREE.ACESFilmicToneMapping;
-      renderer.toneMappingExposure = 1.12;
+      renderer.toneMappingExposure = 1.02;
       container.appendChild(renderer.domElement);
 
       const scene = new THREE.Scene();
@@ -252,9 +252,9 @@ export function HoloScene({ className = "" }: { className?: string }) {
       composer.addPass(new RenderPass(scene, camera));
       const bloomPass = new UnrealBloomPass(
         new THREE.Vector2(width, height),
-        0.52,
-        0.46,
-        0.48,
+        0.36,
+        0.45,
+        0.62,
       );
       composer.addPass(bloomPass);
       composer.addPass(new OutputPass());
@@ -263,11 +263,11 @@ export function HoloScene({ className = "" }: { className?: string }) {
       scene.add(stageGroup);
 
       // System-specific Fresnel holographic shaders
-      // Skin uses a sharper rim and lower fill opacity so internal organs (lungs, heart, kidneys) shine clearly through
-      const bodyMat = createFresnelMaterial(0x22c7c0, 0x69d9f0, 2.85, 0.68, 1.0);
-      const lungMat = createFresnelMaterial(0x69d9f0, 0xa99bff, 1.55, 0.78, 1.0);
-      const heartMat = createFresnelMaterial(0xf16d83, 0xa99bff, 1.25, 0.98, 0.0);
-      const renalMat = createFresnelMaterial(0xf5b94c, 0xf16d83, 1.4, 0.92, 0.0);
+      // Balanced rim power & opacity: luminous cyan silhouette with clear internal organ contrast
+      const bodyMat = createFresnelMaterial(0x22c7c0, 0x69d9f0, 3.4, 0.56, 1.0);
+      const lungMat = createFresnelMaterial(0x45c4e6, 0x9b8cff, 1.9, 0.64, 1.0);
+      const heartMat = createFresnelMaterial(0xf16d83, 0xa99bff, 1.5, 0.86, 0.0);
+      const renalMat = createFresnelMaterial(0xf5b94c, 0xf16d83, 1.65, 0.78, 0.0);
       disposables.push(bodyMat, lungMat, heartMat, renalMat);
 
       const systemMaterials: Record<TargetSystem, THREE.ShaderMaterial> = {
@@ -424,7 +424,7 @@ export function HoloScene({ className = "" }: { className?: string }) {
       const beamMat = new THREE.MeshBasicMaterial({
         color: 0x22c7c0,
         transparent: true,
-        opacity: 0.08,
+        opacity: 0.055,
         side: THREE.DoubleSide,
         blending: THREE.AdditiveBlending,
         depthWrite: false,
@@ -440,14 +440,14 @@ export function HoloScene({ className = "" }: { className?: string }) {
       capsuleGroup.rotation.set(0.35, 0.2, -0.65);
       const capHalfGeo = new THREE.CapsuleGeometry(0.085, 0.14, 10, 18);
       const capCyanMat = new THREE.MeshBasicMaterial({
-        color: 0x69d9f0,
+        color: 0x3eb3cc,
         transparent: true,
-        opacity: 0.78,
+        opacity: 0.62,
       });
       const capVioletMat = new THREE.MeshBasicMaterial({
-        color: 0xa99bff,
+        color: 0x8678e6,
         transparent: true,
-        opacity: 0.85,
+        opacity: 0.68,
       });
       const capTop = new THREE.Mesh(capHalfGeo, capCyanMat);
       capTop.position.y = 0.06;
