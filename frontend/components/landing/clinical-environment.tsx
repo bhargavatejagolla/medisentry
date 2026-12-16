@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef } from "react";
+import CursorGrid from "@/components/ui/cursor-grid";
 
 interface MicroParticle {
   x: number;
@@ -107,18 +108,27 @@ export function ClinicalEnvironment({
 
   return (
     <div className="pointer-events-none fixed inset-0 z-0 overflow-hidden bg-[#06131C]">
-      {/* Perspective technical grid */}
-      <div
-        aria-hidden="true"
-        className="absolute inset-0 opacity-[0.11] transition-transform duration-300"
-        style={{
-          backgroundImage:
-            "linear-gradient(to right, rgba(105,217,240,0.16) 1px, transparent 1px), linear-gradient(to bottom, rgba(105,217,240,0.16) 1px, transparent 1px)",
-          backgroundSize: "60px 60px",
-          transform: `translate3d(0, ${-shiftY * 0.25}px, 0)`,
-          maskImage: "radial-gradient(ellipse at 50% 28%, black 20%, transparent 82%)",
-        }}
-      />
+      {/* Interactive WebGL2 clinical technical grid */}
+      <div aria-hidden="true" className="absolute inset-0">
+        <CursorGrid
+          cellSize={64}
+          color="#22C7C0"
+          gridColor="#69D9F0"
+          highlight="area"
+          gridStyle="lines"
+          radius={160}
+          holdTime={360}
+          fadeDuration={750}
+          maxOpacity={0.62}
+          fillOpacity={0.045}
+          gridOpacity={0.075}
+          spotlight={0.52}
+          ambient={motionPaused ? 0 : 0.14}
+          edgeFade={0.22}
+          clickPulse={!motionPaused}
+          dpr={1.5}
+        />
+      </div>
 
       {/* Section-aware atmospheric radial lighting */}
       <div
