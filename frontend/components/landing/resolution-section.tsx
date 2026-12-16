@@ -3,8 +3,8 @@
 import dynamic from "next/dynamic";
 import { useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { AlertCircle, CheckCircle2, Sparkles } from "lucide-react";
-import { Reveal } from "./motion-primitives";
+import { AlertCircle, ArrowRight, CheckCircle2, Sparkles } from "lucide-react";
+import { MOTION_EASE, SectionHeader } from "./motion-primitives";
 
 const PharmaceuticalLabScene = dynamic(
   () => import("./pharmaceutical-lab-scene").then((mod) => mod.PharmaceuticalLabScene),
@@ -56,21 +56,34 @@ export function ResolutionSection() {
   const ex = EXAMPLES.find((item) => item.id === selectedId) ?? EXAMPLES[0]!;
 
   return (
-    <section id="resolution" className="relative z-10 border-t border-[#123C46]/50 bg-[#0B1826]/80 py-20 backdrop-blur-sm">
+    <section id="resolution" className="relative z-10 border-t border-[#123C46]/40 py-20">
       <div className="mx-auto max-w-7xl px-5 sm:px-8">
-        <Reveal>
-          <div className="max-w-3xl">
-            <div className="text-xs font-semibold uppercase tracking-[0.18em] text-[#A99BFF]">
-              04 · Pharmaceutical Laboratory — Identity Resolution
-            </div>
-            <h2 className="font-display mt-3 text-3xl font-semibold tracking-tight text-[#E8F4F5] sm:text-4xl">
-              Separate combination capsules and flag ambiguity before checking safety.
-            </h2>
-            <p className="mt-3 text-sm text-[#8BA9B8] sm:text-base">
-              Illustrative matches show confidence, missing attributes, and verification status—a suggested match is never silently treated as a confirmed medicine identity.
-            </p>
-          </div>
-        </Reveal>
+        <SectionHeader
+          tone="violet"
+          eyebrow="Medication Intelligence"
+          title="Resolve the medicine."
+          accent="Preserve the uncertainty."
+          subtitle="Brand-to-generic mapping, combination separation, and explicit ambiguity flags—never silent auto-confirmation."
+        />
+
+        <div className="mt-6 flex flex-wrap items-center gap-2 text-[11px] font-medium text-[#8BA9B8]">
+          {[
+            "Original text",
+            "Candidate match",
+            "Combo split",
+            "Missing attributes",
+            "Pharmacist verifies",
+          ].map((stage, i, arr) => (
+            <span key={stage} className="inline-flex items-center gap-2">
+              <span className="rounded-full border border-[#123C46] bg-[#0D2632]/70 px-3 py-1 text-[#E8F4F5]">
+                {stage}
+              </span>
+              {i < arr.length - 1 ? (
+                <ArrowRight className="h-3 w-3 text-[#A99BFF]" />
+              ) : null}
+            </span>
+          ))}
+        </div>
 
         <div className="mt-8 flex flex-wrap gap-2.5">
           {EXAMPLES.map((item) => (

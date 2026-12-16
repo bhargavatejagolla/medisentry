@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { ArrowRight, Pill, Stethoscope, Users } from "lucide-react";
-import { Reveal } from "./motion-primitives";
+import { Reveal, SectionHeader } from "./motion-primitives";
 
 const ROLES = [
   {
@@ -51,21 +51,14 @@ const ROLES = [
 
 export function RolesSection({ isAuthenticated }: { isAuthenticated: boolean }) {
   return (
-    <section id="roles" className="relative z-10 border-t border-[#123C46]/50 bg-[#06131C]/90 py-20">
+    <section id="roles" className="relative z-10 border-t border-[#123C46]/40 py-20">
       <div className="mx-auto max-w-7xl px-5 sm:px-8">
-        <Reveal>
-          <div className="max-w-3xl">
-            <div className="text-xs font-semibold uppercase tracking-[0.18em] text-[#69D9F0]">
-              07 · Three Connected Operational Roles
-            </div>
-            <h2 className="mt-3 text-3xl font-semibold tracking-tight text-[#E8F4F5] sm:text-4xl">
-              Clear separation between identity verification and clinical authority.
-            </h2>
-            <p className="mt-3 text-sm text-[#8BA9B8] sm:text-base">
-              Pharmacists verify medication identities and reconcile drafts; clinicians hold final authority on clinical safety decisions. Governance and audit remain inside organization administration.
-            </p>
-          </div>
-        </Reveal>
+        <SectionHeader
+          eyebrow="Three Clinical Experiences"
+          title="One platform."
+          accent="Three connected roles."
+          subtitle="Pharmacists verify identities and reconcile drafts; clinicians hold final safety authority."
+        />
 
         <div className="mt-10 grid gap-5 lg:grid-cols-3">
           {ROLES.map((r, idx) => {

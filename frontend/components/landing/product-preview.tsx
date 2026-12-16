@@ -4,7 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { AnimatePresence, motion } from "framer-motion";
 import { ArrowRight, CheckCircle2, ClipboardList, Lock, Pill, ShieldAlert, Users } from "lucide-react";
-import { Reveal } from "./motion-primitives";
+import { Reveal, SectionHeader } from "./motion-primitives";
 
 const TABS = [
   {
@@ -83,43 +83,49 @@ export function ProductPreviewSection({ isAuthenticated }: { isAuthenticated: bo
   const current = TABS.find((t) => t.id === tabId) ?? TABS[0]!;
 
   return (
-    <section id="preview" className="relative z-10 border-t border-[#123C46]/50 bg-[#0A1D28]/80 py-20 backdrop-blur-sm">
+    <section id="preview" className="relative z-10 border-t border-[#123C46]/40 py-20">
       <div className="mx-auto max-w-7xl px-5 sm:px-8">
-        <Reveal>
-          <div className="flex flex-wrap items-end justify-between gap-4">
-            <div className="max-w-3xl">
-              <div className="text-xs font-semibold uppercase tracking-[0.18em] text-[#69D9F0]">
-                06 · Interactive Product Preview
-              </div>
-              <h2 className="font-display mt-3 text-3xl font-semibold tracking-tight text-[#E8F4F5] sm:text-4xl">
-                Real clinical workspaces—not disconnected marketing slides.
-              </h2>
-            </div>
-            <Link
-              href={isAuthenticated ? current.route : "/login"}
-              className="inline-flex items-center gap-2 rounded-xl bg-[#22C7C0] px-4 py-2.5 text-xs font-semibold text-[#06131C] shadow-[0_0_24px_rgba(34,199,192,0.35)] transition-all hover:bg-[#69D9F0]"
+        <div className="flex flex-wrap items-end justify-between gap-4">
+          <SectionHeader
+            eyebrow="Interactive Product Preview"
+            title="Real clinical workspaces."
+            accent="Not static slides."
+            subtitle="Illustrative synthetic previews of the live Patient, Pharmacist, and Clinician interfaces."
+          />
+          <Link
+            href={isAuthenticated ? current.route : "/login"}
+            className="inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-[#22C7C0] to-[#69D9F0] px-4 py-2.5 text-xs font-semibold text-[#06131C] shadow-[0_0_24px_rgba(34,199,192,0.34)] transition-all hover:brightness-110"
             >
               {isAuthenticated ? `Open ${current.label}` : "Sign in to launch workspace"}
               <ArrowRight className="h-3.5 w-3.5" />
             </Link>
-          </div>
-        </Reveal>
+        </div>
 
         <div className="mt-8 flex flex-wrap gap-2">
-          {TABS.map((t) => (
-            <button
-              key={t.id}
-              type="button"
-              onClick={() => setTabId(t.id)}
-              className={`rounded-xl border px-4 py-2 text-xs font-medium transition-all ${
-                t.id === tabId
-                  ? "border-[#22C7C0] bg-[#123C46]/80 text-[#69D9F0]"
-                  : "border-[#123C46] bg-[#0D2632]/70 text-[#8BA9B8] hover:border-[#22C7C0]/45"
-              }`}
-            >
-              {t.label}
-            </button>
-          ))}
+          {TABS.map((t) => {
+            const selected = t.id === tabId;
+            return (
+              <button
+                key={t.id}
+                type="button"
+                onClick={() => setTabId(t.id)}
+                className={`relative rounded-full border px-4 py-2 text-xs font-semibold transition-colors ${
+                  selected
+                    ? "border-[#22C7C0]/70 text-[#E8F4F5]"
+                    : "border-[#123C46] bg-[#0D2632]/55 text-[#8BA9B8] hover:border-[#22C7C0]/45"
+                }`}
+              >
+                {selected ? (
+                  <motion.span
+                    layoutId="preview-tab-pill"
+                    transition={{ type: "spring", stiffness: 360, damping: 28 }}
+                    className="absolute inset-0 -z-10 rounded-full bg-[#123C46]/90 shadow-[0_0_20px_rgba(34,199,192,0.2)]"
+                  />
+                ) : null}
+                {t.label}
+              </button>
+            );
+          })}
         </div>
 
         <AnimatePresence mode="wait">

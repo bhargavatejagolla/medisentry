@@ -1,8 +1,9 @@
 "use client";
 
 import { useState } from "react";
+import { AnimatePresence, motion } from "framer-motion";
 import { Activity, AlertOctagon, Copy, Droplets, ShieldAlert } from "lucide-react";
-import { Reveal } from "./motion-primitives";
+import { MOTION_EASE, Reveal, SectionHeader } from "./motion-primitives";
 
 const CATEGORIES = [
   {
@@ -56,21 +57,14 @@ export function SafetySection() {
   const active = CATEGORIES.find((c) => c.id === selectedId) ?? CATEGORIES[0]!;
 
   return (
-    <section id="safety" className="relative z-10 border-t border-[#123C46]/50 bg-[#07141C]/90 py-20">
+    <section id="safety" className="relative z-10 border-t border-[#123C46]/40 py-20">
       <div className="mx-auto max-w-7xl px-5 sm:px-8">
-        <Reveal>
-          <div className="max-w-3xl">
-            <div className="text-xs font-semibold uppercase tracking-[0.18em] text-[#69D9F0]">
-              05 · Clinical Risk Observatory (HC-04)
-            </div>
-            <h2 className="font-display mt-3 text-3xl font-semibold tracking-tight text-[#E8F4F5] sm:text-4xl">
-              Catch serious risks without drowning clinicians in alert fatigue.
-            </h2>
-            <p className="mt-3 text-sm text-[#8BA9B8] sm:text-base">
-              Severity colors are reserved strictly for clinical warnings. Select a risk category to inspect an official simplified HC-04 rule example.
-            </p>
-          </div>
-        </Reveal>
+        <SectionHeader
+          eyebrow="Safety Intelligence · HC-04"
+          title="Find meaningful risks."
+          accent="Support better review."
+          subtitle="Select a category to inspect an illustrative HC-04 rule, severity, and suggested prescriber action."
+        />
 
         <div className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           {CATEGORIES.map((cat, idx) => {
@@ -106,10 +100,7 @@ export function SafetySection() {
                       </span>
                     </div>
                     <h3 className="mt-4 text-base font-semibold text-[#E8F4F5]">{cat.title}</h3>
-                    <p className="mt-2 text-xs leading-relaxed text-[#8BA9B8]">{cat.summary}</p>
-                  </div>
-                  <div className="mt-4 text-[11px] font-medium text-[#69D9F0] group-hover:underline">
-                    {selected ? "Observing below ↓" : "Inspect HC-04 example →"}
+                    <p className="mt-1.5 text-xs leading-relaxed text-[#8BA9B8]">{cat.summary}</p>
                   </div>
                 </button>
               </Reveal>
@@ -117,8 +108,15 @@ export function SafetySection() {
           })}
         </div>
 
-        <Reveal delay={0.12}>
-          <div className="glass-warning mt-6 rounded-2xl p-6">
+        <AnimatePresence mode="wait">
+          <motion.div
+            key={active.id}
+            initial={{ opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -6 }}
+            transition={{ duration: 0.25, ease: MOTION_EASE }}
+            className="glass-warning mt-6 rounded-2xl p-6"
+          >
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="inline-flex items-center gap-2 text-sm font-semibold text-[#E8F4F5]">
                 <ShieldAlert className={`h-4 w-4 ${active.tone === "coral" ? "text-[#F16D83]" : "text-[#F5B94C]"}`} />
@@ -133,10 +131,10 @@ export function SafetySection() {
               Suggested prescriber action: <span className="text-[#E8F4F5]">{active.action}</span>
             </p>
             <div className="mt-4 border-t border-[#F5B94C]/25 pt-3 text-[11px] text-[#E8F4F5]/75">
-              Confidence &amp; limitations: Simplified HC-04 teaching reference shown for demonstration. Clinical decisions remain with the treating clinician; no issue found in what was seen never means a list is safe.
+              Decision support only · Clinician remains in control · No issue found in what was seen never means a list is safe.
             </div>
-          </div>
-        </Reveal>
+          </motion.div>
+        </AnimatePresence>
       </div>
     </section>
   );
