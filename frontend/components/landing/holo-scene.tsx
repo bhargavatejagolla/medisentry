@@ -6,7 +6,38 @@ import { EffectComposer } from "three/examples/jsm/postprocessing/EffectComposer
 import { OutputPass } from "three/examples/jsm/postprocessing/OutputPass.js";
 import { RenderPass } from "three/examples/jsm/postprocessing/RenderPass.js";
 import { UnrealBloomPass } from "three/examples/jsm/postprocessing/UnrealBloomPass.js";
-import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
+import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
+
+type TargetSystem = "integumentary" | "respiratory" | "cardiac" | "urinary";
+
+interface AtlasPart {
+  id: string;
+  name: string;
+  system: string;
+  chunk: number;
+  positions: number;
+  normals: number;
+  indices: number;
+  vertexCount: number;
+  indexCount: number;
+}
+
+interface AtlasManifest {
+  parts: AtlasPart[];
+  chunks: Array<{
+    url: string;
+    bytes: number;
+    gzip?: string;
+    gzipBytes?: number;
+  }>;
+}
+
+const TARGET_SYSTEMS = new Set<TargetSystem>([
+  "integumentary",
+  "respiratory",
+  "cardiac",
+  "urinary",
+]);
 
 const FRESNEL_VERTEX = /* glsl */ `
   varying vec3 vNormalW;
@@ -28,6 +59,8 @@ const FRESNEL_FRAGMENT = /* glsl */ `
   uniform vec3 uAccent;
   uniform float uRimPower;
   uniform float uOpacity;
+  uniform float uPulse;
+  uniform float uBottomFade;
 
   varying vec3 vNormalW;
   varying vec3 vViewDirW;
@@ -38,22 +71,27 @@ const FRESNEL_FRAGMENT = /* glsl */ `
     vec3 v = normalize(vViewDirW);
     float fresnel = pow(1.0 - abs(dot(n, v)), uRimPower);
 
-    // Subtle horizontal scanlines & upward telemetry sweep
-    float scan = sin(vWorldPos.y * 55.0 - uTime * 2.4) * 0.5 + 0.5;
-    float sweep = smoothstep(0.0, 0.25, 0.25 - abs(fract(vWorldPos.y * 0.35 - uTime * 0.16) - 0.5));
+    // Subtle holographic scanlines & upward telemetry sweep
+    float scan = sin(vWorldPos.y * 62.0 - uTime * 2.4) * 0.5 + 0.5;
+    float sweep = smoothstep(0.0, 0.24, 0.24 - abs(fract(vWorldPos.y * 0.36 - uTime * 0.16) - 0.5));
 
-    vec3 col = mix(uColor, uAccent, fresnel * 0.45 + sweep * 0.35);
-    float alpha = clamp(fresnel * 0.85 + scan * 0.08 + sweep * 0.22 + 0.06, 0.0, 0.95) * uOpacity;
+    // Dissolve cleanly into the holographic pedestal rings below y = -0.58
+    float bottomMask = mix(1.0, smoothstep(-1.06, -0.56, vWorldPos.y), uBottomFade);
+    if (bottomMask < 0.01) discard;
 
-    gl_FragColor = vec4(col * (1.05 + fresnel * 0.75 + sweep * 0.45), alpha);
+    vec3 col = mix(uColor, uAccent, fresnel * 0.48 + sweep * 0.36);
+    float alpha = clamp(fresnel * 0.88 + scan * 0.07 + sweep * 0.22 + 0.05, 0.0, 0.96) * uOpacity * bottomMask;
+
+    gl_FragColor = vec4(col * (1.05 + fresnel * 0.8 + sweep * 0.45 + uPulse * 0.55), alpha);
   }
 `;
 
 function createFresnelMaterial(
   colorHex: number,
   accentHex: number,
-  rimPower = 2.4,
-  opacity = 0.9,
+  rimPower = 2.2,
+  opacity = 0.86,
+  bottomFade = 1.0,
 ): THREE.ShaderMaterial {
   return new THREE.ShaderMaterial({
     uniforms: {
@@ -62,6 +100,8 @@ function createFresnelMaterial(
       uAccent: { value: new THREE.Color(accentHex) },
       uRimPower: { value: rimPower },
       uOpacity: { value: opacity },
+      uPulse: { value: 0 },
+      uBottomFade: { value: bottomFade },
     },
     vertexShader: FRESNEL_VERTEX,
     fragmentShader: FRESNEL_FRAGMENT,
@@ -72,14 +112,35 @@ function createFresnelMaterial(
   });
 }
 
-function buildProceduralBody(
+async function decodeModelResponse(
+  response: Response,
+  expectedBytes: number,
+  compressed: boolean,
+): Promise<ArrayBuffer> {
+  if (!response.ok) {
+    throw new Error("Could not load anatomical chunk.");
+  }
+  const payload = await response.arrayBuffer();
+  const sig = new Uint8Array(payload, 0, Math.min(2, payload.byteLength));
+  const isGzip = compressed && sig[0] === 0x1f && sig[1] === 0x8b;
+  const buffer = isGzip
+    ? await new Response(
+        new Blob([payload]).stream().pipeThrough(new DecompressionStream("gzip")),
+      ).arrayBuffer()
+    : payload;
+  if (buffer.byteLength !== expectedBytes) {
+    throw new Error("Anatomical chunk size mismatch.");
+  }
+  return buffer;
+}
+
+function buildProceduralFallback(
   bodyMat: THREE.ShaderMaterial,
-  wireMat: THREE.LineBasicMaterial,
   lungMat: THREE.ShaderMaterial,
-): { group: THREE.Group; heart: THREE.Mesh; heartGlow: THREE.Mesh } {
+  heartMat: THREE.ShaderMaterial,
+): THREE.Group {
   const group = new THREE.Group();
 
-  // Torso lathe profile (waist -> chest -> shoulders -> neck base)
   const torsoPts = [
     new THREE.Vector2(0.01, -1.05),
     new THREE.Vector2(0.46, -1.02),
@@ -94,32 +155,14 @@ function buildProceduralBody(
   ];
   const torsoGeo = new THREE.LatheGeometry(torsoPts, 40);
   torsoGeo.scale(1.0, 1.0, 0.62);
-  const torso = new THREE.Mesh(torsoGeo, bodyMat);
-  group.add(torso);
+  group.add(new THREE.Mesh(torsoGeo, bodyMat));
 
-  const torsoWire = new THREE.LineSegments(
-    new THREE.WireframeGeometry(torsoGeo),
-    wireMat,
-  );
-  torsoWire.scale.set(1.005, 1.005, 0.625);
-  group.add(torsoWire);
-
-  // Cranial head
   const headGeo = new THREE.SphereGeometry(0.24, 28, 24);
   headGeo.scale(0.86, 1.08, 0.94);
   const head = new THREE.Mesh(headGeo, bodyMat);
   head.position.set(0, 1.05, 0.02);
   group.add(head);
 
-  const headWire = new THREE.LineSegments(
-    new THREE.WireframeGeometry(headGeo),
-    wireMat,
-  );
-  headWire.position.copy(head.position);
-  headWire.scale.set(0.87, 1.09, 0.95);
-  group.add(headWire);
-
-  // Shoulders & upper arms
   const armGeo = new THREE.CapsuleGeometry(0.115, 0.72, 10, 18);
   const leftArm = new THREE.Mesh(armGeo, bodyMat);
   leftArm.position.set(-0.66, -0.02, 0);
@@ -131,7 +174,6 @@ function buildProceduralBody(
   rightArm.rotation.z = -0.14;
   group.add(rightArm);
 
-  // Bilateral lung lobes (subtle cyan-violet internal anatomy)
   const lungGeo = new THREE.SphereGeometry(0.19, 20, 18);
   lungGeo.scale(0.82, 1.45, 0.68);
   const leftLung = new THREE.Mesh(lungGeo, lungMat);
@@ -144,36 +186,12 @@ function buildProceduralBody(
   rightLung.rotation.z = 0.12;
   group.add(rightLung);
 
-  // Spine telemetry column
-  const spineGeo = new THREE.CylinderGeometry(0.022, 0.026, 1.35, 12);
-  const spine = new THREE.Mesh(spineGeo, lungMat);
-  spine.position.set(0, -0.05, -0.12);
-  group.add(spine);
-
-  // Pulsing 72 bpm Heart node
   const heartGeo = new THREE.OctahedronGeometry(0.095, 2);
-  const heartMat = new THREE.MeshBasicMaterial({
-    color: 0xf16d83,
-    transparent: true,
-    opacity: 0.95,
-  });
   const heart = new THREE.Mesh(heartGeo, heartMat);
   heart.position.set(0.08, 0.16, 0.11);
   group.add(heart);
 
-  const heartGlowGeo = new THREE.SphereGeometry(0.16, 20, 20);
-  const heartGlowMat = new THREE.MeshBasicMaterial({
-    color: 0xa99bff,
-    transparent: true,
-    opacity: 0.3,
-    blending: THREE.AdditiveBlending,
-    depthWrite: false,
-  });
-  const heartGlow = new THREE.Mesh(heartGlowGeo, heartGlowMat);
-  heartGlow.position.copy(heart.position);
-  group.add(heartGlow);
-
-  return { group, heart, heartGlow };
+  return group;
 }
 
 interface StreamDef {
@@ -199,6 +217,8 @@ export function HoloScene({ className = "" }: { className?: string }) {
     let composer: EffectComposer | null = null;
     let rafId = 0;
     let isVisible = true;
+    let disposed = false;
+    const abort = new AbortController();
     const pointer = { x: 0, y: 0, targetX: 0, targetY: 0 };
 
     const disposables: Array<{ dispose: () => void }> = [];
@@ -215,14 +235,13 @@ export function HoloScene({ className = "" }: { className?: string }) {
       renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.75));
       renderer.setSize(width, height);
       renderer.toneMapping = THREE.ACESFilmicToneMapping;
-      renderer.toneMappingExposure = 1.1;
+      renderer.toneMappingExposure = 1.12;
       container.appendChild(renderer.domElement);
 
       const scene = new THREE.Scene();
       const camera = new THREE.PerspectiveCamera(38, width / height, 0.1, 40);
-      camera.position.set(0, 0.18, 4.7);
+      camera.position.set(0, 0.16, 4.75);
 
-      // Postprocessing composer with HalfFloat render target for crisp bloom
       const renderTarget = new THREE.WebGLRenderTarget(width, height, {
         type: THREE.HalfFloatType,
         samples: 0,
@@ -230,70 +249,146 @@ export function HoloScene({ className = "" }: { className?: string }) {
       disposables.push(renderTarget);
 
       composer = new EffectComposer(renderer, renderTarget);
-      const renderPass = new RenderPass(scene, camera);
+      composer.addPass(new RenderPass(scene, camera));
       const bloomPass = new UnrealBloomPass(
         new THREE.Vector2(width, height),
-        0.55,
+        0.52,
+        0.46,
         0.48,
-        0.45,
       );
-      const outputPass = new OutputPass();
-      composer.addPass(renderPass);
       composer.addPass(bloomPass);
-      composer.addPass(outputPass);
+      composer.addPass(new OutputPass());
 
       const stageGroup = new THREE.Group();
       scene.add(stageGroup);
 
-      // Holographic materials
-      const bodyMat = createFresnelMaterial(0x22c7c0, 0x69d9f0, 2.2, 0.86);
-      const lungMat = createFresnelMaterial(0x69d9f0, 0xa99bff, 1.8, 0.55);
-      const wireMat = new THREE.LineBasicMaterial({
-        color: 0x22c7c0,
-        transparent: true,
-        opacity: 0.12,
-        blending: THREE.AdditiveBlending,
-      });
-      disposables.push(bodyMat, lungMat, wireMat);
+      // System-specific Fresnel holographic shaders
+      const bodyMat = createFresnelMaterial(0x22c7c0, 0x69d9f0, 2.35, 0.82, 1.0);
+      const lungMat = createFresnelMaterial(0x69d9f0, 0xa99bff, 1.7, 0.65, 1.0);
+      const heartMat = createFresnelMaterial(0xf16d83, 0xa99bff, 1.4, 0.95, 0.0);
+      const renalMat = createFresnelMaterial(0xf5b94c, 0xf16d83, 1.5, 0.85, 0.0);
+      disposables.push(bodyMat, lungMat, heartMat, renalMat);
 
-      const { group: bodyGroup, heart, heartGlow } = buildProceduralBody(
-        bodyMat,
-        wireMat,
-        lungMat,
-      );
-      bodyGroup.position.set(0, 0.08, 0);
-      stageGroup.add(bodyGroup);
+      const systemMaterials: Record<TargetSystem, THREE.ShaderMaterial> = {
+        integumentary: bodyMat,
+        respiratory: lungMat,
+        cardiac: heartMat,
+        urinary: renalMat,
+      };
 
-      // Optional /human.glb upgrade if user provides an anatomical mesh in public/
-      const loader = new GLTFLoader();
-      loader.load(
-        "/human.glb",
-        (gltf) => {
-          const model = gltf.scene;
-          const box = new THREE.Box3().setFromObject(model);
-          const size = new THREE.Vector3();
-          box.getSize(size);
-          const maxDim = Math.max(size.x, size.y, size.z) || 1;
-          const scale = 2.15 / maxDim;
-          model.scale.setScalar(scale);
-          const center = new THREE.Vector3();
-          box.getCenter(center);
-          model.position.sub(center.multiplyScalar(scale));
-          model.traverse((child) => {
-            if ((child as THREE.Mesh).isMesh) {
-              (child as THREE.Mesh).material = bodyMat;
-            }
+      const bodyPivot = new THREE.Group();
+      stageGroup.add(bodyPivot);
+
+      // Immediate procedural fallback until BodyParts3D chunks finish streaming
+      const fallbackGroup = buildProceduralFallback(bodyMat, lungMat, heartMat);
+      bodyPivot.add(fallbackGroup);
+
+      // Real BodyParts3D anatomical group (scaled & positioned for upper-body portrait)
+      const atlasGroup = new THREE.Group();
+      // BodyParts3D adult male height is ~1.72m (Y=0..1.72). Scale 2.25 puts upper torso+head in [-1.05, 1.25]
+      const atlasScale = 2.25;
+      atlasGroup.scale.setScalar(atlasScale);
+      atlasGroup.position.set(0, -2.62, 0);
+      atlasGroup.visible = false;
+      bodyPivot.add(atlasGroup);
+
+      // Load BodyParts3D atlas manifest & stream only the 8 needed gzipped chunks
+      (async () => {
+        try {
+          const res = await fetch("/models/atlas.json", { signal: abort.signal });
+          if (!res.ok) return;
+          const atlas = (await res.json()) as AtlasManifest;
+          if (disposed) return;
+
+          const neededChunks = Array.from(
+            new Set(
+              atlas.parts
+                .filter((p) => TARGET_SYSTEMS.has(p.system as TargetSystem))
+                .map((p) => p.chunk),
+            ),
+          ).sort((a, b) => a - b);
+
+          const systemGeometries = new Map<TargetSystem, THREE.BufferGeometry[]>();
+
+          let cursor = 0;
+          await Promise.all(
+            Array.from({ length: 3 }, async () => {
+              while (cursor < neededChunks.length && !disposed) {
+                const ci = neededChunks[cursor++]!;
+                const chunk = atlas.chunks[ci];
+                if (!chunk) continue;
+                const compressed =
+                  !!chunk.gzip && typeof DecompressionStream !== "undefined";
+                const chunkRes = await fetch(
+                  compressed ? chunk.gzip! : chunk.url,
+                  { signal: abort.signal },
+                );
+                const buffer = await decodeModelResponse(
+                  chunkRes,
+                  chunk.bytes,
+                  compressed,
+                );
+                if (disposed) return;
+
+                for (const part of atlas.parts) {
+                  if (
+                    part.chunk !== ci ||
+                    !TARGET_SYSTEMS.has(part.system as TargetSystem)
+                  ) {
+                    continue;
+                  }
+                  const g = new THREE.BufferGeometry();
+                  g.setAttribute(
+                    "position",
+                    new THREE.BufferAttribute(
+                      new Float32Array(buffer, part.positions, part.vertexCount * 3),
+                      3,
+                    ),
+                  );
+                  g.setAttribute(
+                    "normal",
+                    new THREE.BufferAttribute(
+                      new Int16Array(buffer, part.normals, part.vertexCount * 3),
+                      3,
+                      true,
+                    ),
+                  );
+                  g.setIndex(
+                    new THREE.BufferAttribute(
+                      new Uint32Array(buffer, part.indices, part.indexCount),
+                      1,
+                    ),
+                  );
+                  const sys = part.system as TargetSystem;
+                  const arr = systemGeometries.get(sys) ?? [];
+                  arr.push(g);
+                  systemGeometries.set(sys, arr);
+                  disposables.push(g);
+                }
+              }
+            }),
+          );
+
+          if (disposed) return;
+
+          systemGeometries.forEach((geos, sys) => {
+            if (!geos.length) return;
+            const merged = mergeGeometries(geos, false);
+            if (!merged) return;
+            disposables.push(merged);
+            const mesh = new THREE.Mesh(merged, systemMaterials[sys]);
+            mesh.frustumCulled = false;
+            atlasGroup.add(mesh);
           });
-          bodyGroup.clear();
-          bodyGroup.add(model);
-          bodyGroup.add(heart);
-          bodyGroup.add(heartGlow);
-        },
-        undefined,
-        () => {
-          // Procedural anatomical hologram remains active when /human.glb is not present
-        },
-      );
+
+          if (atlasGroup.children.length > 0) {
+            fallbackGroup.visible = false;
+            atlasGroup.visible = true;
+          }
+        } catch {
+          // Keep procedural holographic fallback silently if network/abort occurs
+        }
+      })();
 
       // Pedestal holographic rings
       const ringGroup = new THREE.Group();
@@ -324,7 +419,7 @@ export function HoloScene({ className = "" }: { className?: string }) {
       }
 
       // Base holographic light cone
-      const beamGeo = new THREE.CylinderGeometry(0.68, 0.9, 0.65, 40, 1, true);
+      const beamGeo = new THREE.CylinderGeometry(0.68, 0.92, 0.65, 40, 1, true);
       const beamMat = new THREE.MeshBasicMaterial({
         color: 0x22c7c0,
         transparent: true,
@@ -338,7 +433,30 @@ export function HoloScene({ className = "" }: { className?: string }) {
       stageGroup.add(baseBeam);
       disposables.push(beamGeo, beamMat);
 
-      // 3D Bezier data streams from left Rx cards -> anatomical core -> right Consolidated card
+      // Floating 3D dual-tone capsule pill accent (lower right, matching reference)
+      const capsuleGroup = new THREE.Group();
+      capsuleGroup.position.set(1.42, -0.92, 0.45);
+      capsuleGroup.rotation.set(0.35, 0.2, -0.65);
+      const capHalfGeo = new THREE.CapsuleGeometry(0.085, 0.14, 10, 18);
+      const capCyanMat = new THREE.MeshBasicMaterial({
+        color: 0x69d9f0,
+        transparent: true,
+        opacity: 0.78,
+      });
+      const capVioletMat = new THREE.MeshBasicMaterial({
+        color: 0xa99bff,
+        transparent: true,
+        opacity: 0.85,
+      });
+      const capTop = new THREE.Mesh(capHalfGeo, capCyanMat);
+      capTop.position.y = 0.06;
+      const capBot = new THREE.Mesh(capHalfGeo, capVioletMat);
+      capBot.position.y = -0.06;
+      capsuleGroup.add(capTop, capBot);
+      stageGroup.add(capsuleGroup);
+      disposables.push(capHalfGeo, capCyanMat, capVioletMat);
+
+      // 5 Bezier data streams from left Rx cards -> anatomical core -> right Consolidated card
       const streamDefs: StreamDef[] = [
         {
           curve: new THREE.CubicBezierCurve3(
@@ -406,7 +524,6 @@ export function HoloScene({ className = "" }: { className?: string }) {
 
       const activeStreams: ActiveStream[] = [];
       for (const def of streamDefs) {
-        // Faint guide tube
         const tubeGeo = new THREE.TubeGeometry(def.curve, 40, 0.0045, 6, false);
         const tubeMat = new THREE.MeshBasicMaterial({
           color: def.color,
@@ -415,11 +532,9 @@ export function HoloScene({ className = "" }: { className?: string }) {
           blending: THREE.AdditiveBlending,
           depthWrite: false,
         });
-        const tube = new THREE.Mesh(tubeGeo, tubeMat);
-        stageGroup.add(tube);
+        stageGroup.add(new THREE.Mesh(tubeGeo, tubeMat));
         disposables.push(tubeGeo, tubeMat);
 
-        // Traveling particles
         const positions = new Float32Array(def.count * 3);
         const offsets = new Float32Array(def.count);
         for (let i = 0; i < def.count; i++) {
@@ -521,32 +636,32 @@ export function HoloScene({ className = "" }: { className?: string }) {
         const t = performance.now() * 0.001 - startTime;
         bodyMat.uniforms.uTime.value = t;
         lungMat.uniforms.uTime.value = t;
+        heartMat.uniforms.uTime.value = t;
+        renalMat.uniforms.uTime.value = t;
 
         if (!prefersReduced) {
           pointer.x += (pointer.targetX - pointer.x) * 0.05;
           pointer.y += (pointer.targetY - pointer.y) * 0.05;
 
-          bodyGroup.rotation.y = Math.sin(t * 0.35) * 0.22 + pointer.x * 0.26;
-          bodyGroup.rotation.x = pointer.y * 0.08;
-          bodyGroup.position.y = 0.08 + Math.sin(t * 1.1) * 0.025;
+          bodyPivot.rotation.y = Math.sin(t * 0.35) * 0.24 + pointer.x * 0.28;
+          bodyPivot.rotation.x = pointer.y * 0.08;
+          bodyPivot.position.y = Math.sin(t * 1.1) * 0.02;
 
           // 72 bpm realistic lub-dub cardiac pulse (1.2 Hz)
           const cycle = (t * 1.2) % 1;
           const lub = Math.exp(-Math.pow((cycle - 0.14) * 14, 2));
           const dub = Math.exp(-Math.pow((cycle - 0.32) * 18, 2)) * 0.65;
-          const pulse = 1 + (lub + dub) * 0.32;
-          heart.scale.setScalar(pulse);
-          heartGlow.scale.setScalar(1 + (lub + dub) * 0.65);
+          heartMat.uniforms.uPulse.value = lub + dub;
 
-          // Rotate rings
+          capsuleGroup.position.y = -0.92 + Math.sin(t * 1.4) * 0.06;
+          capsuleGroup.rotation.z = -0.65 + Math.sin(t * 0.8) * 0.12;
+
           rings[0].rotation.z = t * 0.22;
           rings[1].rotation.z = -t * 0.16;
           rings[2].rotation.z = t * 0.1;
 
-          // Dust drift
           dust.rotation.y = t * 0.03;
 
-          // Update Bezier particle streams
           for (const stream of activeStreams) {
             const attr = stream.points.geometry.getAttribute(
               "position",
@@ -573,6 +688,8 @@ export function HoloScene({ className = "" }: { className?: string }) {
       }
 
       return () => {
+        disposed = true;
+        abort.abort();
         cancelAnimationFrame(rafId);
         container.removeEventListener("pointermove", handlePointerMove);
         container.removeEventListener("pointerleave", handlePointerLeave);
@@ -609,7 +726,7 @@ export function HoloScene({ className = "" }: { className?: string }) {
     <div
       ref={containerRef}
       className={`relative h-full w-full select-none ${className}`}
-      aria-label="Interactive 3D holographic clinical medication intelligence visualization"
+      aria-label="Interactive 3D BodyParts3D holographic clinical medication intelligence visualization"
     />
   );
 }
