@@ -37,16 +37,18 @@ export function ClinicalEnvironment({
     let width = (canvas.width = window.innerWidth);
     let height = (canvas.height = window.innerHeight);
 
-    const baseCount = width < 768 ? 16 : 36;
-    const maxTotal = width < 768 ? 56 : 120;
+    const baseCount = width < 768 ? 14 : 26;
+    const maxTotal = width < 768 ? 32 : 55;
     const particles: MicroParticle[] = Array.from({ length: baseCount }, () => {
       const depth = 0.45 + Math.random() * 0.55;
+      const angle = Math.random() * Math.PI * 2;
+      const spd = (0.14 + Math.random() * 0.22) * depth;
       return {
         x: Math.random() * width,
         y: Math.random() * height,
-        vx: (Math.random() - 0.5) * 0.24 * depth,
-        vy: (Math.random() - 0.5) * 0.24 * depth,
-        r: (1.0 + Math.random() * 1.4) * depth,
+        vx: Math.cos(angle) * spd,
+        vy: Math.sin(angle) * spd,
+        r: (1.1 + Math.random() * 1.2) * depth,
         depth,
       };
     });
@@ -58,21 +60,33 @@ export function ClinicalEnvironment({
     window.addEventListener("resize", onResize);
 
     let rafId = 0;
+    const pointer = { x: -9999, y: -9999, active: false };
 
-    // Clicking anywhere spawns a cluster of nodes & connecting sticks that wander in random directions
+    const onPointerMove = (e: PointerEvent) => {
+      pointer.x = e.clientX;
+      pointer.y = e.clientY;
+      pointer.active = true;
+    };
+    const onPointerLeave = () => {
+      pointer.active = false;
+    };
+    window.addEventListener("pointermove", onPointerMove, { passive: true });
+    document.documentElement.addEventListener("pointerleave", onPointerLeave);
+
+    // Clicking spawns 3 light nodes moving in distinct random angles that connect with mouse & neighbors
     const onPointerDown = (e: PointerEvent) => {
       if (reducedMotion || pausedRef.current) return;
-      const spawnCount = width < 768 ? 5 : 9;
+      const spawnCount = width < 768 ? 2 : 3;
       for (let i = 0; i < spawnCount; i += 1) {
         const angle = Math.random() * Math.PI * 2;
-        const speed = 0.25 + Math.random() * 0.55;
+        const speed = 0.35 + Math.random() * 0.45;
         const depth = 0.7 + Math.random() * 0.3;
         particles.push({
-          x: e.clientX + (Math.random() - 0.5) * 24,
-          y: e.clientY + (Math.random() - 0.5) * 24,
+          x: e.clientX + Math.cos(angle) * 10,
+          y: e.clientY + Math.sin(angle) * 10,
           vx: Math.cos(angle) * speed,
           vy: Math.sin(angle) * speed,
-          r: (1.3 + Math.random() * 1.3) * depth,
+          r: 1.5 + Math.random() * 0.9,
           depth,
           life: 1.0,
         });
@@ -95,17 +109,37 @@ export function ClinicalEnvironment({
       for (let i = particles.length - 1; i >= 0; i -= 1) {
         const a = particles[i]!;
         if (!reducedMotion && !pausedRef.current) {
-          // Gentle random-direction wander for spawned particles
-          if (a.life !== undefined) {
-            a.vx += (Math.random() - 0.5) * 0.025;
-            a.vy += (Math.random() - 0.5) * 0.025;
-            const spd = Math.hypot(a.vx, a.vy);
-            if (spd > 0.75) {
-              a.vx = (a.vx / spd) * 0.75;
-              a.vy = (a.vy / spd) * 0.75;
+          // Slight angular rotation so nodes curve & drift in varied angles
+          const turn = a.life !== undefined ? 0.008 : 0.003;
+          const cos = Math.cos(turn);
+          const sin = Math.sin(turn);
+          const nvx = a.vx * cos - a.vy * sin;
+          const nvy = a.vx * sin + a.vy * cos;
+          a.vx = nvx;
+          a.vy = nvy;
+
+          // Subtle mouse deflection so cursor moves nearby nodes smoothly
+          if (pointer.active) {
+            const dx = a.x - pointer.x;
+            const dy = a.y - pointer.y;
+            const d = Math.hypot(dx, dy);
+            if (d > 8 && d < 120) {
+              const push = ((120 - d) / 120) * 0.045;
+              a.vx += (dx / d) * push;
+              a.vy += (dy / d) * push;
             }
-            a.life -= 0.00045;
-            if (a.life <= 0.03) {
+          }
+
+          const spd = Math.hypot(a.vx, a.vy);
+          const maxSpd = a.life !== undefined ? 0.85 : 0.42;
+          if (spd > maxSpd) {
+            a.vx = (a.vx / spd) * maxSpd;
+            a.vy = (a.vy / spd) * maxSpd;
+          }
+
+          if (a.life !== undefined) {
+            a.life -= 0.0005;
+            if (a.life <= 0.04) {
               particles.splice(i, 1);
               continue;
             }
@@ -123,20 +157,33 @@ export function ClinicalEnvironment({
         const isSpawned = a.life !== undefined;
         ctx.beginPath();
         ctx.arc(a.x, a.y, a.r, 0, Math.PI * 2);
-        ctx.fillStyle = `rgba(105, 217, 240, ${(isSpawned ? 0.58 : 0.28 + a.depth * 0.22) * alphaScale * lifeA})`;
+        ctx.fillStyle = `rgba(105, 217, 240, ${(isSpawned ? 0.55 : 0.28 + a.depth * 0.18) * alphaScale * lifeA})`;
         ctx.fill();
+
+        // Connect node to mouse cursor within 165px
+        if (pointer.active) {
+          const md = Math.hypot(a.x - pointer.x, a.y - pointer.y);
+          if (md < 165) {
+            ctx.beginPath();
+            ctx.moveTo(a.x, a.y);
+            ctx.lineTo(pointer.x, pointer.y);
+            ctx.strokeStyle = `rgba(169, 155, 255, ${(1 - md / 165) * 0.34 * alphaScale * lifeA})`;
+            ctx.lineWidth = 1.0;
+            ctx.stroke();
+          }
+        }
 
         for (let j = i + 1; j < particles.length; j += 1) {
           const b = particles[j]!;
           const dist = Math.hypot(a.x - b.x, a.y - b.y);
-          if (dist < 180) {
+          if (dist < 170) {
             const lifeFade = Math.min(lifeA, b.life ?? 1);
-            const boost = isSpawned || b.life !== undefined ? 0.38 : 0.24;
+            const boost = isSpawned || b.life !== undefined ? 0.34 : 0.2;
             ctx.beginPath();
             ctx.moveTo(a.x, a.y);
             ctx.lineTo(b.x, b.y);
-            ctx.strokeStyle = `rgba(34, 199, 192, ${(1 - dist / 180) * boost * alphaScale * lifeFade})`;
-            ctx.lineWidth = isSpawned || b.life !== undefined ? 1.15 : 0.9;
+            ctx.strokeStyle = `rgba(34, 199, 192, ${(1 - dist / 170) * boost * alphaScale * lifeFade})`;
+            ctx.lineWidth = isSpawned || b.life !== undefined ? 1.05 : 0.85;
             ctx.stroke();
           }
         }
@@ -151,6 +198,8 @@ export function ClinicalEnvironment({
     return () => {
       cancelAnimationFrame(rafId);
       window.removeEventListener("resize", onResize);
+      window.removeEventListener("pointermove", onPointerMove);
+      document.documentElement.removeEventListener("pointerleave", onPointerLeave);
       window.removeEventListener("pointerdown", onPointerDown);
     };
   }, []);
@@ -192,29 +241,6 @@ export function ClinicalEnvironment({
         aria-hidden="true"
         className="absolute inset-0 bg-[radial-gradient(circle_at_50%_0%,rgba(34,199,192,0.03),transparent_55%)]"
       />
-
-      {/* Sweeping ECG-inspired clinical signal waveform */}
-      <svg
-        aria-hidden="true"
-        viewBox="0 0 1200 120"
-        className="absolute bottom-8 left-0 w-full opacity-[0.18]"
-        preserveAspectRatio="none"
-        style={{ transform: `translate3d(${-scrollProgress * 70}px, 0, 0)` }}
-      >
-        <defs>
-          <linearGradient id="ecg-sweep" x1="0%" y1="0%" x2="100%" y2="0%">
-            <stop offset="0%" stopColor="#22C7C0" stopOpacity="0" />
-            <stop offset="50%" stopColor="#69D9F0" stopOpacity="0.95" />
-            <stop offset="100%" stopColor="#A99BFF" stopOpacity="0" />
-          </linearGradient>
-        </defs>
-        <path
-          d="M0 60 L220 60 L245 60 L260 40 L275 82 L292 16 L310 98 L325 56 L342 60 L620 60 L645 60 L660 42 L675 80 L692 18 L710 96 L725 58 L742 60 L1200 60"
-          fill="none"
-          stroke="url(#ecg-sweep)"
-          strokeWidth="2"
-        />
-      </svg>
 
       <canvas ref={canvasRef} className="absolute inset-0 h-full w-full" aria-hidden="true" />
     </div>

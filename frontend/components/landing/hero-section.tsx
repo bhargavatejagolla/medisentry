@@ -269,10 +269,10 @@ export function HeroSection({
           className="relative lg:col-span-7"
         >
           <div className="relative min-h-[480px] w-full overflow-visible lg:h-[520px]">
-            {/* Soft ambient glow behind anatomy — blends seamlessly with background */}
+            {/* Soft dark protective halo behind human anatomy so background sticks never clutter the 3D body */}
             <div
               aria-hidden="true"
-              className="pointer-events-none absolute left-1/2 top-1/2 h-[380px] w-[380px] -translate-x-1/2 -translate-y-1/2 rounded-full bg-[#22C7C0]/12 blur-[110px]"
+              className="pointer-events-none absolute left-1/2 top-1/2 h-[440px] w-[360px] -translate-x-1/2 -translate-y-1/2 rounded-full bg-[radial-gradient(circle,rgba(2,8,14,0.88)_0%,rgba(2,8,14,0.48)_55%,transparent_78%)]"
             />
 
             {/* 3D Fresnel Hologram + Particle Streams */}
