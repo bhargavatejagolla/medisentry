@@ -63,27 +63,8 @@ export function ResolutionSection() {
           eyebrow="Medication Intelligence"
           title="Resolve the medicine."
           accent="Preserve the uncertainty."
-          subtitle="Brand-to-generic mapping, combination separation, and explicit ambiguity flags—never silent auto-confirmation."
+          subtitle="Brand-to-generic mapping, combination separation, and explicit ambiguity flags."
         />
-
-        <div className="mt-6 flex flex-wrap items-center gap-2 text-[11px] font-medium text-[#8BA9B8]">
-          {[
-            "Original text",
-            "Candidate match",
-            "Combo split",
-            "Missing attributes",
-            "Pharmacist verifies",
-          ].map((stage, i, arr) => (
-            <span key={stage} className="inline-flex items-center gap-2">
-              <span className="rounded-full border border-[#123C46] bg-[#0D2632]/70 px-3 py-1 text-[#E8F4F5]">
-                {stage}
-              </span>
-              {i < arr.length - 1 ? (
-                <ArrowRight className="h-3 w-3 text-[#A99BFF]" />
-              ) : null}
-            </span>
-          ))}
-        </div>
 
         <div className="mt-8 flex flex-wrap gap-2.5">
           {EXAMPLES.map((item) => (

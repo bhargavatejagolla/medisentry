@@ -8,16 +8,15 @@ import { Reveal, SectionHeader } from "./motion-primitives";
 const ROLES = [
   {
     title: "Patient",
-    badge: "Extended Product Capability",
+    badge: "Personal Portal",
     accent: "glass-optical",
     icon: Users,
     href: "/login/patient",
     authedHref: "/portal",
     points: [
-      "View own consolidated medication history",
-      "Upload prescriptions with prescribing doctor & date",
-      "Submit correction requests when medicines change",
-      "Read reviewed safety notices with clear disclaimers",
+      "Consolidated medication history",
+      "Upload prescriptions with dates",
+      "Request medication corrections",
     ],
   },
   {
@@ -28,24 +27,22 @@ const ROLES = [
     href: "/login/pharmacy",
     authedHref: "/pharmacy",
     points: [
-      "Process incoming OCR & extraction queue",
-      "Verify brand, strength & combination candidates",
-      "Reconcile multi-doctor lists & flag duplicates",
-      "Escalate unresolved risks to clinicians",
+      "Verify OCR & drug candidates",
+      "Split combination brands",
+      "Flag duplicates & escalate",
     ],
   },
   {
     title: "Clinician",
-    badge: "Final Clinical Authority",
+    badge: "Clinical Authority",
     accent: "glass-frosted",
     icon: Stethoscope,
     href: "/login/clinical",
     authedHref: "/clinical",
     points: [
-      "Inspect consolidated view & missing-context gaps",
-      "Run deterministic safety assessments",
-      "Review evidence-backed alerts & limitations",
-      "Document final decisions in append-only audit trail",
+      "Run deterministic safety checks",
+      "Review evidence & eGFR gaps",
+      "Sign off in immutable audit trail",
     ],
   },
 ];

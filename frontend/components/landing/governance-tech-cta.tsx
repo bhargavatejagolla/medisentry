@@ -16,20 +16,17 @@ const GOVERNANCE_PILLARS = [
   {
     icon: Lock,
     title: "PostgreSQL RLS & Least Privilege",
-    detail:
-      "Patient-level Row-Level Security policies isolate every record, document, and review history row by authenticated user and active organization.",
+    detail: "Patient-level Row-Level Security isolates every record by user and organization.",
   },
   {
     icon: Database,
-    title: "Governed Evidence & Catalogue Versions",
-    detail:
-      "Clinical rules, effective dates, and medication catalogue snapshots are versioned and tracked on every assessment finding.",
+    title: "Versioned Evidence & Catalogues",
+    detail: "Clinical rules, effective dates, and drug snapshots are tracked on every finding.",
   },
   {
     icon: ShieldCheck,
-    title: "Uncertainty & Human Oversight",
-    detail:
-      "Missing eGFR, weight, or ambiguous drug matches are surfaced explicitly. MediSentry never claims an incomplete list is safe.",
+    title: "Explicit Uncertainty & Oversight",
+    detail: "Missing eGFR or ambiguous matches are surfaced clearly; never claims an incomplete list is safe.",
   },
 ];
 

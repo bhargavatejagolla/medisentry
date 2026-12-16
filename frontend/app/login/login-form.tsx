@@ -80,7 +80,7 @@ export function LoginForm({ portal }: { portal?: string }) {
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [focusedField, setFocusedField] = useState<"none" | "name" | "email" | "password">("none");
-  const [typingTick, setTypingTick] = useState(0);
+  const isTyping = focusedField !== "none";
 
   const [busy, setBusy] = useState(false);
   const [authSuccess, setAuthSuccess] = useState(false);
@@ -177,10 +177,10 @@ export function LoginForm({ portal }: { portal?: string }) {
           maxOpacity={0.48}
           fillOpacity={0.035}
           gridOpacity={0.055}
-          spotlight={0.45}
-          ambient={0.1}
+          spotlight={isTyping ? 0 : 0.45}
+          ambient={isTyping ? 0 : 0.1}
           edgeFade={0.24}
-          clickPulse
+          clickPulse={!isTyping}
           dpr={1.5}
         />
       </div>
@@ -251,7 +251,6 @@ export function LoginForm({ portal }: { portal?: string }) {
               mode={mode}
               focusedField={focusedField}
               submitting={busy}
-              typingTick={typingTick}
             />
           </div>
 
@@ -395,21 +394,10 @@ export function LoginForm({ portal }: { portal?: string }) {
                         value={email}
                         onFocus={() => setFocusedField("email")}
                         onBlur={() => setFocusedField("none")}
-                        onChange={(e) => {
-                          setEmail(e.target.value);
-                          setTypingTick((t) => t + 1);
-                        }}
+                        onChange={(e) => setEmail(e.target.value)}
                         className="h-11 w-full rounded-xl border border-[#123C46] bg-[#06131C]/90 pl-10 pr-3 text-sm text-[#E8F4F5] placeholder-[#8BA9B8]/60 outline-none transition-colors focus:border-[#22C7C0] focus:ring-2 focus:ring-[#22C7C0]/25"
                         placeholder="name@organization.com"
                       />
-                      {focusedField === "email" && mode === "login" && (
-                        <motion.div
-                          aria-hidden="true"
-                          animate={{ x: ["-100%", "100%"] }}
-                          transition={{ duration: 2.0, repeat: Infinity, ease: "linear" }}
-                          className="pointer-events-none absolute bottom-0 left-0 h-[2px] w-1/2 bg-gradient-to-r from-transparent via-[#69D9F0] to-transparent"
-                        />
-                      )}
                     </div>
                   </div>
 
@@ -431,10 +419,7 @@ export function LoginForm({ portal }: { portal?: string }) {
                         value={password}
                         onFocus={() => setFocusedField("password")}
                         onBlur={() => setFocusedField("none")}
-                        onChange={(e) => {
-                          setPassword(e.target.value);
-                          setTypingTick((t) => t + 1);
-                        }}
+                        onChange={(e) => setPassword(e.target.value)}
                         className="h-11 w-full rounded-xl border border-[#123C46] bg-[#06131C]/90 pl-10 pr-11 text-sm text-[#E8F4F5] placeholder-[#8BA9B8]/60 outline-none transition-colors focus:border-[#22C7C0] focus:ring-2 focus:ring-[#22C7C0]/25"
                         placeholder="Enter your password"
                       />
@@ -531,10 +516,7 @@ export function LoginForm({ portal }: { portal?: string }) {
                         value={displayName}
                         onFocus={() => setFocusedField("name")}
                         onBlur={() => setFocusedField("none")}
-                        onChange={(e) => {
-                          setDisplayName(e.target.value);
-                          setTypingTick((t) => t + 1);
-                        }}
+                        onChange={(e) => setDisplayName(e.target.value)}
                         className="h-10 w-full rounded-xl border border-[#123C46] bg-[#06131C]/90 pl-10 pr-9 text-sm text-[#E8F4F5] placeholder-[#8BA9B8]/60 outline-none transition-colors focus:border-[#22C7C0] focus:ring-2 focus:ring-[#22C7C0]/25"
                         placeholder="Your full name"
                       />
@@ -568,21 +550,10 @@ export function LoginForm({ portal }: { portal?: string }) {
                         value={email}
                         onFocus={() => setFocusedField("email")}
                         onBlur={() => setFocusedField("none")}
-                        onChange={(e) => {
-                          setEmail(e.target.value);
-                          setTypingTick((t) => t + 1);
-                        }}
-                        className="h-11 w-full rounded-xl border border-[#123C46] bg-[#06131C]/90 pl-10 pr-3 text-sm text-[#E8F4F5] placeholder-[#8BA9B8]/60 outline-none transition-colors focus:border-[#22C7C0] focus:ring-2 focus:ring-[#22C7C0]/25"
+                        onChange={(e) => setEmail(e.target.value)}
+                        className="h-10 w-full rounded-xl border border-[#123C46] bg-[#06131C]/90 pl-10 pr-3 text-sm text-[#E8F4F5] placeholder-[#8BA9B8]/60 outline-none transition-colors focus:border-[#22C7C0] focus:ring-2 focus:ring-[#22C7C0]/25"
                         placeholder="name@organization.com"
                       />
-                      {focusedField === "email" && mode === "signup" && (
-                        <motion.div
-                          aria-hidden="true"
-                          animate={{ x: ["-100%", "100%"] }}
-                          transition={{ duration: 2.0, repeat: Infinity, ease: "linear" }}
-                          className="pointer-events-none absolute bottom-0 left-0 h-[2px] w-1/2 bg-gradient-to-r from-transparent via-[#69D9F0] to-transparent"
-                        />
-                      )}
                     </div>
                   </div>
 
@@ -604,10 +575,7 @@ export function LoginForm({ portal }: { portal?: string }) {
                         value={password}
                         onFocus={() => setFocusedField("password")}
                         onBlur={() => setFocusedField("none")}
-                        onChange={(e) => {
-                          setPassword(e.target.value);
-                          setTypingTick((t) => t + 1);
-                        }}
+                        onChange={(e) => setPassword(e.target.value)}
                         className="h-11 w-full rounded-xl border border-[#123C46] bg-[#06131C]/90 pl-10 pr-11 text-sm text-[#E8F4F5] placeholder-[#8BA9B8]/60 outline-none transition-colors focus:border-[#22C7C0] focus:ring-2 focus:ring-[#22C7C0]/25"
                         placeholder="Create a password (min 8 chars)"
                       />
