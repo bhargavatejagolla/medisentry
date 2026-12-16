@@ -16,6 +16,7 @@ from ..authorization.permissions import bind_rls_identity
 from ..db.models import (
     OrganizationMembershipRow,
     OrganizationRow,
+    PatientUserLinkRow,
     PermissionRow,
     ProfileRow,
     RolePermissionRow,
@@ -118,6 +119,30 @@ def list_my_organizations(
                 item["permissions"].append(pkey)
     for item in grouped.values():
         item["permissions"].sort()
+
+    # Also include organizations where the user has a verified Patient-role link
+    patient_orgs = db.execute(
+        select(OrganizationRow.id, OrganizationRow.name, OrganizationRow.slug)
+        .join(PatientUserLinkRow, PatientUserLinkRow.organization_id == OrganizationRow.id)
+        .where(
+            PatientUserLinkRow.user_id == str(user.id),
+            PatientUserLinkRow.verification_status == "verified",
+            PatientUserLinkRow.revoked_at.is_(None),
+            OrganizationRow.status == "active",
+        )
+    ).all()
+    for oid, name, slug in patient_orgs:
+        item = grouped.setdefault(
+            str(oid),
+            {"id": str(oid), "name": name, "slug": slug, "roles": [], "permissions": []},
+        )
+        if "patient" not in item["roles"]:
+            item["roles"].append("patient")
+        for pkey in ("patient.own.read", "patient.own.document.upload", "patient.own.correction.request"):
+            if pkey not in item["permissions"]:
+                item["permissions"].append(pkey)
+        item["permissions"].sort()
+
     return list(grouped.values())
 
 

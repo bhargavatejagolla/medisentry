@@ -8,6 +8,7 @@ from .documents import router as documents_router
 from .audit import router as audit_router
 from .catalogue import router as catalogue_router
 from .patients import router as patients_router
+from .portal import router as portal_router
 from .prescriptions import router as prescriptions_router
 from .medications import router as medications_router
 from .medication_intelligence import router as medication_intelligence_router
@@ -22,6 +23,7 @@ from .workqueue import router as workqueue_router
 router = APIRouter()
 router.include_router(auth_router)
 router.include_router(patients_router)
+router.include_router(portal_router)
 router.include_router(medications_router)
 router.include_router(medication_intelligence_router)
 router.include_router(monitoring_router)

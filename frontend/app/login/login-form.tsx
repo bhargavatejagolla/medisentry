@@ -28,6 +28,10 @@ const PORTAL_META: Record<string, { title: string; subtitle: string }> = {
     title: "Auditor Workspace Sign-In",
     subtitle: "Authorized auditors: read-only inspection of assessment provenance and audit trails.",
   },
+  patient: {
+    title: "Patient Portal Sign-In",
+    subtitle: "Patients: view your own verified medication history, upload prescriptions, and request corrections.",
+  },
 };
 
 export function LoginForm({ portal }: { portal?: string }) {

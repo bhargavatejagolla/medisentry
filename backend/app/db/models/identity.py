@@ -147,3 +147,33 @@ class PatientAccessRow(UUIDPrimaryKeyMixin, Base):
     revoked_at: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True), nullable=True
     )
+
+
+class PatientUserLinkRow(UUIDPrimaryKeyMixin, CreatedAtMixin, Base):
+    """Verified link binding a Patient-role Supabase user strictly to their own PatientRow."""
+
+    __tablename__ = "patient_user_links"
+    __table_args__ = (
+        UniqueConstraint("patient_id", "user_id", name="uq_patient_user_link"),
+        CheckConstraint(
+            "verification_status IN ('pending', 'verified', 'revoked')",
+            name="ck_patient_user_links_status",
+        ),
+        Index("ix_patient_user_links_user", "user_id", "verification_status"),
+    )
+
+    organization_id: Mapped[str] = mapped_column(
+        GUID(), ForeignKey("organizations.id", ondelete="RESTRICT"), nullable=False
+    )
+    patient_id: Mapped[str] = mapped_column(
+        GUID(), ForeignKey("patients.id", ondelete="RESTRICT"), nullable=False
+    )
+    user_id: Mapped[str] = mapped_column(
+        GUID(), ForeignKey("profiles.id", ondelete="RESTRICT"), nullable=False
+    )
+    verification_status: Mapped[str] = mapped_column(String(32), default="verified", nullable=False)
+    verified_by: Mapped[str | None] = mapped_column(
+        GUID(), ForeignKey("profiles.id", ondelete="SET NULL"), nullable=True
+    )
+    verified_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
