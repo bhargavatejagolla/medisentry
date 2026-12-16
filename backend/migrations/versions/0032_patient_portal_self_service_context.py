@@ -60,7 +60,10 @@ def upgrade() -> None:
     """)
 
     # Explicit self-read policies for the portal's persisted record views.
-    for table in ("patient_medications", "patient_documents", "patient_conditions", "patient_allergies", "clinical_observations"):
+    op.execute('''CREATE POLICY patient_medications_verified_patient_self_select
+      ON public."patient_medications" FOR SELECT
+      USING (public.medisentry_patient_user_link_can_access_patient(patient_id::text))''')
+    for table in ("patient_documents", "patient_conditions", "patient_allergies", "clinical_observations"):
         op.execute(f'''CREATE POLICY {table}_verified_patient_self_select
           ON public."{table}" FOR SELECT
           USING (public.medisentry_patient_user_link_can_access_patient(patient_id::text, organization_id::text))''')

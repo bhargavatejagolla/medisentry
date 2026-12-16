@@ -7,7 +7,7 @@ from uuid import uuid4
 
 from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel, ConfigDict, Field
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
 from ..authorization.patient_access import patient_access_exists, require_patient_access
@@ -162,6 +162,16 @@ class EscalationRespondRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
     action: Literal["acknowledge", "respond", "close"]
     response_note: str | None = Field(default=None, max_length=4000)
+    expected_version: int | None = Field(default=None, ge=1)
+    idempotency_key: str | None = Field(default=None, min_length=1, max_length=128)
+
+
+_ESCALATION_TRANSITIONS: dict[str, set[str]] = {
+    "open": {"acknowledge", "respond", "close"},
+    "acknowledged": {"respond", "close"},
+    "responded": {"close"},
+    "closed": set(),
+}
 
 
 def _serialize_escalation(
@@ -184,6 +194,7 @@ def _serialize_escalation(
         "reason": row.reason,
         "clinical_summary": row.clinical_summary,
         "status": row.status,
+        "version": row.version,
         "clinician_response": row.clinician_response,
         "responded_by_user_id": row.responded_by_user_id,
         "responded_by_name": (
@@ -358,27 +369,96 @@ def respond_to_escalation(
     if esc is None:
         raise HTTPException(status_code=404, detail="Clinical escalation not found")
     require_patient_access(db, context, esc.patient_id, "write")
-    if esc.status == "closed":
-        raise HTTPException(status_code=409, detail="Escalation is already closed")
+
+    is_supervisor = (
+        "organization.manage" in context.permissions
+        or "platform.manage" in context.permissions
+    )
+    if (
+        esc.assigned_clinician_user_id is not None
+        and str(context.user_id) != str(esc.assigned_clinician_user_id)
+        and not is_supervisor
+    ):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Only the assigned clinician or an organization supervisor may respond to this escalation.",
+        )
+
+    clean_idem = payload.idempotency_key.strip() if payload.idempotency_key else None
+    if clean_idem and esc.last_idempotency_key == clean_idem:
+        user_ids = {
+            u
+            for u in (esc.escalated_by_user_id, esc.assigned_clinician_user_id, esc.responded_by_user_id)
+            if u
+        }
+        names = (
+            {
+                p.id: (p.display_name or p.email or "")
+                for p in db.scalars(select(ProfileRow).where(ProfileRow.id.in_(user_ids))).all()
+            }
+            if user_ids
+            else {}
+        )
+        return _serialize_escalation(esc, names)
+
+    allowed_actions = _ESCALATION_TRANSITIONS.get(esc.status, set())
+    if payload.action not in allowed_actions:
+        raise HTTPException(
+            status_code=409,
+            detail=f"Cannot '{payload.action}' an escalation in status '{esc.status}'.",
+        )
+
+    current_version = esc.version
+    if payload.expected_version is not None and payload.expected_version != current_version:
+        raise HTTPException(
+            status_code=409,
+            detail=f"Escalation was modified concurrently (expected version {payload.expected_version}, current {current_version}).",
+        )
 
     now = datetime.now(UTC)
+    new_status = esc.status
+    new_response = esc.clinician_response
+    new_responder = esc.responded_by_user_id
+    new_responded_at = esc.responded_at
+    new_closed_at = esc.closed_at
+
     if payload.action == "acknowledge":
-        esc.status = "acknowledged"
+        new_status = "acknowledged"
     elif payload.action == "respond":
         if not (payload.response_note and payload.response_note.strip()):
             raise HTTPException(status_code=422, detail="A clinician response note is required")
-        esc.status = "responded"
-        esc.clinician_response = payload.response_note.strip()
-        esc.responded_by_user_id = str(context.user_id)
-        esc.responded_at = now
+        new_status = "responded"
+        new_response = payload.response_note.strip()
+        new_responder = str(context.user_id)
+        new_responded_at = now
     else:
-        esc.status = "closed"
+        new_status = "closed"
         if payload.response_note and payload.response_note.strip():
-            esc.clinician_response = payload.response_note.strip()
-        esc.responded_by_user_id = str(context.user_id)
-        esc.responded_at = esc.responded_at or now
-        esc.closed_at = now
-    esc.updated_at = now
+            new_response = payload.response_note.strip()
+        new_responder = str(context.user_id)
+        new_responded_at = new_responded_at or now
+        new_closed_at = now
+
+    cas_res = db.execute(
+        update(ClinicalEscalationRow)
+        .where(
+            ClinicalEscalationRow.id == esc.id,
+            ClinicalEscalationRow.version == current_version,
+        )
+        .values(
+            status=new_status,
+            clinician_response=new_response,
+            responded_by_user_id=new_responder,
+            responded_at=new_responded_at,
+            closed_at=new_closed_at,
+            version=current_version + 1,
+            last_idempotency_key=clean_idem or esc.last_idempotency_key,
+            updated_at=now,
+        )
+    )
+    if getattr(cas_res, "rowcount", 0) != 1:
+        db.rollback()
+        raise HTTPException(status_code=409, detail="Escalation was modified concurrently by another reviewer.")
 
     db.add(
         OperationalNotificationRow(
@@ -387,7 +467,7 @@ def respond_to_escalation(
             recipient_user_id=esc.escalated_by_user_id,
             event_type="clinical_escalation_updated",
             title=f"Clinician {payload.action}ed escalation",
-            body=(payload.response_note or f"Escalation marked {esc.status}")[:300],
+            body=(payload.response_note or f"Escalation marked {new_status}")[:300],
             resource_type="clinical_escalation",
             resource_id=esc.id,
         )
@@ -400,7 +480,18 @@ def respond_to_escalation(
             action="clinical_escalation_responded",
             target_type="clinical_escalation",
             target_id=esc.id,
-            details_json=json.dumps({"action": payload.action, "status": esc.status}),
+            details_json=json.dumps(
+                {
+                    "action": payload.action,
+                    "previous_status": esc.status,
+                    "new_status": new_status,
+                    "version": current_version + 1,
+                    "supervisor_override": (
+                        esc.assigned_clinician_user_id is not None
+                        and str(context.user_id) != str(esc.assigned_clinician_user_id)
+                    ),
+                }
+            ),
         )
     )
     db.commit()

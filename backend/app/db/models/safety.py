@@ -488,3 +488,5 @@ class ClinicalEscalationRow(UUIDPrimaryKeyMixin, TimestampMixin, Base):
     )
     responded_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     closed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    version: Mapped[int] = mapped_column(Integer, default=1, server_default="1", nullable=False)
+    last_idempotency_key: Mapped[str | None] = mapped_column(String(128), nullable=True)

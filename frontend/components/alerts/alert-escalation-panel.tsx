@@ -61,11 +61,22 @@ export function AlertEscalationPanel({
       escalationId,
       action,
       response_note,
+      expected_version,
     }: {
       escalationId: string;
       action: "acknowledge" | "respond" | "close";
       response_note?: string | null;
-    }) => pharmacyApi.respondToEscalation(escalationId, { action, response_note }),
+      expected_version?: number;
+    }) =>
+      pharmacyApi.respondToEscalation(escalationId, {
+        action,
+        response_note,
+        expected_version,
+        idempotency_key:
+          typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
+            ? crypto.randomUUID()
+            : `${Date.now()}-${Math.random().toString(36).slice(2, 10)}`,
+      }),
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: ["alerts", "escalations", alertId] });
       void qc.invalidateQueries({ queryKey: ["pharmacy-escalations"] });
@@ -174,26 +185,33 @@ export function AlertEscalationPanel({
                           variant="secondary"
                           disabled={respondMut.isPending}
                           onClick={() =>
-                            respondMut.mutate({ escalationId: esc.id, action: "acknowledge" })
+                            respondMut.mutate({
+                              escalationId: esc.id,
+                              action: "acknowledge",
+                              expected_version: esc.version,
+                            })
                           }
                         >
                           Acknowledge
                         </Button>
                       )}
-                      <Button
-                        type="button"
-                        size="sm"
-                        disabled={respondMut.isPending || !(responseNotes[esc.id] ?? "").trim()}
-                        onClick={() =>
-                          respondMut.mutate({
-                            escalationId: esc.id,
-                            action: "respond",
-                            response_note: (responseNotes[esc.id] ?? "").trim(),
-                          })
-                        }
-                      >
-                        Record Response
-                      </Button>
+                      {(esc.status === "open" || esc.status === "acknowledged") && (
+                        <Button
+                          type="button"
+                          size="sm"
+                          disabled={respondMut.isPending || !(responseNotes[esc.id] ?? "").trim()}
+                          onClick={() =>
+                            respondMut.mutate({
+                              escalationId: esc.id,
+                              action: "respond",
+                              response_note: (responseNotes[esc.id] ?? "").trim(),
+                              expected_version: esc.version,
+                            })
+                          }
+                        >
+                          Record Response
+                        </Button>
+                      )}
                       <Button
                         type="button"
                         size="sm"
@@ -204,6 +222,7 @@ export function AlertEscalationPanel({
                             escalationId: esc.id,
                             action: "close",
                             response_note: (responseNotes[esc.id] ?? "").trim() || null,
+                            expected_version: esc.version,
                           })
                         }
                       >

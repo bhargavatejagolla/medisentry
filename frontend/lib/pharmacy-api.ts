@@ -92,6 +92,7 @@ export const ClinicalEscalationSchema = z.object({
   reason: z.string(),
   clinical_summary: z.string().nullable().optional(),
   status: z.string(),
+  version: z.number().optional(),
   clinician_response: z.string().nullable().optional(),
   responded_by_name: z.string().nullable().optional(),
   responded_at: z.string().nullable().optional(),
@@ -335,6 +336,8 @@ export const pharmacyApi = {
     payload: {
       action: "acknowledge" | "respond" | "close";
       response_note?: string | null;
+      expected_version?: number;
+      idempotency_key?: string;
     }
   ) =>
     apiRequest(

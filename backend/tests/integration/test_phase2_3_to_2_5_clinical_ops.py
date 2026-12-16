@@ -401,3 +401,233 @@ def test_phase2_3_to_2_5_reconciliation_escalation_and_patient_context() -> None
         assert client.get(f"/pharmacy/patients/{patient.id}/context", headers={"X-Organization-ID": org_a}).status_code == 403
     finally:
         app.dependency_overrides.clear()
+
+
+def test_phase2_6_clinical_safety_hardening_identity_vs_verification_and_escalation_cas() -> None:
+    db = _mem_db()
+    org_a = str(uuid4())
+    db.add(OrganizationRow(id=org_a, name="Hardening Hospital", slug=f"hh-{org_a[:8]}", status="active"))
+
+    perm_ids: dict[str, str] = {}
+    for code, desc in PERMISSIONS.items():
+        pid = str(uuid4())
+        perm_ids[code] = pid
+        db.add(PermissionRow(id=pid, code=code, description=desc))
+
+    def _role(name: str, perms: tuple[str, ...] | frozenset[str]) -> str:
+        rid = str(uuid4())
+        db.add(RoleRow(id=rid, name=name, description=name))
+        for p in perms:
+            db.add(RolePermissionRow(role_id=rid, permission_id=perm_ids[p]))
+        return rid
+
+    reconcile_only_role = _role("reconcile_only", ("patient.read", "prescription.reconcile"))
+    clinician_role = _role("clinician", ROLE_PERMISSIONS["clinician"] | {"alert.review"})
+    admin_role = _role("org_admin", ROLE_PERMISSIONS["organization_administrator"])
+    pharma_role = _role("pharmacist", ROLE_PERMISSIONS["pharmacist"])
+
+    rec_uid = uuid4()
+    pharma_uid = uuid4()
+    clin_a_uid = uuid4()
+    clin_b_uid = uuid4()
+    admin_uid = uuid4()
+
+    for uid, email, name, rid in (
+        (rec_uid, "rec@hh.org", "Rec Only", reconcile_only_role),
+        (pharma_uid, "pharma@hh.org", "Pharm P", pharma_role),
+        (clin_a_uid, "clina@hh.org", "Dr. A", clinician_role),
+        (clin_b_uid, "clinb@hh.org", "Dr. B", clinician_role),
+        (admin_uid, "admin@hh.org", "Admin Sup", admin_role),
+    ):
+        db.add(ProfileRow(id=str(uid), email=email, display_name=name, status="active"))
+        db.add(
+            OrganizationMembershipRow(
+                id=str(uuid4()),
+                organization_id=org_a,
+                user_id=str(uid),
+                role_id=rid,
+                status="active",
+            )
+        )
+
+    patient = PatientRow(
+        id=str(uuid4()),
+        organization_id=org_a,
+        created_by=str(clin_a_uid),
+        display_name="Hardening Patient",
+        age=65,
+    )
+    db.add(patient)
+    db.flush()
+    for uid in (rec_uid, pharma_uid, clin_a_uid, clin_b_uid, admin_uid):
+        db.add(
+            PatientAccessRow(
+                id=str(uuid4()),
+                organization_id=org_a,
+                patient_id=patient.id,
+                user_id=str(uid),
+                access_level="write",
+                granted_by=str(clin_a_uid),
+            )
+        )
+
+    assm = AssessmentRow(
+        id=str(uuid4()),
+        patient_id=patient.id,
+        reference_version="1.0",
+        completeness_status="complete",
+        summary_json='{"highest_severity": "high", "total_alerts": 1}',
+        disclaimer="Decision support only.",
+        no_issue_statement="Issues detected.",
+        triggered_by=str(clin_a_uid),
+    )
+    db.add(assm)
+    db.flush()
+    alert = AlertRow(
+        id=str(uuid4()),
+        assessment_id=assm.id,
+        issue_type="interaction",
+        severity="high",
+        rule_id="INT001",
+        reference_version="1.0",
+        med_ids_json="[]",
+        med_names_json='["Warfarin", "Ibuprofen"]',
+        match_confidences_json="[1.0, 1.0]",
+        suggested_action="Avoid concurrent NSAID",
+        score=0.9,
+        title="Warfarin + Ibuprofen",
+        review_status="open",
+        version=1,
+    )
+    db.add(alert)
+    db.commit()
+
+    current = {"user": AuthenticatedUser(id=rec_uid, email="rec@hh.org", role="authenticated")}
+
+    def _override_db():
+        yield db
+
+    def _override_user():
+        return current["user"]
+
+    app.dependency_overrides[get_db] = _override_db
+    app.dependency_overrides[get_current_user] = _override_user
+    try:
+        client = TestClient(app)
+
+        # 1. Reconcile-only user confirms identity on `start` -> resolution_status="confirmed", verified=False!
+        r_sess = client.post(
+            f"/patients/{patient.id}/reconciliations",
+            headers={"X-Organization-ID": org_a},
+            json={"source_label": "Patient intake", "status": "in_progress"},
+        )
+        assert r_sess.status_code == 201
+        sess_id = r_sess.json()["id"]
+
+        r_item = client.post(
+            f"/patients/{patient.id}/reconciliations/{sess_id}/items",
+            headers={"X-Organization-ID": org_a},
+            json={"reported_name": "Atorvastatin 20 mg", "source_type": "patient_report"},
+        )
+        assert r_item.status_code == 201
+        item_id = r_item.json()["id"]
+
+        assert (
+            client.patch(
+                f"/patients/{patient.id}/reconciliations/{sess_id}/items/{item_id}",
+                headers={"X-Organization-ID": org_a},
+                json={"decision": "start", "match_status": "confirmed", "decision_reason": "Matched catalogue"},
+            ).status_code
+            == 200
+        )
+        assert (
+            client.post(
+                f"/patients/{patient.id}/reconciliations/{sess_id}/complete",
+                headers={"X-Organization-ID": org_a},
+                json={"completeness_acknowledged": True},
+            ).status_code
+            == 200
+        )
+        created_med = db.scalar(select(PatientMedicationRow).where(PatientMedicationRow.patient_id == patient.id))
+        assert created_med is not None
+        assert created_med.resolution_status == "confirmed"
+        assert created_med.verified is False
+        assert created_med.verification_status == "unconfirmed"
+
+        # 2. Escalation assigned to Dr. A: Dr. B (unassigned other clinician) gets 403
+        current["user"] = AuthenticatedUser(id=pharma_uid, email="pharma@hh.org", role="authenticated")
+        r_esc = client.post(
+            f"/alerts/{alert.id}/escalations",
+            headers={"X-Organization-ID": org_a},
+            json={
+                "reason": "Need Dr. A sign-off",
+                "assigned_clinician_user_id": str(clin_a_uid),
+                "expected_alert_version": 1,
+            },
+        )
+        assert r_esc.status_code == 201
+        esc_id = r_esc.json()["id"]
+        assert r_esc.json()["version"] == 1
+
+        current["user"] = AuthenticatedUser(id=clin_b_uid, email="clinb@hh.org", role="authenticated")
+        assert (
+            client.post(
+                f"/alerts/escalations/{esc_id}/respond",
+                headers={"X-Organization-ID": org_a},
+                json={"action": "acknowledge", "expected_version": 1},
+            ).status_code
+            == 403
+        )
+
+        # 3. Dr. A acknowledges with idempotency_key, stale version returns 409, repeated acknowledge returns 409
+        current["user"] = AuthenticatedUser(id=clin_a_uid, email="clina@hh.org", role="authenticated")
+        r_ack = client.post(
+            f"/alerts/escalations/{esc_id}/respond",
+            headers={"X-Organization-ID": org_a},
+            json={"action": "acknowledge", "expected_version": 1, "idempotency_key": "ack-1"},
+        )
+        assert r_ack.status_code == 200
+        assert r_ack.json()["status"] == "acknowledged"
+        assert r_ack.json()["version"] == 2
+
+        # Idempotent replay returns same version=2 without error
+        r_ack_idem = client.post(
+            f"/alerts/escalations/{esc_id}/respond",
+            headers={"X-Organization-ID": org_a},
+            json={"action": "acknowledge", "expected_version": 1, "idempotency_key": "ack-1"},
+        )
+        assert r_ack_idem.status_code == 200
+        assert r_ack_idem.json()["version"] == 2
+
+        # Repeated acknowledge with new key -> 409 invalid transition
+        assert (
+            client.post(
+                f"/alerts/escalations/{esc_id}/respond",
+                headers={"X-Organization-ID": org_a},
+                json={"action": "acknowledge", "expected_version": 2, "idempotency_key": "ack-2"},
+            ).status_code
+            == 409
+        )
+
+        # Stale expected_version -> 409
+        assert (
+            client.post(
+                f"/alerts/escalations/{esc_id}/respond",
+                headers={"X-Organization-ID": org_a},
+                json={"action": "respond", "response_note": "Stale", "expected_version": 1},
+            ).status_code
+            == 409
+        )
+
+        # 4. Supervisor override (Admin Sup) closes escalation
+        current["user"] = AuthenticatedUser(id=admin_uid, email="admin@hh.org", role="authenticated")
+        r_close = client.post(
+            f"/alerts/escalations/{esc_id}/respond",
+            headers={"X-Organization-ID": org_a},
+            json={"action": "close", "response_note": "Supervisor closed", "expected_version": 2},
+        )
+        assert r_close.status_code == 200
+        assert r_close.json()["status"] == "closed"
+        assert r_close.json()["version"] == 3
+    finally:
+        app.dependency_overrides.clear()

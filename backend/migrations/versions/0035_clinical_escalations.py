@@ -59,28 +59,32 @@ def upgrade() -> None:
 
     if op.get_bind().dialect.name == "postgresql":
         op.execute("ALTER TABLE public.clinical_escalations ENABLE ROW LEVEL SECURITY")
+        op.execute("ALTER TABLE public.clinical_escalations FORCE ROW LEVEL SECURITY")
         op.execute("""
           CREATE POLICY clinical_escalations_staff_select
           ON public.clinical_escalations FOR SELECT
           USING (
-            public.medisentry_user_has_org_permission(organization_id::text, 'alert.read')
-            AND public.medisentry_user_can_access_patient(patient_id::text, organization_id::text, 'read')
+            public.medisentry_current_user_id() IS NOT NULL
+            AND organization_id::text = public.medisentry_current_organization_id()::text
+            AND public.medisentry_can_access_patient(patient_id::text, 'read')
           )
         """)
         op.execute("""
           CREATE POLICY clinical_escalations_staff_insert
           ON public.clinical_escalations FOR INSERT
           WITH CHECK (
-            public.medisentry_user_has_org_permission(organization_id::text, 'alert.review')
-            AND public.medisentry_user_can_access_patient(patient_id::text, organization_id::text, 'write')
+            public.medisentry_current_user_id() IS NOT NULL
+            AND organization_id::text = public.medisentry_current_organization_id()::text
+            AND public.medisentry_can_access_patient(patient_id::text, 'write')
           )
         """)
         op.execute("""
           CREATE POLICY clinical_escalations_clinician_update
           ON public.clinical_escalations FOR UPDATE
           USING (
-            public.medisentry_user_has_org_permission(organization_id::text, 'assessment.run')
-            AND public.medisentry_user_can_access_patient(patient_id::text, organization_id::text, 'write')
+            public.medisentry_current_user_id() IS NOT NULL
+            AND organization_id::text = public.medisentry_current_organization_id()::text
+            AND public.medisentry_can_access_patient(patient_id::text, 'write')
           )
         """)
 

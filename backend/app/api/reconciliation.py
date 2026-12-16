@@ -507,26 +507,40 @@ def complete_session(patient_id: str, session_id: str, payload: CompleteRequest,
     for item in items:
         medication = linked_rows.get(item.patient_medication_id or "")
         effective_at = item.effective_at or now
+        has_clinical_verify_authority = (
+            "prescription.verify" in context.permissions
+            or "assessment.run" in context.permissions
+        )
+        has_clinical_evidence = (
+            item.medication_kind == "prescribed"
+            or item.source_type in {"prescription", "prescription_document", "clinician_order", "ehr"}
+        )
         if item.decision == "continue":
             if medication is None or item.match_status != "confirmed":
                 raise HTTPException(status_code=409, detail=f"Medication match for '{item.reported_name}' must be confirmed before continuation")
             previous = _snapshot(medication)
             _attach_reconciliation_source(db, medication, item, session, context)
             medication.status = "active"
-            medication.verification_status = "verified"
-            medication.verified = True
-            medication.verified_by = str(context.user_id)
-            medication.verified_at = now
+            medication.resolution_status = "confirmed"
+            if has_clinical_verify_authority and has_clinical_evidence:
+                medication.verification_status = "verified"
+                medication.verified = True
+                medication.verified_by = str(context.user_id)
+                medication.verified_at = now
             medication.recorded_by = str(context.user_id)
             medication.updated_at = now
             _record_med_change(db, medication, session, str(context.user_id), "reconciliation_continued", previous, effective_at)
-            _audit(db, context, patient_id, "medication_reconciliation_continued", "patient_medication", medication.id, {"session_id": session.id, "item_id": item.id})
+            _audit(db, context, patient_id, "medication_reconciliation_continued", "patient_medication", medication.id, {"session_id": session.id, "item_id": item.id, "clinically_verified": medication.verified})
         elif item.decision == "start":
             source = MedicationSourceRow(id=str(uuid4()), organization_id=str(context.organization_id), patient_id=patient_id,
                 source_type=item.source_type, source_label=item.source_label or session.source_label,
                 captured_by=str(context.user_id))
-            # A clinician's decision to record a reported drug does not resolve uncertain identity.
+            # A confirmed catalogue/text match resolves identity, but does not by itself
+            # establish clinical verification without verification authority and clinical evidence.
             identity_confirmed = item.match_status == "confirmed"
+            clinically_verified = bool(
+                identity_confirmed and has_clinical_verify_authority and has_clinical_evidence
+            )
             med = PatientMedicationRow(
                 id=str(uuid4()), patient_id=patient_id, source_id=source.id,
                 original_name=item.reported_name, strength=item.strength, dose=item.dose,
@@ -538,9 +552,10 @@ def complete_session(patient_id: str, session_id: str, payload: CompleteRequest,
                 discontinued_at=now if identity_confirmed and item.reported_status == "discontinued" else None,
                 discontinuation_reason=(item.decision_reason or "Reported as discontinued during reconciliation") if identity_confirmed and item.reported_status == "discontinued" else None,
                 recorded_by=str(context.user_id),
-                verification_status="verified" if identity_confirmed else "unconfirmed",
-                verified=identity_confirmed, verified_by=str(context.user_id) if identity_confirmed else None,
-                verified_at=now if identity_confirmed else None,
+                verification_status="verified" if clinically_verified else "unconfirmed",
+                verified=clinically_verified,
+                verified_by=str(context.user_id) if clinically_verified else None,
+                verified_at=now if clinically_verified else None,
                 resolution_status="confirmed" if identity_confirmed else "unmatched",
                 resolution_ambiguity=item.match_status == "ambiguous",
             )
@@ -549,7 +564,7 @@ def complete_session(patient_id: str, session_id: str, payload: CompleteRequest,
             item.patient_medication_id = med.id
             _record_med_change(db, med, session, str(context.user_id), "reconciliation_started", {}, effective_at)
             _audit(db, context, patient_id, "medication_reconciliation_started", "patient_medication", med.id,
-                   {"session_id": session.id, "item_id": item.id, "identity_confirmed": identity_confirmed})
+                   {"session_id": session.id, "item_id": item.id, "identity_confirmed": identity_confirmed, "clinically_verified": clinically_verified})
         elif item.decision == "stop":
             if medication is None:
                 raise HTTPException(status_code=409, detail=f"Medication link missing for stop decision: {item.reported_name}")
