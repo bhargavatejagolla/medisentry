@@ -1,9 +1,15 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import { useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { AlertCircle, ArrowRight, CheckCircle2, Sparkles } from "lucide-react";
+import { AlertCircle, CheckCircle2, Sparkles } from "lucide-react";
 import { Reveal } from "./motion-primitives";
+
+const PharmaceuticalLabScene = dynamic(
+  () => import("./pharmaceutical-lab-scene").then((mod) => mod.PharmaceuticalLabScene),
+  { ssr: false }
+);
 
 const EXAMPLES = [
   {
@@ -55,13 +61,13 @@ export function ResolutionSection() {
         <Reveal>
           <div className="max-w-3xl">
             <div className="text-xs font-semibold uppercase tracking-[0.18em] text-[#A99BFF]">
-              04 · Illustrative Medication Identity Resolution
+              04 · Pharmaceutical Laboratory — Identity Resolution
             </div>
-            <h2 className="mt-3 text-3xl font-semibold tracking-tight text-[#E8F4F5] sm:text-4xl">
-              Separate combination brands and surface ambiguity before checking safety.
+            <h2 className="font-display mt-3 text-3xl font-semibold tracking-tight text-[#E8F4F5] sm:text-4xl">
+              Separate combination capsules and flag ambiguity before checking safety.
             </h2>
             <p className="mt-3 text-sm text-[#8BA9B8] sm:text-base">
-              Illustrative matches show confidence, missing attributes, and verification status—a suggested match is never silently treated as a confirmed patient medication.
+              Illustrative matches show confidence, missing attributes, and verification status—a suggested match is never silently treated as a confirmed medicine identity.
             </p>
           </div>
         </Reveal>
@@ -90,9 +96,9 @@ export function ResolutionSection() {
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -8 }}
             transition={{ duration: 0.28 }}
-            className="mt-6 grid items-center gap-6 rounded-3xl border border-[#123C46] bg-[#06131C]/90 p-6 backdrop-blur-xl lg:grid-cols-[0.95fr_auto_1.25fr]"
+            className="glass-iridescent mt-6 grid items-center gap-6 rounded-3xl p-6 lg:grid-cols-[0.9fr_0.8fr_1.3fr]"
           >
-            <div className="space-y-3 rounded-2xl border border-[#123C46] bg-[#0D2632]/75 p-5">
+            <div className="space-y-3 rounded-2xl border border-[#123C46] bg-[#06131C]/85 p-5">
               <div className="text-[11px] font-semibold uppercase tracking-wider text-[#8BA9B8]">
                 Written medication entry
               </div>
@@ -106,7 +112,7 @@ export function ResolutionSection() {
                   <span>Illustrative resolver score</span>
                   <span className="font-mono text-[#69D9F0]">{(ex.confidence * 100).toFixed(0)}%</span>
                 </div>
-                <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-[#06131C]">
+                <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-[#0D2632]">
                   <div
                     className={`h-full rounded-full ${ex.ambiguous ? "bg-[#F5B94C]" : "bg-[#22C7C0]"}`}
                     style={{ width: `${ex.confidence * 100}%` }}
@@ -115,10 +121,8 @@ export function ResolutionSection() {
               </div>
             </div>
 
-            <div className="flex justify-center">
-              <div className="flex h-10 w-10 items-center justify-center rounded-full border border-[#A99BFF]/50 bg-[#0D2632] text-[#A99BFF]">
-                <ArrowRight className="h-4 w-4" />
-              </div>
+            <div className="rounded-2xl border border-[#123C46]/70 bg-[#06131C]/65 p-2">
+              <PharmaceuticalLabScene splitCount={ex.ingredients.length} ambiguous={ex.ambiguous} />
             </div>
 
             <div className="space-y-3">
@@ -140,7 +144,7 @@ export function ResolutionSection() {
 
               <div className="grid gap-3 sm:grid-cols-2">
                 {ex.ingredients.map((ing) => (
-                  <div key={ing.name} className="rounded-xl border border-[#22C7C0]/35 bg-[#0D2632]/75 p-3.5">
+                  <div key={ing.name} className="rounded-xl border border-[#22C7C0]/35 bg-[#06131C]/85 p-3.5">
                     <div className="flex items-center justify-between">
                       <span className="text-sm font-semibold text-[#E8F4F5]">{ing.name}</span>
                       <span className="font-mono text-xs text-[#69D9F0]">{ing.strength}</span>
@@ -152,7 +156,7 @@ export function ResolutionSection() {
 
               <div className="flex flex-wrap gap-2 pt-1 text-[11px] text-[#8BA9B8]">
                 {ex.missing.map((m) => (
-                  <span key={m} className="rounded-md border border-[#123C46] bg-[#0D2632]/60 px-2 py-0.5">
+                  <span key={m} className="rounded-md border border-[#123C46] bg-[#06131C]/70 px-2 py-0.5">
                     Note: {m}
                   </span>
                 ))}

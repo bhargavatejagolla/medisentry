@@ -8,7 +8,7 @@ const ROLES = [
   {
     title: "Patient",
     badge: "Extended Product Capability",
-    accent: "border-[#69D9F0]/40 bg-[#0D2632]/75",
+    accent: "glass-optical",
     icon: Users,
     href: "/login/patient",
     authedHref: "/portal",
@@ -22,7 +22,7 @@ const ROLES = [
   {
     title: "Pharmacist",
     badge: "Identity & Reconciliation",
-    accent: "border-[#A99BFF]/40 bg-[#0B1C2C]/80",
+    accent: "glass-iridescent",
     icon: Pill,
     href: "/login/pharmacy",
     authedHref: "/pharmacy",
@@ -36,7 +36,7 @@ const ROLES = [
   {
     title: "Clinician",
     badge: "Final Clinical Authority",
-    accent: "border-[#22C7C0]/55 bg-[#0D2A33]/85",
+    accent: "glass-frosted",
     icon: Stethoscope,
     href: "/login/clinical",
     authedHref: "/clinical",

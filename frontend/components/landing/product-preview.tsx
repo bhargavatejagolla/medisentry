@@ -90,7 +90,7 @@ export function ProductPreviewSection({ isAuthenticated }: { isAuthenticated: bo
               <div className="text-xs font-semibold uppercase tracking-[0.18em] text-[#69D9F0]">
                 06 · Interactive Product Preview
               </div>
-              <h2 className="mt-3 text-3xl font-semibold tracking-tight text-[#E8F4F5] sm:text-4xl">
+              <h2 className="font-display mt-3 text-3xl font-semibold tracking-tight text-[#E8F4F5] sm:text-4xl">
                 Real clinical workspaces—not disconnected marketing slides.
               </h2>
             </div>
@@ -128,7 +128,7 @@ export function ProductPreviewSection({ isAuthenticated }: { isAuthenticated: bo
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -8 }}
             transition={{ duration: 0.28 }}
-            className="mt-5 grid gap-6 rounded-3xl border border-[#123C46] bg-[#0D2632]/80 p-6 backdrop-blur-xl lg:grid-cols-[0.95fr_1.05fr]"
+            className="glass-optical mt-5 grid gap-6 rounded-3xl p-6 lg:grid-cols-[0.95fr_1.05fr]"
           >
             <div className="flex flex-col justify-between space-y-5">
               <div>

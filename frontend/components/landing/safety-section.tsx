@@ -61,13 +61,13 @@ export function SafetySection() {
         <Reveal>
           <div className="max-w-3xl">
             <div className="text-xs font-semibold uppercase tracking-[0.18em] text-[#69D9F0]">
-              05 · Four Core Safety Categories (HC-04)
+              05 · Clinical Risk Observatory (HC-04)
             </div>
-            <h2 className="mt-3 text-3xl font-semibold tracking-tight text-[#E8F4F5] sm:text-4xl">
+            <h2 className="font-display mt-3 text-3xl font-semibold tracking-tight text-[#E8F4F5] sm:text-4xl">
               Catch serious risks without drowning clinicians in alert fatigue.
             </h2>
             <p className="mt-3 text-sm text-[#8BA9B8] sm:text-base">
-              Severity colors are reserved strictly for clinical warnings. Select a category to inspect an official simplified HC-04 rule example.
+              Severity colors are reserved strictly for clinical warnings. Select a risk category to inspect an official simplified HC-04 rule example.
             </p>
           </div>
         </Reveal>
@@ -82,12 +82,12 @@ export function SafetySection() {
                 <button
                   type="button"
                   onClick={() => setSelectedId(cat.id)}
-                  className={`group flex h-full w-full flex-col justify-between rounded-2xl border p-5 text-left transition-all duration-300 hover:-translate-y-1 ${
+                  className={`glass-frosted group flex h-full w-full flex-col justify-between rounded-2xl p-5 text-left transition-all duration-300 hover:-translate-y-1 ${
                     selected
                       ? isCoral
-                        ? "border-[#F16D83] bg-[#0D2632] shadow-[0_0_32px_rgba(241,109,131,0.18)]"
-                        : "border-[#F5B94C] bg-[#0D2632] shadow-[0_0_32px_rgba(245,185,76,0.16)]"
-                      : "border-[#123C46] bg-[#0D2632]/65 hover:border-[#69D9F0]/45"
+                        ? "border-[#F16D83] shadow-[0_0_32px_rgba(241,109,131,0.2)]"
+                        : "border-[#F5B94C] shadow-[0_0_32px_rgba(245,185,76,0.18)]"
+                      : "hover:border-[#69D9F0]/45"
                   }`}
                 >
                   <div>
@@ -109,7 +109,7 @@ export function SafetySection() {
                     <p className="mt-2 text-xs leading-relaxed text-[#8BA9B8]">{cat.summary}</p>
                   </div>
                   <div className="mt-4 text-[11px] font-medium text-[#69D9F0] group-hover:underline">
-                    {selected ? "Inspecting below ↓" : "Inspect HC-04 example →"}
+                    {selected ? "Observing below ↓" : "Inspect HC-04 example →"}
                   </div>
                 </button>
               </Reveal>
@@ -118,11 +118,11 @@ export function SafetySection() {
         </div>
 
         <Reveal delay={0.12}>
-          <div className="mt-6 rounded-2xl border border-[#123C46] bg-[#0D2632]/85 p-6 backdrop-blur-xl">
+          <div className="glass-warning mt-6 rounded-2xl p-6">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="inline-flex items-center gap-2 text-sm font-semibold text-[#E8F4F5]">
                 <ShieldAlert className={`h-4 w-4 ${active.tone === "coral" ? "text-[#F16D83]" : "text-[#F5B94C]"}`} />
-                Illustrative HC-04 Rule · {active.title}
+                Illustrative HC-04 Finding · {active.title}
               </div>
               <span className="rounded-full border border-[#123C46] bg-[#06131C] px-3 py-1 font-mono text-xs text-[#69D9F0]">
                 {active.exampleDrugs}
@@ -132,7 +132,7 @@ export function SafetySection() {
             <p className="mt-2 text-xs text-[#22C7C0]">
               Suggested prescriber action: <span className="text-[#E8F4F5]">{active.action}</span>
             </p>
-            <div className="mt-4 border-t border-[#123C46] pt-3 text-[11px] text-[#8BA9B8]">
+            <div className="mt-4 border-t border-[#F5B94C]/25 pt-3 text-[11px] text-[#E8F4F5]/75">
               Confidence &amp; limitations: Simplified HC-04 teaching reference shown for demonstration. Clinical decisions remain with the treating clinician; no issue found in what was seen never means a list is safe.
             </div>
           </div>

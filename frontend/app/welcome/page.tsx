@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { useAuth } from "@/lib/auth-context";
 import { LandingNavbar } from "@/components/landing/landing-navbar";
-import { ParticleBackground } from "@/components/landing/particle-background";
+import { ClinicalEnvironment } from "@/components/landing/clinical-environment";
 import { HeroSection } from "@/components/landing/hero-section";
 import { ProblemSection } from "@/components/landing/problem-section";
 import { WorkflowSection } from "@/components/landing/workflow-section";
@@ -17,6 +17,8 @@ export default function WelcomeLandingPage() {
   const { user } = useAuth();
   const isAuthenticated = Boolean(user);
   const [scrollProgress, setScrollProgress] = useState(0);
+  const [intensity, setIntensity] = useState(0.65);
+  const [paused, setPaused] = useState(false);
 
   useEffect(() => {
     const onScroll = () => {
@@ -30,10 +32,21 @@ export default function WelcomeLandingPage() {
 
   return (
     <div className="relative min-h-screen overflow-x-clip bg-[#06131C] text-[#E8F4F5] selection:bg-[#22C7C0]/30 selection:text-[#E8F4F5]">
-      <ParticleBackground scrollProgress={scrollProgress} />
+      <ClinicalEnvironment
+        scrollProgress={scrollProgress}
+        intensity={intensity}
+        motionPaused={paused}
+      />
       <LandingNavbar isAuthenticated={isAuthenticated} />
       <main>
-        <HeroSection isAuthenticated={isAuthenticated} scrollProgress={scrollProgress} />
+        <HeroSection
+          isAuthenticated={isAuthenticated}
+          scrollProgress={scrollProgress}
+          intensity={intensity}
+          onIntensityChange={setIntensity}
+          paused={paused}
+          onTogglePause={() => setPaused((v) => !v)}
+        />
         <ProblemSection />
         <WorkflowSection />
         <ResolutionSection />
