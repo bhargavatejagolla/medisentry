@@ -162,7 +162,7 @@ export function LoginForm({ portal }: { portal?: string }) {
   }
 
   return (
-    <main className="relative flex min-h-screen items-center justify-center overflow-x-clip bg-[#06131C] px-4 py-8 text-[#E8F4F5] sm:px-6 lg:px-10">
+    <main className="relative flex min-h-screen items-center justify-center overflow-x-clip bg-[#06131C] px-4 py-4 text-[#E8F4F5] sm:px-6 lg:h-screen lg:overflow-hidden lg:px-10">
       <ParticleBackground />
       <div
         aria-hidden="true"
@@ -179,7 +179,7 @@ export function LoginForm({ portal }: { portal?: string }) {
           initial={{ opacity: 0, x: -16 }}
           animate={{ opacity: 1, x: 0 }}
           transition={{ duration: 0.6, ease: [0.22, 1, 0.36, 1] }}
-          className="hidden flex-col justify-between space-y-5 lg:flex"
+          className="hidden flex-col justify-between space-y-3.5 lg:flex"
         >
           <div className="flex items-center gap-3">
             <div className="flex h-10 w-10 items-center justify-center rounded-full border border-[#22C7C0]/45 bg-[#0D2632]/90 shadow-[0_0_24px_rgba(34,199,192,0.28)]">
@@ -264,8 +264,8 @@ export function LoginForm({ portal }: { portal?: string }) {
           fillOpacity={0.35}
           className="backdrop-blur-2xl"
         >
-        <section className="p-6 sm:p-8">
-          <div className="mb-5 flex items-center justify-between gap-2">
+        <section className="p-5 sm:p-6">
+          <div className="mb-4 flex items-center justify-between gap-2">
             <Link
               href="/welcome"
               className="inline-flex items-center gap-1.5 rounded-full border border-[#123C46] bg-[#06131C]/75 px-3.5 py-1.5 text-xs font-medium text-[#9BB7C6] transition hover:border-[#22C7C0]/60 hover:text-[#E8F4F5]"
@@ -293,7 +293,7 @@ export function LoginForm({ portal }: { portal?: string }) {
           </div>
 
           {/* Sliding Pill Tab Selector */}
-          <div className="mb-6 grid grid-cols-2 rounded-full border border-[#123C46] bg-[#06131C]/85 p-1" role="tablist">
+          <div className="mb-4 grid grid-cols-2 rounded-full border border-[#123C46] bg-[#06131C]/85 p-1" role="tablist">
             {(["login", "signup"] as const).map((tab) => {
               const active = mode === tab;
               return (

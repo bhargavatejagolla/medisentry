@@ -420,7 +420,7 @@ export function ClinicalIdentityChamber({
   return (
     <div
       ref={mountRef}
-      className="h-[235px] w-full select-none sm:h-[260px]"
+      className="h-[200px] w-full select-none xl:h-[220px]"
       aria-label="Interactive 3D clinical identity verification chamber"
     />
   );
