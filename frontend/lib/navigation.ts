@@ -55,7 +55,12 @@ export const NAV_SECTIONS: NavSection[] = [
         href: "/pharmacy",
         icon: Pill,
         available: true,
-        requiredAnyPermissions: ["patient.update", "alert.review"],
+        requiredAnyPermissions: [
+          "prescription.review",
+          "prescription.verify",
+          "prescription.reconcile",
+          "alert.review",
+        ],
       },
       {
         id: "clinical",

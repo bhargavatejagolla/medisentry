@@ -46,6 +46,7 @@ export const prescriptionReviewApi = {
       value?: string | null;
       reason?: string | null;
       expected_event_version?: number;
+      expected_extraction_version?: number;
       idempotency_key?: string;
     }
   ) =>
@@ -65,6 +66,7 @@ export const prescriptionReviewApi = {
       target_id?: string | null;
       reason?: string | null;
       expected_event_version?: number;
+      expected_extraction_version?: number;
       idempotency_key?: string;
     }
   ) =>
@@ -83,6 +85,7 @@ export const prescriptionReviewApi = {
       reason?: string | null;
       override_incomplete?: boolean;
       expected_event_version?: number;
+      expected_extraction_version?: number;
       idempotency_key?: string;
     }
   ) =>
@@ -101,6 +104,7 @@ export const prescriptionReviewApi = {
       apply_reconciliation?: boolean;
       notes?: string | null;
       expected_event_version?: number;
+      expected_extraction_version?: number;
       idempotency_key?: string;
     }
   ) =>

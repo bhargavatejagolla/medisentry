@@ -122,7 +122,9 @@ export default function PatientsPage() {
           <Users className="mb-3 h-8 w-8 text-[var(--foreground-subtle)]" />
           <h2 className="type-h3">{settledSearch ? "No matching patients" : recordStatus === "archived" ? "No archived patients" : "No patient records yet"}</h2>
           <p className="mt-1 text-sm text-[var(--foreground-muted)]">{settledSearch ? "Try another name or identifier." : "Register a patient to create the first clinical workspace."}</p>
-          {!search && recordStatus === "active" && <div className="mt-4"><SampleLoader /></div>}
+          {!search && recordStatus === "active" && process.env.NODE_ENV === "development" && (
+            <div className="mt-4"><SampleLoader /></div>
+          )}
         </CardContent></Card>
       ) : (
         <Card className="overflow-hidden">

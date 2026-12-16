@@ -122,7 +122,7 @@ export default function DashboardPage() {
           title="Database is empty"
           hint="All dashboard metrics, activity charts, and review queues are computed strictly from persisted database records."
         >
-          <SampleLoader />
+          {process.env.NODE_ENV === "development" ? <SampleLoader /> : null}
         </EmptyState>
       </div>
     );

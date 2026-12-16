@@ -53,12 +53,23 @@ export function PrescriptionReviewWorkspace({
   });
 
   const invalidate = () => qc.invalidateQueries({ queryKey: qk });
+  const latestExtractionVersion =
+    workspace.data?.extractions && workspace.data.extractions.length > 0
+      ? workspace.data.extractions[workspace.data.extractions.length - 1].extraction_version
+      : undefined;
+
+  const newIdempotencyKey = () =>
+    typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
+      ? crypto.randomUUID()
+      : `${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
 
   const fieldMut = useMutation({
     mutationFn: (vars: { draftId: string; fieldName: string; payload: { state: string; value?: string | null; reason?: string | null } }) =>
       prescriptionReviewApi.reviewField(patientId, jobId, vars.draftId, vars.fieldName, {
         ...vars.payload,
         expected_event_version: workspace.data?.current_event_version,
+        expected_extraction_version: latestExtractionVersion,
+        idempotency_key: newIdempotencyKey(),
       }),
     onSuccess: (updated) => {
       qc.setQueryData(qk, updated);
@@ -75,6 +86,8 @@ export function PrescriptionReviewWorkspace({
       prescriptionReviewApi.reviewCandidate(patientId, jobId, vars.draftId, {
         ...vars.payload,
         expected_event_version: workspace.data?.current_event_version,
+        expected_extraction_version: latestExtractionVersion,
+        idempotency_key: newIdempotencyKey(),
       }),
     onSuccess: (updated) => {
       qc.setQueryData(qk, updated);
@@ -91,6 +104,8 @@ export function PrescriptionReviewWorkspace({
       prescriptionReviewApi.decideDraft(patientId, jobId, vars.draftId, {
         ...vars.payload,
         expected_event_version: workspace.data?.current_event_version,
+        expected_extraction_version: latestExtractionVersion,
+        idempotency_key: newIdempotencyKey(),
       }),
     onSuccess: (updated) => {
       qc.setQueryData(qk, updated);
@@ -108,9 +123,14 @@ export function PrescriptionReviewWorkspace({
         ...payload,
         apply_reconciliation: payload.decision === "approved",
         expected_event_version: workspace.data?.current_event_version,
+        expected_extraction_version: latestExtractionVersion,
+        idempotency_key: newIdempotencyKey(),
       }),
     onSuccess: (updated) => {
       qc.setQueryData(qk, updated);
+      void qc.invalidateQueries({ queryKey: ["pharmacy-summary"] });
+      void qc.invalidateQueries({ queryKey: ["pharmacy-prescription-queue"] });
+      void qc.invalidateQueries({ queryKey: ["pharmacy-unresolved-identities"] });
       toast({ tone: "success", title: "Prescription verification recorded" });
     },
     onError: (err) => {
@@ -151,13 +171,25 @@ export function PrescriptionReviewWorkspace({
     <div className="space-y-4">
       <header className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <Link href={`/patients/${patientId}`} className="inline-flex items-center text-xs text-[var(--foreground-muted)] hover:underline">
-            <ArrowLeft className="mr-1 h-3.5 w-3.5" /> Back to patient workspace
-          </Link>
+          <div className="flex flex-wrap items-center gap-3 text-xs text-[var(--foreground-muted)]">
+            <Link href="/pharmacy" className="inline-flex items-center hover:underline">
+              <ArrowLeft className="mr-1 h-3.5 w-3.5" /> Pharmacist Command Center
+            </Link>
+            <span>·</span>
+            <Link href={`/patients/${patientId}`} className="hover:underline">
+              Open Patient 360°
+            </Link>
+          </div>
           <div className="mt-1 flex flex-wrap items-center gap-2">
             <h1 className="type-h1">Prescription Verification Workspace</h1>
             <Badge variant="neutral">Job: {data.job.status}</Badge>
             <Badge variant="neutral">Event v{data.current_event_version}</Badge>
+            {latestExtractionVersion != null && (
+              <Badge variant="neutral">Extract v{latestExtractionVersion}</Badge>
+            )}
+            {data.reconciliation && (
+              <Badge variant="success">Applied to Patient Record</Badge>
+            )}
           </div>
         </div>
         <Button type="button" size="sm" variant="secondary" onClick={() => void invalidate()}>
