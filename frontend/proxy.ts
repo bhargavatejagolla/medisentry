@@ -6,7 +6,10 @@ export async function proxy(request: NextRequest) {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const key = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
   const isAuthRoute = request.nextUrl.pathname.startsWith("/login") || request.nextUrl.pathname.startsWith("/auth/callback");
-  const isPublicRoute = isAuthRoute || request.nextUrl.pathname === "/welcome";
+  const isPublicRoute =
+    isAuthRoute ||
+    request.nextUrl.pathname === "/welcome" ||
+    request.nextUrl.pathname.startsWith("/models/");
 
   if (!url || !key) {
     if (isPublicRoute) return response;
@@ -50,5 +53,5 @@ export async function proxy(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)"],
+  matcher: ["/((?!_next/static|_next/image|favicon.ico|models/|.*\\.(?:svg|png|jpg|jpeg|gif|webp|json|bin|gz|glb|gltf)$).*)"],
 };

@@ -263,10 +263,11 @@ export function HoloScene({ className = "" }: { className?: string }) {
       scene.add(stageGroup);
 
       // System-specific Fresnel holographic shaders
-      const bodyMat = createFresnelMaterial(0x22c7c0, 0x69d9f0, 2.35, 0.82, 1.0);
-      const lungMat = createFresnelMaterial(0x69d9f0, 0xa99bff, 1.7, 0.65, 1.0);
-      const heartMat = createFresnelMaterial(0xf16d83, 0xa99bff, 1.4, 0.95, 0.0);
-      const renalMat = createFresnelMaterial(0xf5b94c, 0xf16d83, 1.5, 0.85, 0.0);
+      // Skin uses a sharper rim and lower fill opacity so internal organs (lungs, heart, kidneys) shine clearly through
+      const bodyMat = createFresnelMaterial(0x22c7c0, 0x69d9f0, 2.85, 0.68, 1.0);
+      const lungMat = createFresnelMaterial(0x69d9f0, 0xa99bff, 1.55, 0.78, 1.0);
+      const heartMat = createFresnelMaterial(0xf16d83, 0xa99bff, 1.25, 0.98, 0.0);
+      const renalMat = createFresnelMaterial(0xf5b94c, 0xf16d83, 1.4, 0.92, 0.0);
       disposables.push(bodyMat, lungMat, heartMat, renalMat);
 
       const systemMaterials: Record<TargetSystem, THREE.ShaderMaterial> = {
