@@ -14,11 +14,13 @@ from ..audit.service import record_event
 from ..authorization.patient_access import require_patient_access
 from ..authorization.permissions import AuthorizationContext, bind_rls_context, require_permission
 from ..db.models import (
+    AuditEventRow,
     MedicationChangeRow,
     MedicationReconciliationItemRow,
     MedicationReconciliationSessionRow,
     MedicationSourceRow,
     OrganizationMembershipRow,
+    PatientDocumentRow,
     PatientEncounterRow,
     PatientMedicationRow,
     PatientRow,
@@ -26,6 +28,7 @@ from ..db.models import (
 from ..db.session import get_db
 
 router = APIRouter(prefix="/patients/{patient_id}/reconciliations", tags=["medication-reconciliation"])
+consolidated_router = APIRouter(prefix="/patients/{patient_id}", tags=["medication-reconciliation"])
 
 SessionStatus = Literal["draft", "in_progress", "needs_review", "completed", "cancelled"]
 Decision = Literal["unreviewed", "continue", "start", "stop", "change", "duplicate", "not_taking", "unable_to_verify"]
@@ -592,3 +595,140 @@ def complete_session(patient_id: str, session_id: str, payload: CompleteRequest,
            {"item_count": len(items), "unresolved_count": len(unresolved), "limitations_documented": bool(session.limitations)})
     db.commit()
     return _serialize_session(_get_session(db, patient_id, session.id), True)
+
+
+@consolidated_router.get("/consolidated-view")
+def get_consolidated_medication_view(
+    patient_id: str,
+    context: AuthorizationContext = Depends(require_permission("patient.read")),
+    db: Session = Depends(get_db),
+) -> dict[str, Any]:
+    bind_rls_context(db, context, "patient.read")
+    patient = require_patient_access(db, context, patient_id, "read")
+
+    meds = db.scalars(
+        select(PatientMedicationRow)
+        .where(PatientMedicationRow.patient_id == patient_id)
+        .order_by(PatientMedicationRow.created_at.desc())
+    ).all()
+
+    docs = db.scalars(
+        select(PatientDocumentRow)
+        .where(
+            PatientDocumentRow.patient_id == patient_id,
+            PatientDocumentRow.organization_id == str(context.organization_id),
+            PatientDocumentRow.status == "active",
+        )
+        .order_by(PatientDocumentRow.created_at.desc())
+    ).all()
+
+    correction_events = db.scalars(
+        select(AuditEventRow)
+        .where(
+            AuditEventRow.organization_id == str(context.organization_id),
+            AuditEventRow.action == "patient_correction_request",
+            AuditEventRow.target_type == "patient",
+            AuditEventRow.target_id == patient_id,
+        )
+        .order_by(AuditEventRow.occurred_at.desc())
+        .limit(20)
+    ).all()
+
+    active_meds = [m for m in meds if m.status == "active"]
+    by_generic: dict[str, list[PatientMedicationRow]] = {}
+    for med in active_meds:
+        key = (med.normalized_name or med.original_name or "").strip().lower()
+        if key:
+            by_generic.setdefault(key, []).append(med)
+
+    duplicate_groups = [
+        {
+            "generic_name": key,
+            "count": len(group),
+            "entries": [
+                {
+                    "id": item.id,
+                    "original_name": item.original_name,
+                    "dose": item.dose,
+                    "frequency": item.frequency,
+                    "source": item.source,
+                }
+                for item in group
+            ],
+        }
+        for key, group in by_generic.items()
+        if len(group) >= 2
+    ]
+
+    completeness_gaps: list[dict[str, str]] = []
+    if patient.egfr is None:
+        completeness_gaps.append({
+            "code": "missing_egfr",
+            "label": "Renal function (eGFR) not recorded — kidney-dose rules cannot be verified.",
+        })
+    if patient.weight_kg is None:
+        completeness_gaps.append({
+            "code": "missing_weight",
+            "label": "Body weight not recorded — weight-based dosing checks are limited.",
+        })
+    unresolved_count = sum(1 for m in active_meds if m.resolved_med_id is None)
+    if unresolved_count:
+        completeness_gaps.append({
+            "code": "unresolved_medications",
+            "label": f"{unresolved_count} active medication(s) are not resolved to a canonical catalogue identity.",
+        })
+    ambiguous_count = sum(1 for m in active_meds if m.resolution_ambiguity)
+    if ambiguous_count:
+        completeness_gaps.append({
+            "code": "ambiguous_medications",
+            "label": f"{ambiguous_count} active medication(s) have ambiguous identity resolution requiring verification.",
+        })
+    if correction_events:
+        completeness_gaps.append({
+            "code": "patient_corrections_pending",
+            "label": f"{len(correction_events)} patient-reported medication correction request(s) await staff review.",
+        })
+
+    parsed_corrections: list[dict[str, Any]] = []
+    for ev in correction_events:
+        try:
+            details = json.loads(ev.details_json) if ev.details_json else {}
+        except ValueError:
+            details = {}
+        parsed_corrections.append({
+            "id": ev.id,
+            "medication_name": str(details.get("medication_name") or "Unspecified medication"),
+            "message": str(details.get("message") or ""),
+            "requires_staff_review": bool(details.get("requires_staff_review", True)),
+            "created_at": ev.occurred_at.isoformat() if ev.occurred_at else None,
+        })
+
+    return {
+        "patient_id": patient.id,
+        "display_name": patient.display_name,
+        "age": patient.age,
+        "egfr": patient.egfr,
+        "weight_kg": patient.weight_kg,
+        "pregnant": patient.pregnant,
+        "active_medication_count": len(active_meds),
+        "total_medication_count": len(meds),
+        "multi_doctor_sources": [
+            {
+                "document_id": d.id,
+                "filename": d.original_filename,
+                "prescriber_name": d.prescriber_name,
+                "prescriber_specialty": d.prescriber_specialty,
+                "facility_name": d.facility_name,
+                "prescription_date": d.prescription_date,
+                "uploaded_at": d.created_at.isoformat() if d.created_at else None,
+            }
+            for d in docs
+        ],
+        "duplicate_generic_groups": duplicate_groups,
+        "completeness_gaps": completeness_gaps,
+        "patient_correction_requests": parsed_corrections,
+        "safeguard_notice": (
+            "Decision support only · clinician decides. No issue found in what was seen does not mean "
+            "this medication list is safe, because the list may be incomplete."
+        ),
+    }

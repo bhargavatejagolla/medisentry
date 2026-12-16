@@ -14,6 +14,7 @@ import { PatientDocuments } from "@/components/patient-documents";
 import { PatientClinicalHistory } from "@/components/patient-clinical-history";
 import { PatientContextManager } from "@/components/patient-context-manager";
 import { PatientMedicationManager } from "@/components/patient-medication-manager";
+import { PatientConsolidatedView } from "@/components/patient-consolidated-view";
 import { PatientMedicationReconciliation } from "@/components/patient-medication-reconciliation";
 import { PatientLongitudinalPanel } from "@/components/patient-longitudinal-panel";
 import { useToast } from "@/components/feedback/toast-provider";
@@ -162,6 +163,7 @@ export default function PatientDetailPage() {
       {context?.observations?.length ? <Card><CardContent className="space-y-3 p-5"><h2 className="type-h2">Recent clinical observations</h2><div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{context.observations.map((observation) => <div key={observation.id} className="rounded-[var(--radius-md)] bg-[var(--surface-raised)] p-3"><div className="type-small text-[var(--foreground-muted)]">{observation.type.replaceAll("_", " ")}</div><div className="type-data mt-1 text-lg font-semibold">{observation.value_numeric ?? observation.value_text ?? "—"} {observation.unit ?? ""}</div><div className="type-small mt-1 text-[var(--foreground-muted)]">{formatDate(observation.observed_at)}</div></div>)}</div></CardContent></Card> : null}
 
       <PatientMedicationManager patientId={id!} readOnly={p.status === "archived"} />
+      <PatientConsolidatedView patientId={id!} />
       <PatientMedicationReconciliation patientId={id!} readOnly={p.status === "archived"} />
       <PatientContextManager patientId={id!} readOnly={p.status === "archived"} />
       <PatientClinicalHistory patientId={id!} readOnly={p.status === "archived"} />

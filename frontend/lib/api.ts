@@ -274,6 +274,63 @@ export const api = {
       signed_url: z.string(), expires_in: z.number(), filename: z.string(),
     })),
 
+  getConsolidatedView: (patientId: string) =>
+    req(
+      `/patients/${patientId}/consolidated-view`,
+      z.object({
+        patient_id: z.string(),
+        display_name: z.string(),
+        age: z.number().nullable().optional(),
+        egfr: z.number().nullable().optional(),
+        weight_kg: z.number().nullable().optional(),
+        pregnant: z.boolean().nullable().optional(),
+        active_medication_count: z.number(),
+        total_medication_count: z.number(),
+        multi_doctor_sources: z.array(
+          z.object({
+            document_id: z.string(),
+            filename: z.string(),
+            prescriber_name: z.string().nullable().optional(),
+            prescriber_specialty: z.string().nullable().optional(),
+            facility_name: z.string().nullable().optional(),
+            prescription_date: z.string().nullable().optional(),
+            uploaded_at: z.string().nullable().optional(),
+          })
+        ),
+        duplicate_generic_groups: z.array(
+          z.object({
+            generic_name: z.string(),
+            count: z.number(),
+            entries: z.array(
+              z.object({
+                id: z.string(),
+                original_name: z.string(),
+                dose: z.string().nullable().optional(),
+                frequency: z.string().nullable().optional(),
+                source: z.string(),
+              })
+            ),
+          })
+        ),
+        completeness_gaps: z.array(
+          z.object({
+            code: z.string(),
+            label: z.string(),
+          })
+        ),
+        patient_correction_requests: z.array(
+          z.object({
+            id: z.string(),
+            medication_name: z.string(),
+            message: z.string(),
+            requires_staff_review: z.boolean(),
+            created_at: z.string().nullable().optional(),
+          })
+        ),
+        safeguard_notice: z.string(),
+      })
+    ),
+
   reviewAlert: (
     alertId: string,
     action: "acknowledge" | "investigate" | "escalate" | "dismiss" | "resolve" | "reopen",
