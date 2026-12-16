@@ -163,7 +163,7 @@ export function LoginForm({ portal }: { portal?: string }) {
   }
 
   return (
-    <main className="relative flex min-h-screen items-center justify-center overflow-x-clip bg-[#06131C] px-4 py-4 text-[#E8F4F5] sm:px-6 lg:h-screen lg:overflow-hidden lg:px-10">
+    <main className="relative flex min-h-screen items-center justify-center overflow-x-clip bg-[#02080E] px-4 py-4 text-[#E8F4F5] sm:px-6 lg:h-screen lg:overflow-hidden lg:px-10">
       <div aria-hidden="true" className="pointer-events-none fixed inset-0 z-0">
         <CursorGrid
           cellSize={60}
@@ -174,23 +174,23 @@ export function LoginForm({ portal }: { portal?: string }) {
           radius={150}
           holdTime={360}
           fadeDuration={700}
-          maxOpacity={0.48}
-          fillOpacity={0.035}
-          gridOpacity={0.055}
-          spotlight={isTyping ? 0 : 0.45}
-          ambient={isTyping ? 0 : 0.1}
-          edgeFade={0.24}
+          maxOpacity={0.34}
+          fillOpacity={0.025}
+          gridOpacity={0.045}
+          spotlight={isTyping ? 0 : 0.32}
+          ambient={isTyping ? 0 : 0.07}
+          edgeFade={0.26}
           clickPulse={!isTyping}
           dpr={1.5}
         />
       </div>
       <div
         aria-hidden="true"
-        className="pointer-events-none fixed -left-40 -top-40 h-[520px] w-[520px] rounded-full bg-[#22C7C0]/14 blur-[150px]"
+        className="pointer-events-none fixed -left-40 -top-40 h-[520px] w-[520px] rounded-full bg-[#22C7C0]/4 blur-[175px]"
       />
       <div
         aria-hidden="true"
-        className="pointer-events-none fixed -bottom-40 right-[-120px] h-[520px] w-[520px] rounded-full bg-[#A99BFF]/12 blur-[150px]"
+        className="pointer-events-none fixed -bottom-40 right-[-120px] h-[520px] w-[520px] rounded-full bg-[#A99BFF]/4 blur-[180px]"
       />
 
       <div className="relative z-10 grid w-full max-w-6xl items-center gap-10 lg:grid-cols-[1.08fr_0.92fr]">
@@ -274,14 +274,14 @@ export function LoginForm({ portal }: { portal?: string }) {
         <BorderGlow
           edgeSensitivity={28}
           glowColor="184 78 65"
-          backgroundColor="#071923"
+          backgroundColor="#041018"
           borderRadius={24}
-          glowRadius={36}
-          glowIntensity={0.85}
+          glowRadius={34}
+          glowIntensity={0.65}
           coneSpread={26}
           animated
           colors={["#22C7C0", "#69D9F0", "#A99BFF"]}
-          fillOpacity={0.35}
+          fillOpacity={0.24}
           className="mx-auto w-full max-w-[465px] backdrop-blur-2xl"
         >
         <section className="p-5 sm:p-6">
