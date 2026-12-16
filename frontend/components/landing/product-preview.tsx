@@ -79,6 +79,7 @@ const TABS = [
 
 export function ProductPreviewSection({ isAuthenticated }: { isAuthenticated: boolean }) {
   const [tabId, setTabId] = useState(TABS[0]!.id);
+  const [tilt, setTilt] = useState({ rx: 0, ry: 0 });
   const current = TABS.find((t) => t.id === tabId) ?? TABS[0]!;
 
   return (
@@ -174,8 +175,20 @@ export function ProductPreviewSection({ isAuthenticated }: { isAuthenticated: bo
               </div>
             </div>
 
-            {/* Framed Browser Window Mockup */}
-            <div className="overflow-hidden rounded-2xl border border-[#123C46] bg-[#06131C] shadow-2xl">
+            {/* Framed Browser Window Mockup with Pointer 3D Tilt */}
+            <motion.div
+              onPointerMove={(e) => {
+                const rect = e.currentTarget.getBoundingClientRect();
+                const px = (e.clientX - rect.left) / rect.width - 0.5;
+                const py = (e.clientY - rect.top) / rect.height - 0.5;
+                setTilt({ rx: -py * 6, ry: px * 7 });
+              }}
+              onPointerLeave={() => setTilt({ rx: 0, ry: 0 })}
+              animate={{ rotateX: tilt.rx, rotateY: tilt.ry }}
+              transition={{ type: "spring", stiffness: 220, damping: 24 }}
+              style={{ transformPerspective: 1000 }}
+              className="overflow-hidden rounded-2xl border border-[#123C46] bg-[#06131C] shadow-2xl"
+            >
               <div className="flex items-center justify-between border-b border-[#123C46] bg-[#0D2632]/90 px-4 py-2.5 text-[11px] text-[#8BA9B8]">
                 <div className="flex items-center gap-1.5">
                   <span className="h-2.5 w-2.5 rounded-full bg-[#F16D83]/80" />
@@ -212,7 +225,7 @@ export function ProductPreviewSection({ isAuthenticated }: { isAuthenticated: bo
                   </div>
                 ))}
               </div>
-            </div>
+            </motion.div>
           </motion.div>
         </AnimatePresence>
       </div>

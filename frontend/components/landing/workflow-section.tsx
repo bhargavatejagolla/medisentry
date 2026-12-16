@@ -110,18 +110,30 @@ export function WorkflowSection() {
                 <h3 className="mt-4 text-2xl font-semibold text-[#E8F4F5]">{current.subtitle}</h3>
                 <p className="mt-3 text-sm leading-relaxed text-[#8BA9B8]">{current.detail}</p>
 
-                {/* Animated OCR / Process Scanner Visual */}
+                {/* Animated OCR / Process Scanner Visual with Bounding Boxes */}
                 <div className="relative mt-6 overflow-hidden rounded-xl border border-[#123C46] bg-[#0D2632]/85 p-4 font-mono text-xs">
                   <motion.div
                     aria-hidden="true"
-                    animate={{ y: [0, 74, 0] }}
-                    transition={{ duration: 3.4, repeat: Infinity, ease: "easeInOut" }}
+                    animate={{ y: [0, 82, 0] }}
+                    transition={{ duration: 3.2, repeat: Infinity, ease: "easeInOut" }}
                     className="pointer-events-none absolute inset-x-0 top-2 h-0.5 bg-gradient-to-r from-transparent via-[#69D9F0] to-transparent shadow-[0_0_12px_#69D9F0]"
                   />
-                  <div className="text-[11px] text-[#69D9F0]">Rx Slip · Provenance &amp; Extraction Buffer</div>
-                  <div className="mt-2 text-[#E8F4F5]">1. Tab Glycomet-GP 1   [1-0-1]</div>
-                  <div className="text-[#E8F4F5]">2. Tab Acenocoumarol 2 [OD]</div>
-                  <div className="text-[#8BA9B8]">3. Confidence tracked · Pending verification</div>
+                  <div className="text-[11px] text-[#69D9F0]">Rx Slip · Provenance &amp; OCR Bounding Detection</div>
+                  <motion.div
+                    animate={{ borderColor: ["rgba(18,60,70,0.4)", "rgba(105,217,240,0.75)", "rgba(18,60,70,0.4)"] }}
+                    transition={{ duration: 3.2, repeat: Infinity }}
+                    className="mt-2 rounded border px-2 py-1 text-[#E8F4F5]"
+                  >
+                    1. Tab Glycomet-GP 1 [1-0-1] · bbox(42,118)
+                  </motion.div>
+                  <motion.div
+                    animate={{ borderColor: ["rgba(18,60,70,0.4)", "rgba(34,199,192,0.75)", "rgba(18,60,70,0.4)"] }}
+                    transition={{ duration: 3.2, repeat: Infinity, delay: 0.8 }}
+                    className="mt-1 rounded border px-2 py-1 text-[#E8F4F5]"
+                  >
+                    2. Tab Acenocoumarol 2 [OD] · bbox(42,148)
+                  </motion.div>
+                  <div className="mt-1.5 text-[#8BA9B8]">3. Confidence tracked · Pending pharmacist verification</div>
                 </div>
               </div>
 

@@ -132,19 +132,26 @@ export function ClinicalEnvironment({
         style={{ transform: `translate3d(0, ${-shiftY * 0.55}px, 0)` }}
       />
 
-      {/* Subtle ECG-inspired clinical signal waveform */}
+      {/* Sweeping ECG-inspired clinical signal waveform */}
       <svg
         aria-hidden="true"
         viewBox="0 0 1200 120"
-        className="absolute bottom-8 left-0 w-full opacity-[0.12]"
+        className="absolute bottom-8 left-0 w-full opacity-[0.18]"
         preserveAspectRatio="none"
-        style={{ transform: `translate3d(${-scrollProgress * 60}px, 0, 0)` }}
+        style={{ transform: `translate3d(${-scrollProgress * 70}px, 0, 0)` }}
       >
+        <defs>
+          <linearGradient id="ecg-sweep" x1="0%" y1="0%" x2="100%" y2="0%">
+            <stop offset="0%" stopColor="#22C7C0" stopOpacity="0" />
+            <stop offset="50%" stopColor="#69D9F0" stopOpacity="0.95" />
+            <stop offset="100%" stopColor="#A99BFF" stopOpacity="0" />
+          </linearGradient>
+        </defs>
         <path
           d="M0 60 L220 60 L245 60 L260 40 L275 82 L292 16 L310 98 L325 56 L342 60 L620 60 L645 60 L660 42 L675 80 L692 18 L710 96 L725 58 L742 60 L1200 60"
           fill="none"
-          stroke="#69D9F0"
-          strokeWidth="1.8"
+          stroke="url(#ecg-sweep)"
+          strokeWidth="2"
         />
       </svg>
 

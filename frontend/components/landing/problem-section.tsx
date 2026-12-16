@@ -67,12 +67,12 @@ export function ProblemSection() {
             <Reveal key={src.id} delay={idx * 0.08}>
               <motion.div
                 animate={{
-                  y: merged ? 10 : 0,
-                  scale: merged ? 0.97 : 1,
+                  y: merged ? 6 : 0,
+                  scale: merged ? 0.98 : 1,
                   borderColor: merged ? "rgba(34, 199, 192, 0.55)" : "rgba(34, 199, 192, 0.2)",
                 }}
                 transition={{ duration: 0.4 }}
-                className={`glass-frosted flex h-full flex-col justify-between rounded-2xl p-5 ${src.depthClass}`}
+                className="glass-frosted flex h-full flex-col justify-between rounded-2xl p-5"
               >
                 <div>
                   <div className="flex items-center justify-between text-xs">
@@ -104,6 +104,33 @@ export function ProblemSection() {
               </motion.div>
             </Reveal>
           ))}
+        </div>
+
+        {/* Animated SVG Convergence Bridge */}
+        <div className="relative my-2 hidden h-14 w-full lg:block" aria-hidden="true">
+          <svg viewBox="0 0 900 70" className="h-full w-full">
+            <path d="M150 4 C150 42, 450 28, 450 66" fill="none" stroke="rgba(105,217,240,0.35)" strokeWidth="1.5" />
+            <path d="M450 4 L450 66" fill="none" stroke="rgba(34,199,192,0.45)" strokeWidth="1.5" />
+            <path d="M750 4 C750 42, 450 28, 450 66" fill="none" stroke="rgba(169,155,255,0.35)" strokeWidth="1.5" />
+            <motion.circle
+              r="3.5"
+              fill="#69D9F0"
+              animate={{ cx: [150, 300, 450], cy: [4, 34, 66] }}
+              transition={{ duration: merged ? 1.1 : 2.4, repeat: Infinity, ease: "easeInOut" }}
+            />
+            <motion.circle
+              r="3.5"
+              fill="#22C7C0"
+              animate={{ cx: [450, 450, 450], cy: [4, 35, 66] }}
+              transition={{ duration: merged ? 1.1 : 2.4, repeat: Infinity, ease: "easeInOut", delay: 0.35 }}
+            />
+            <motion.circle
+              r="3.5"
+              fill="#A99BFF"
+              animate={{ cx: [750, 600, 450], cy: [4, 34, 66] }}
+              transition={{ duration: merged ? 1.1 : 2.4, repeat: Infinity, ease: "easeInOut", delay: 0.7 }}
+            />
+          </svg>
         </div>
 
         <motion.div

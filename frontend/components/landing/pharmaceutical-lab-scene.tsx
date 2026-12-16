@@ -78,6 +78,26 @@ export function PharmaceuticalLabScene({
     labRing.rotation.x = Math.PI * 0.35;
     group.add(labRing);
 
+    // Glowing inner micro-granules revealed when a combination capsule separates
+    const granules: { mesh: THREE.Mesh; basePos: THREE.Vector3 }[] = [];
+    const granGeo = new THREE.SphereGeometry(0.055, 12, 12);
+    for (let i = 0; i < 12; i += 1) {
+      const mat = new THREE.MeshStandardMaterial({
+        color: i % 2 === 0 ? 0x69d9f0 : 0xa99bff,
+        emissive: i % 2 === 0 ? 0x22c7c0 : 0xa99bff,
+        emissiveIntensity: 1.1,
+      });
+      const mesh = new THREE.Mesh(granGeo, mat);
+      const basePos = new THREE.Vector3(
+        (Math.random() - 0.5) * 0.55,
+        (Math.random() - 0.5) * 0.45,
+        (Math.random() - 0.5) * 0.45
+      );
+      mesh.position.copy(basePos);
+      group.add(mesh);
+      granules.push({ mesh, basePos });
+    }
+
     const onResize = () => {
       if (!container) return;
       const w = container.clientWidth || 300;
@@ -105,6 +125,16 @@ export function PharmaceuticalLabScene({
       rightHalf.position.x = sep;
       rightMat.color.setHex(ambigRef.current ? 0xf5b94c : 0xa99bff);
       ringMat.color.setHex(ambigRef.current ? 0xf5b94c : 0x22c7c0);
+
+      const granScale = splitRef.current > 1 ? 1 : 0.01;
+      granules.forEach((g, idx) => {
+        g.mesh.scale.setScalar(granScale);
+        g.mesh.position.set(
+          g.basePos.x,
+          g.basePos.y + Math.sin(t * 2 + idx) * 0.06,
+          g.basePos.z
+        );
+      });
 
       group.rotation.y = t * 0.35;
       group.rotation.x = Math.sin(t * 0.6) * 0.15;
