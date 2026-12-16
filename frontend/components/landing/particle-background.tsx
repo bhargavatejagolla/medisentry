@@ -8,9 +8,10 @@ interface Node {
   vx: number;
   vy: number;
   r: number;
+  depth: number;
 }
 
-export function ParticleBackground() {
+export function ParticleBackground({ scrollProgress = 0 }: { scrollProgress?: number }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
 
   useEffect(() => {
@@ -23,14 +24,18 @@ export function ParticleBackground() {
     let width = (canvas.width = window.innerWidth);
     let height = (canvas.height = window.innerHeight);
 
-    const nodeCount = width < 768 ? 22 : 42;
-    const nodes: Node[] = Array.from({ length: nodeCount }, () => ({
-      x: Math.random() * width,
-      y: Math.random() * height,
-      vx: (Math.random() - 0.5) * 0.28,
-      vy: (Math.random() - 0.5) * 0.28,
-      r: 1.1 + Math.random() * 1.4,
-    }));
+    const nodeCount = width < 768 ? 20 : 44;
+    const nodes: Node[] = Array.from({ length: nodeCount }, () => {
+      const depth = 0.4 + Math.random() * 0.6;
+      return {
+        x: Math.random() * width,
+        y: Math.random() * height,
+        vx: (Math.random() - 0.5) * 0.24 * depth,
+        vy: (Math.random() - 0.5) * 0.24 * depth,
+        r: (0.9 + Math.random() * 1.4) * depth,
+        depth,
+      };
+    });
 
     const onResize = () => {
       width = canvas.width = window.innerWidth;
@@ -57,7 +62,7 @@ export function ParticleBackground() {
 
         ctx.beginPath();
         ctx.arc(a.x, a.y, a.r, 0, Math.PI * 2);
-        ctx.fillStyle = "rgba(86, 217, 233, 0.35)";
+        ctx.fillStyle = `rgba(105, 217, 240, ${0.18 + a.depth * 0.22})`;
         ctx.fill();
 
         for (let j = i + 1; j < nodes.length; j += 1) {
@@ -65,12 +70,12 @@ export function ParticleBackground() {
           const dx = a.x - b.x;
           const dy = a.y - b.y;
           const dist = Math.hypot(dx, dy);
-          if (dist < 155) {
+          if (dist < 150) {
             ctx.beginPath();
             ctx.moveTo(a.x, a.y);
             ctx.lineTo(b.x, b.y);
-            ctx.strokeStyle = `rgba(23, 184, 176, ${(1 - dist / 155) * 0.14})`;
-            ctx.lineWidth = 0.8;
+            ctx.strokeStyle = `rgba(34, 199, 192, ${(1 - dist / 150) * 0.13})`;
+            ctx.lineWidth = 0.75;
             ctx.stroke();
           }
         }
@@ -88,29 +93,34 @@ export function ParticleBackground() {
     };
   }, []);
 
+  const shiftY = Math.round(scrollProgress * 90);
+
   return (
-    <div className="pointer-events-none fixed inset-0 z-0 overflow-hidden">
-      {/* Subtle perspective grid */}
+    <div className="pointer-events-none fixed inset-0 z-0 overflow-hidden bg-[#06131C]">
       <div
         aria-hidden="true"
-        className="absolute inset-0 opacity-[0.14]"
+        className="absolute inset-0 opacity-[0.12] transition-transform duration-300"
         style={{
           backgroundImage:
-            "linear-gradient(to right, rgba(86,217,233,0.16) 1px, transparent 1px), linear-gradient(to bottom, rgba(86,217,233,0.16) 1px, transparent 1px)",
-          backgroundSize: "56px 56px",
-          maskImage: "radial-gradient(ellipse at 50% 25%, black 25%, transparent 80%)",
+            "linear-gradient(to right, rgba(105,217,240,0.16) 1px, transparent 1px), linear-gradient(to bottom, rgba(105,217,240,0.16) 1px, transparent 1px)",
+          backgroundSize: "58px 58px",
+          transform: `translate3d(0, ${-shiftY * 0.3}px, 0)`,
+          maskImage: "radial-gradient(ellipse at 50% 28%, black 22%, transparent 82%)",
         }}
       />
-      {/* Ambient shifting teal/cyan illumination */}
       <div
         aria-hidden="true"
-        className="absolute -top-48 left-1/4 h-[520px] w-[520px] rounded-full bg-[#17B8B0]/14 blur-[130px] animate-pulse"
-        style={{ animationDuration: "11s" }}
+        className="absolute -top-44 left-[18%] h-[540px] w-[540px] rounded-full bg-[#22C7C0]/14 blur-[140px]"
+        style={{ transform: `translate3d(0, ${shiftY}px, 0)` }}
       />
       <div
         aria-hidden="true"
-        className="absolute top-1/3 -right-32 h-[460px] w-[460px] rounded-full bg-[#56D9E9]/10 blur-[140px] animate-pulse"
-        style={{ animationDuration: "14s" }}
+        className="absolute top-[28%] -right-28 h-[480px] w-[480px] rounded-full bg-[#69D9F0]/10 blur-[145px]"
+        style={{ transform: `translate3d(0, ${-shiftY * 0.6}px, 0)` }}
+      />
+      <div
+        aria-hidden="true"
+        className="absolute bottom-[10%] left-[-8%] h-[420px] w-[420px] rounded-full bg-[#A99BFF]/8 blur-[150px]"
       />
       <canvas ref={canvasRef} className="absolute inset-0 h-full w-full" aria-hidden="true" />
     </div>

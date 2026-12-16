@@ -1,19 +1,43 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import * as THREE from "three";
+
+const CORE_NODES = [
+  {
+    id: "core",
+    label: "MediSentry Intelligence Core",
+    detail: "Consolidates fragmented prescriptions, resolves brand/combo generics, and prepares deterministic safety checks.",
+  },
+  {
+    id: "physician",
+    label: "Source 01 · Physician Rx",
+    detail: "Chronic primary care slips (e.g. Glycomet-GP 1 -> glimepiride + metformin) unified with full prescriber date.",
+  },
+  {
+    id: "specialist",
+    label: "Source 02 · Specialist Rx",
+    detail: "Cardiology / Orthopaedics prescriptions cross-checked for NSAID-anticoagulant interactions and duplicate therapies.",
+  },
+  {
+    id: "opd",
+    label: "Source 03 · OPD / Clinic Slip",
+    detail: "Handwritten or photographed slips extracted via CPU OCR and held for pharmacist verification when uncertain.",
+  },
+];
 
 export function HeroScene({ scrollProgress }: { scrollProgress: number }) {
   const mountRef = useRef<HTMLDivElement>(null);
   const scrollRef = useRef(scrollProgress);
   scrollRef.current = scrollProgress;
+  const [selectedNode, setSelectedNode] = useState(CORE_NODES[0]!);
 
   useEffect(() => {
     const container = mountRef.current;
     if (!container) return;
 
     const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    const width = container.clientWidth || 520;
+    const width = container.clientWidth || 540;
     const height = container.clientHeight || 460;
 
     let renderer: THREE.WebGLRenderer;
@@ -30,116 +54,133 @@ export function HeroScene({ scrollProgress }: { scrollProgress: number }) {
 
     const scene = new THREE.Scene();
     const camera = new THREE.PerspectiveCamera(42, width / height, 0.1, 100);
-    camera.position.set(0, 0.2, 6.2);
+    camera.position.set(0, 0.15, 6.5);
 
-    const ambient = new THREE.AmbientLight(0xdcebf0, 0.7);
-    scene.add(ambient);
-    const tealLight = new THREE.PointLight(0x17b8b0, 3.2, 18);
-    tealLight.position.set(3, 2.5, 4);
-    scene.add(tealLight);
-    const cyanLight = new THREE.PointLight(0x56d9e9, 2.4, 18);
-    cyanLight.position.set(-3.5, -2, 3);
-    scene.add(cyanLight);
+    scene.add(new THREE.AmbientLight(0xe8f4f5, 0.75));
+    const aquaLight = new THREE.PointLight(0x22c7c0, 3.4, 20);
+    aquaLight.position.set(3.4, 2.6, 4.2);
+    scene.add(aquaLight);
+    const violetLight = new THREE.PointLight(0xa99bff, 1.8, 16);
+    violetLight.position.set(-3.5, -2.2, 3.2);
+    scene.add(violetLight);
 
     const root = new THREE.Group();
     scene.add(root);
 
-    // Central translucent consolidated medication sphere
-    const glassGeo = new THREE.IcosahedronGeometry(1.32, 3);
-    const glassMat = new THREE.MeshPhysicalMaterial({
-      color: 0x123542,
-      emissive: 0x0c202a,
-      emissiveIntensity: 0.45,
-      transparent: true,
-      opacity: 0.48,
-      roughness: 0.15,
-      metalness: 0.1,
-      wireframe: false,
-    });
-    const outerSphere = new THREE.Mesh(glassGeo, glassMat);
+    // Translucent molecular sphere
+    const outerSphere = new THREE.Mesh(
+      new THREE.IcosahedronGeometry(1.38, 3),
+      new THREE.MeshPhysicalMaterial({
+        color: 0x123c46,
+        emissive: 0x0d2632,
+        emissiveIntensity: 0.45,
+        transparent: true,
+        opacity: 0.42,
+        roughness: 0.14,
+        metalness: 0.12,
+      })
+    );
     root.add(outerSphere);
 
-    // Subtle wireframe lattice around sphere
-    const wireMat = new THREE.MeshBasicMaterial({
-      color: 0x56d9e9,
-      wireframe: true,
-      transparent: true,
-      opacity: 0.14,
-    });
-    const wireSphere = new THREE.Mesh(new THREE.IcosahedronGeometry(1.36, 2), wireMat);
+    const wireSphere = new THREE.Mesh(
+      new THREE.IcosahedronGeometry(1.42, 2),
+      new THREE.MeshBasicMaterial({ color: 0x69d9f0, wireframe: true, transparent: true, opacity: 0.16 })
+    );
     root.add(wireSphere);
 
-    // Illuminated patient-context core
+    // Scanning ring around the intelligence core
+    const scanRing = new THREE.Mesh(
+      new THREE.TorusGeometry(1.78, 0.018, 12, 96),
+      new THREE.MeshBasicMaterial({ color: 0x22c7c0, transparent: true, opacity: 0.55 })
+    );
+    scanRing.rotation.x = Math.PI * 0.38;
+    root.add(scanRing);
+
+    const violetRing = new THREE.Mesh(
+      new THREE.TorusGeometry(2.05, 0.012, 12, 96),
+      new THREE.MeshBasicMaterial({ color: 0xa99bff, transparent: true, opacity: 0.3 })
+    );
+    violetRing.rotation.y = Math.PI * 0.3;
+    root.add(violetRing);
+
+    // Glowing patient identity core
     const coreMesh = new THREE.Mesh(
-      new THREE.SphereGeometry(0.46, 32, 32),
+      new THREE.SphereGeometry(0.45, 32, 32),
       new THREE.MeshStandardMaterial({
-        color: 0x56d9e9,
-        emissive: 0x17b8b0,
-        emissiveIntensity: 1.4,
+        color: 0x69d9f0,
+        emissive: 0x22c7c0,
+        emissiveIntensity: 1.5,
         roughness: 0.2,
       })
     );
     root.add(coreMesh);
 
-    // Three prescription-source nodes (Physician, Specialist, OPD) converging on scroll
+    // Three prescription source nodes + data stream lines + traveling pulses
     const sourceOffsets = [
-      new THREE.Vector3(-2.35, 1.35, 0.35),
-      new THREE.Vector3(2.4, 0.95, -0.25),
-      new THREE.Vector3(-0.3, -2.1, 0.8),
+      new THREE.Vector3(-2.45, 1.4, 0.35),
+      new THREE.Vector3(2.45, 0.95, -0.3),
+      new THREE.Vector3(-0.2, -2.15, 0.85),
     ];
     const sourceMeshes: THREE.Mesh[] = [];
     const streamLines: THREE.Line[] = [];
+    const pulses: THREE.Mesh[] = [];
 
     sourceOffsets.forEach((pos, idx) => {
       const node = new THREE.Mesh(
         new THREE.OctahedronGeometry(0.22, 1),
         new THREE.MeshStandardMaterial({
-          color: idx === 2 ? 0x17b8b0 : 0x56d9e9,
-          emissive: 0x17b8b0,
-          emissiveIntensity: 0.9,
-          roughness: 0.25,
+          color: idx === 1 ? 0xa99bff : 0x69d9f0,
+          emissive: 0x22c7c0,
+          emissiveIntensity: 0.95,
+          roughness: 0.22,
         })
       );
       node.position.copy(pos);
       root.add(node);
       sourceMeshes.push(node);
 
-      const lineGeo = new THREE.BufferGeometry().setFromPoints([pos.clone(), new THREE.Vector3(0, 0, 0)]);
-      const lineMat = new THREE.LineBasicMaterial({
-        color: 0x56d9e9,
-        transparent: true,
-        opacity: 0.45,
-      });
-      const line = new THREE.Line(lineGeo, lineMat);
+      const line = new THREE.Line(
+        new THREE.BufferGeometry().setFromPoints([pos.clone(), new THREE.Vector3(0, 0, 0)]),
+        new THREE.LineBasicMaterial({ color: idx === 1 ? 0xa99bff : 0x69d9f0, transparent: true, opacity: 0.48 })
+      );
       root.add(line);
       streamLines.push(line);
+
+      const pulse = new THREE.Mesh(
+        new THREE.SphereGeometry(0.06, 12, 12),
+        new THREE.MeshBasicMaterial({ color: 0xe8f4f5 })
+      );
+      root.add(pulse);
+      pulses.push(pulse);
     });
 
-    // Floating medication capsules around the consolidated profile
+    // Floating 3D capsules
     const capsules: { mesh: THREE.Mesh; angle: number; radius: number; yOffset: number; speed: number }[] = [];
-    const capsuleGeo = new THREE.CapsuleGeometry(0.08, 0.22, 6, 12);
+    const capsuleGeo = new THREE.CapsuleGeometry(0.075, 0.2, 6, 12);
     for (let i = 0; i < 6; i += 1) {
-      const mat = new THREE.MeshStandardMaterial({
-        color: i % 2 === 0 ? 0x56d9e9 : 0x17b8b0,
-        emissive: 0x123542,
-        emissiveIntensity: 0.6,
-        roughness: 0.25,
-        metalness: 0.2,
-      });
-      const mesh = new THREE.Mesh(capsuleGeo, mat);
+      const mesh = new THREE.Mesh(
+        capsuleGeo,
+        new THREE.MeshStandardMaterial({
+          color: i % 3 === 0 ? 0xa99bff : i % 2 === 0 ? 0x69d9f0 : 0x22c7c0,
+          emissive: 0x0d2632,
+          emissiveIntensity: 0.65,
+          roughness: 0.24,
+          metalness: 0.22,
+        })
+      );
       root.add(mesh);
       capsules.push({
         mesh,
         angle: (i / 6) * Math.PI * 2,
-        radius: 1.85 + (i % 2) * 0.25,
-        yOffset: (i % 3 - 1) * 0.45,
-        speed: 0.22 + (i % 3) * 0.06,
+        radius: 1.92 + (i % 2) * 0.24,
+        yOffset: ((i % 3) - 1) * 0.44,
+        speed: 0.2 + (i % 3) * 0.05,
       });
     }
 
     const onResize = () => {
       if (!container) return;
-      const w = container.clientWidth || 520;
+      const w = container.clientWidth || 540;
       const h = container.clientHeight || 460;
       camera.aspect = w / h;
       camera.updateProjectionMatrix();
@@ -157,34 +198,38 @@ export function HeroScene({ scrollProgress }: { scrollProgress: number }) {
       }
 
       const t = reducedMotion ? 0 : clock.getElapsedTime();
-      const converge = Math.min(1, Math.max(0, scrollRef.current * 2.4));
+      const converge = Math.min(1, Math.max(0, scrollRef.current * 2.5));
 
-      root.rotation.y = t * 0.16;
-      wireSphere.rotation.x = t * 0.08;
+      root.rotation.y = t * 0.14;
+      wireSphere.rotation.x = t * 0.07;
+      scanRing.rotation.z = t * 0.35;
+      violetRing.rotation.x = t * 0.22;
       coreMesh.scale.setScalar(1 + Math.sin(t * 1.8) * 0.06);
 
       sourceMeshes.forEach((node, idx) => {
         const base = sourceOffsets[idx]!;
-        const targetScale = 1 - converge * 0.36;
+        const targetScale = 1 - converge * 0.35;
         node.position.set(
           base.x * targetScale,
-          base.y * targetScale + Math.sin(t * 1.2 + idx) * 0.08,
+          base.y * targetScale + Math.sin(t * 1.15 + idx) * 0.08,
           base.z * targetScale
         );
-        node.rotation.y = t * 0.6;
-        const line = streamLines[idx]!;
-        line.geometry.setFromPoints([node.position.clone(), new THREE.Vector3(0, 0, 0)]);
+        node.rotation.y = t * 0.55;
+        streamLines[idx]!.geometry.setFromPoints([node.position.clone(), new THREE.Vector3(0, 0, 0)]);
+
+        const flow = (t * 0.55 + idx * 0.33) % 1;
+        pulses[idx]!.position.lerpVectors(node.position, new THREE.Vector3(0, 0, 0), flow);
       });
 
       capsules.forEach((c) => {
         const a = c.angle + t * c.speed;
         c.mesh.position.set(
           Math.cos(a) * c.radius,
-          c.yOffset + Math.sin(t * 1.1 + c.angle) * 0.14,
+          c.yOffset + Math.sin(t * 1.05 + c.angle) * 0.14,
           Math.sin(a) * c.radius
         );
-        c.mesh.rotation.z = a * 0.8;
-        c.mesh.rotation.x = t * 0.4;
+        c.mesh.rotation.z = a * 0.75;
+        c.mesh.rotation.x = t * 0.35;
       });
 
       renderer.render(scene, camera);
@@ -202,17 +247,34 @@ export function HeroScene({ scrollProgress }: { scrollProgress: number }) {
   }, []);
 
   return (
-    <div className="relative h-[380px] w-full sm:h-[450px]">
-      <div ref={mountRef} className="h-full w-full" aria-label="3D visualization of three prescription sources converging into one consolidated patient medication profile" />
-      {/* Floating glass HUD badges around the 3D centerpiece */}
-      <div className="pointer-events-none absolute left-3 top-6 rounded-xl border border-[#123542] bg-[#0C202A]/85 px-3 py-2 text-[11px] backdrop-blur-md">
-        <span className="text-[#56D9E9]">Source 01 ·</span> <span className="text-[#DCEBF0]">Physician Rx</span>
+    <div className="relative flex flex-col">
+      <div className="relative h-[340px] w-full sm:h-[400px]">
+        <div
+          ref={mountRef}
+          className="h-full w-full"
+          aria-label="3D MediSentry Intelligence Core showing three prescription sources converging into one patient identity node"
+        />
       </div>
-      <div className="pointer-events-none absolute right-3 top-14 rounded-xl border border-[#123542] bg-[#0C202A]/85 px-3 py-2 text-[11px] backdrop-blur-md">
-        <span className="text-[#56D9E9]">Source 02 ·</span> <span className="text-[#DCEBF0]">Specialist Rx</span>
-      </div>
-      <div className="pointer-events-none absolute bottom-6 left-1/2 -translate-x-1/2 rounded-xl border border-[#17B8B0]/40 bg-[#0C202A]/90 px-3.5 py-2 text-[11px] backdrop-blur-md">
-        <span className="text-[#17B8B0]">Source 03 ·</span> <span className="text-[#DCEBF0]">OPD / Clinic Slip → Consolidated Core</span>
+
+      {/* Interactive node selector */}
+      <div className="space-y-2.5 rounded-2xl border border-[#123C46] bg-[#06131C]/90 p-3.5 backdrop-blur-md">
+        <div className="flex flex-wrap gap-1.5">
+          {CORE_NODES.map((n) => (
+            <button
+              key={n.id}
+              type="button"
+              onClick={() => setSelectedNode(n)}
+              className={`rounded-lg px-2.5 py-1 text-[11px] font-medium transition-colors ${
+                selectedNode.id === n.id
+                  ? "bg-[#22C7C0] text-[#06131C]"
+                  : "border border-[#123C46] bg-[#0D2632] text-[#8BA9B8] hover:text-[#E8F4F5]"
+              }`}
+            >
+              {n.label}
+            </button>
+          ))}
+        </div>
+        <p className="text-xs leading-relaxed text-[#E8F4F5]">{selectedNode.detail}</p>
       </div>
     </div>
   );

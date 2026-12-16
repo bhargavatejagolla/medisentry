@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { motion, AnimatePresence } from "framer-motion";
+import { AnimatePresence, motion } from "framer-motion";
 import { AlertCircle, ArrowRight, CheckCircle2, Sparkles } from "lucide-react";
 import { Reveal } from "./motion-primitives";
 
@@ -9,36 +9,39 @@ const EXAMPLES = [
   {
     id: "glycomet",
     written: "Tab Glycomet-GP 1 1-0-1",
-    kind: "Brand name · Combination product",
-    status: "Resolved",
+    kind: "Combination Brand",
+    confidence: 0.96,
+    verification: "Candidate Match · Pharmacist Verifies",
     ambiguous: false,
+    missing: ["Route inferred as oral (verify)"],
     ingredients: [
       { name: "Glimepiride", strength: "1 mg", note: "Sulfonylurea" },
-      { name: "Metformin", strength: "500 mg", note: "Biguanide · Renal eGFR checked" },
+      { name: "Metformin", strength: "500 mg", note: "Biguanide · eGFR checked" },
     ],
-    message: "Combination brand split into both active generics before duplicate & renal checking.",
   },
   {
     id: "misspell",
     written: "T croken 500 mg SOS",
-    kind: "Misspelled brand entry",
-    status: "Human verification recommended",
+    kind: "Misspelled Brand Entry",
+    confidence: 0.72,
+    verification: "Ambiguous · Human Verification Required",
     ambiguous: true,
+    missing: ["Brand spelling mismatch", "Frequency: as needed"],
     ingredients: [
-      { name: "Paracetamol", strength: "500 mg", note: "Fuzzy + phonetic candidate (review required)" },
+      { name: "Paracetamol", strength: "500 mg", note: "Fuzzy + phonetic candidate" },
     ],
-    message: "Ambiguous or misspelled entries receive a human-verification indicator rather than silent confirmation.",
   },
   {
     id: "dolo",
     written: "Dolo 650 sos",
-    kind: "Indian brand · Strength-aware",
-    status: "Resolved",
+    kind: "Strength-Specific Brand",
+    confidence: 0.94,
+    verification: "Candidate Match · Pharmacist Verifies",
     ambiguous: false,
+    missing: ["Max daily total depends on other combo drugs"],
     ingredients: [
-      { name: "Paracetamol", strength: "650 mg", note: "Check duplicate paracetamol across combo products" },
+      { name: "Paracetamol", strength: "650 mg", note: "Duplicate paracetamol check active" },
     ],
-    message: "Strength-aware match links into consolidated duplicate-therapy detection (graded major for paracetamol).",
   },
 ];
 
@@ -47,99 +50,117 @@ export function ResolutionSection() {
   const ex = EXAMPLES.find((item) => item.id === selectedId) ?? EXAMPLES[0]!;
 
   return (
-    <section id="resolution" className="relative z-10 mx-auto max-w-7xl px-5 py-20 sm:px-8">
-      <Reveal>
-        <div className="max-w-3xl">
-          <div className="text-xs font-semibold uppercase tracking-[0.18em] text-[#56D9E9]">
-            04 · Illustrative Medication Resolution
-          </div>
-          <h2 className="mt-3 text-3xl font-semibold tracking-tight text-[#DCEBF0] sm:text-4xl">
-            Resolve brands, combinations, and typos before checking safety.
-          </h2>
-          <p className="mt-3 text-sm text-[#8BA9B8] sm:text-base">
-            Select an illustrative entry below to see how MediSentry separates combination products into ingredient candidates and flags uncertainty for clinician verification.
-          </p>
-        </div>
-      </Reveal>
-
-      <div className="mt-8 flex flex-wrap gap-2.5">
-        {EXAMPLES.map((item) => (
-          <button
-            key={item.id}
-            type="button"
-            onClick={() => setSelectedId(item.id)}
-            className={`rounded-xl border px-4 py-2 font-mono text-xs transition-all ${
-              item.id === selectedId
-                ? "border-[#17B8B0] bg-[#123542]/75 text-[#56D9E9]"
-                : "border-[#123542] bg-[#0C202A]/70 text-[#8BA9B8] hover:border-[#17B8B0]/40"
-            }`}
-          >
-            {item.written}
-          </button>
-        ))}
-      </div>
-
-      <AnimatePresence mode="wait">
-        <motion.div
-          key={ex.id}
-          initial={{ opacity: 0, y: 12 }}
-          animate={{ opacity: 1, y: 0 }}
-          exit={{ opacity: 0, y: -8 }}
-          transition={{ duration: 0.3 }}
-          className="mt-6 grid items-center gap-6 rounded-3xl border border-[#123542] bg-[#0C202A]/80 p-6 backdrop-blur-xl lg:grid-cols-[1fr_auto_1.2fr]"
-        >
-          <div className="rounded-2xl border border-[#123542] bg-[#07131B]/95 p-5">
-            <div className="text-[11px] font-semibold uppercase tracking-wider text-[#8BA9B8]">
-              Written medication entry
+    <section id="resolution" className="relative z-10 border-t border-[#123C46]/50 bg-[#0B1826]/80 py-20 backdrop-blur-sm">
+      <div className="mx-auto max-w-7xl px-5 sm:px-8">
+        <Reveal>
+          <div className="max-w-3xl">
+            <div className="text-xs font-semibold uppercase tracking-[0.18em] text-[#A99BFF]">
+              04 · Illustrative Medication Identity Resolution
             </div>
-            <div className="mt-2 font-mono text-xl font-semibold text-[#DCEBF0]">{ex.written}</div>
-            <div className="mt-2 inline-flex items-center gap-1.5 rounded-full border border-[#123542] bg-[#0C202A] px-2.5 py-0.5 text-xs text-[#56D9E9]">
-              <Sparkles className="h-3 w-3" />
-              {ex.kind}
-            </div>
-          </div>
-
-          <div className="flex justify-center">
-            <div className="flex h-10 w-10 items-center justify-center rounded-full border border-[#17B8B0]/40 bg-[#07131B] text-[#56D9E9]">
-              <ArrowRight className="h-4 w-4" />
-            </div>
-          </div>
-
-          <div className="space-y-3">
-            <div className="flex items-center justify-between text-xs">
-              <span className="font-semibold uppercase tracking-wider text-[#8BA9B8]">
-                Identity resolution · Illustrative match
-              </span>
-              <span
-                className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 font-medium ${
-                  ex.ambiguous
-                    ? "border border-amber-500/40 bg-amber-500/10 text-amber-300"
-                    : "border border-[#17B8B0]/40 bg-[#17B8B0]/15 text-[#56D9E9]"
-                }`}
-              >
-                {ex.ambiguous ? <AlertCircle className="h-3 w-3" /> : <CheckCircle2 className="h-3 w-3" />}
-                {ex.status}
-              </span>
-            </div>
-
-            <div className="grid gap-3 sm:grid-cols-2">
-              {ex.ingredients.map((ing) => (
-                <div key={ing.name} className="rounded-xl border border-[#17B8B0]/30 bg-[#07131B]/90 p-3.5">
-                  <div className="flex items-center justify-between">
-                    <span className="text-sm font-semibold text-[#DCEBF0]">{ing.name}</span>
-                    <span className="font-mono text-xs text-[#56D9E9]">{ing.strength}</span>
-                  </div>
-                  <div className="mt-1 text-xs text-[#8BA9B8]">{ing.note}</div>
-                </div>
-              ))}
-            </div>
-
-            <p className="text-xs text-[#8BA9B8]">
-              {ex.message} Actual catalogue match, strength, and product identity must be verified by a clinician or pharmacist.
+            <h2 className="mt-3 text-3xl font-semibold tracking-tight text-[#E8F4F5] sm:text-4xl">
+              Separate combination brands and surface ambiguity before checking safety.
+            </h2>
+            <p className="mt-3 text-sm text-[#8BA9B8] sm:text-base">
+              Illustrative matches show confidence, missing attributes, and verification status—a suggested match is never silently treated as a confirmed patient medication.
             </p>
           </div>
-        </motion.div>
-      </AnimatePresence>
+        </Reveal>
+
+        <div className="mt-8 flex flex-wrap gap-2.5">
+          {EXAMPLES.map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              onClick={() => setSelectedId(item.id)}
+              className={`rounded-xl border px-4 py-2 font-mono text-xs transition-all ${
+                item.id === selectedId
+                  ? "border-[#A99BFF] bg-[#123C46]/70 text-[#E8F4F5] shadow-[0_0_20px_rgba(169,155,255,0.2)]"
+                  : "border-[#123C46] bg-[#0D2632]/70 text-[#8BA9B8] hover:border-[#A99BFF]/45"
+              }`}
+            >
+              {item.written}
+            </button>
+          ))}
+        </div>
+
+        <AnimatePresence mode="wait">
+          <motion.div
+            key={ex.id}
+            initial={{ opacity: 0, y: 12 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -8 }}
+            transition={{ duration: 0.28 }}
+            className="mt-6 grid items-center gap-6 rounded-3xl border border-[#123C46] bg-[#06131C]/90 p-6 backdrop-blur-xl lg:grid-cols-[0.95fr_auto_1.25fr]"
+          >
+            <div className="space-y-3 rounded-2xl border border-[#123C46] bg-[#0D2632]/75 p-5">
+              <div className="text-[11px] font-semibold uppercase tracking-wider text-[#8BA9B8]">
+                Written medication entry
+              </div>
+              <div className="font-mono text-xl font-semibold text-[#E8F4F5]">{ex.written}</div>
+              <div className="inline-flex items-center gap-1.5 rounded-full border border-[#A99BFF]/40 bg-[#A99BFF]/10 px-2.5 py-0.5 text-xs text-[#A99BFF]">
+                <Sparkles className="h-3 w-3" />
+                {ex.kind}
+              </div>
+              <div className="pt-2">
+                <div className="flex justify-between text-[11px] text-[#8BA9B8]">
+                  <span>Illustrative resolver score</span>
+                  <span className="font-mono text-[#69D9F0]">{(ex.confidence * 100).toFixed(0)}%</span>
+                </div>
+                <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-[#06131C]">
+                  <div
+                    className={`h-full rounded-full ${ex.ambiguous ? "bg-[#F5B94C]" : "bg-[#22C7C0]"}`}
+                    style={{ width: `${ex.confidence * 100}%` }}
+                  />
+                </div>
+              </div>
+            </div>
+
+            <div className="flex justify-center">
+              <div className="flex h-10 w-10 items-center justify-center rounded-full border border-[#A99BFF]/50 bg-[#0D2632] text-[#A99BFF]">
+                <ArrowRight className="h-4 w-4" />
+              </div>
+            </div>
+
+            <div className="space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                <span className="font-semibold uppercase tracking-wider text-[#8BA9B8]">
+                  Ingredient Candidates
+                </span>
+                <span
+                  className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 font-medium ${
+                    ex.ambiguous
+                      ? "border border-[#F5B94C]/45 bg-[#F5B94C]/10 text-[#F5B94C]"
+                      : "border border-[#22C7C0]/45 bg-[#22C7C0]/15 text-[#69D9F0]"
+                  }`}
+                >
+                  {ex.ambiguous ? <AlertCircle className="h-3 w-3" /> : <CheckCircle2 className="h-3 w-3" />}
+                  {ex.verification}
+                </span>
+              </div>
+
+              <div className="grid gap-3 sm:grid-cols-2">
+                {ex.ingredients.map((ing) => (
+                  <div key={ing.name} className="rounded-xl border border-[#22C7C0]/35 bg-[#0D2632]/75 p-3.5">
+                    <div className="flex items-center justify-between">
+                      <span className="text-sm font-semibold text-[#E8F4F5]">{ing.name}</span>
+                      <span className="font-mono text-xs text-[#69D9F0]">{ing.strength}</span>
+                    </div>
+                    <div className="mt-1 text-xs text-[#8BA9B8]">{ing.note}</div>
+                  </div>
+                ))}
+              </div>
+
+              <div className="flex flex-wrap gap-2 pt-1 text-[11px] text-[#8BA9B8]">
+                {ex.missing.map((m) => (
+                  <span key={m} className="rounded-md border border-[#123C46] bg-[#0D2632]/60 px-2 py-0.5">
+                    Note: {m}
+                  </span>
+                ))}
+              </div>
+            </div>
+          </motion.div>
+        </AnimatePresence>
+      </div>
     </section>
   );
 }

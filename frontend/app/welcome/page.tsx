@@ -29,8 +29,8 @@ export default function WelcomeLandingPage() {
   }, []);
 
   return (
-    <div className="relative min-h-screen overflow-x-clip bg-[#07131B] text-[#DCEBF0] selection:bg-[#17B8B0]/30 selection:text-[#DCEBF0]">
-      <ParticleBackground />
+    <div className="relative min-h-screen overflow-x-clip bg-[#06131C] text-[#E8F4F5] selection:bg-[#22C7C0]/30 selection:text-[#E8F4F5]">
+      <ParticleBackground scrollProgress={scrollProgress} />
       <LandingNavbar isAuthenticated={isAuthenticated} />
       <main>
         <HeroSection isAuthenticated={isAuthenticated} scrollProgress={scrollProgress} />

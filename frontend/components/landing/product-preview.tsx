@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { AnimatePresence, motion } from "framer-motion";
-import { ArrowRight, CheckCircle2, ClipboardList, FileSearch, Pill, ShieldAlert, Users } from "lucide-react";
+import { ArrowRight, CheckCircle2, ClipboardList, Lock, Pill, ShieldAlert, Users } from "lucide-react";
 import { Reveal } from "./motion-primitives";
 
 const TABS = [
@@ -70,7 +70,7 @@ const TABS = [
       "Risk Diff Engine comparing assessments over time",
     ],
     previewRows: [
-      { left: "Interaction · acenocoumarol + aceclofenac", right: "Major · Avoid NSAID; check INR", tone: "amber" },
+      { left: "Interaction · acenocoumarol + aceclofenac", right: "Major · Avoid NSAID; check INR", tone: "coral" },
       { left: "Renal Dose · metformin at eGFR 28", right: "Major · Stop below eGFR 30", tone: "amber" },
       { left: "Review Decision History", right: "Reviewer identity + timestamp recorded", tone: "teal" },
     ],
@@ -82,129 +82,140 @@ export function ProductPreviewSection({ isAuthenticated }: { isAuthenticated: bo
   const current = TABS.find((t) => t.id === tabId) ?? TABS[0]!;
 
   return (
-    <section id="preview" className="relative z-10 mx-auto max-w-7xl px-5 py-20 sm:px-8">
-      <Reveal>
-        <div className="flex flex-wrap items-end justify-between gap-4">
-          <div className="max-w-3xl">
-            <div className="text-xs font-semibold uppercase tracking-[0.18em] text-[#56D9E9]">
-              06 · Interactive Product Preview
-            </div>
-            <h2 className="mt-3 text-3xl font-semibold tracking-tight text-[#DCEBF0] sm:text-4xl">
-              Explore the connected MediSentry workspaces.
-            </h2>
-          </div>
-          <Link
-            href={isAuthenticated ? current.route : "/login"}
-            className="inline-flex items-center gap-2 rounded-xl bg-[#17B8B0] px-4 py-2.5 text-xs font-semibold text-[#07131B] shadow-[0_0_24px_rgba(23,184,176,0.35)] transition-all hover:bg-[#56D9E9]"
-          >
-            {isAuthenticated ? `Open ${current.label}` : "Sign in to launch workspace"}
-            <ArrowRight className="h-3.5 w-3.5" />
-          </Link>
-        </div>
-      </Reveal>
-
-      <div className="mt-8 flex flex-wrap gap-2">
-        {TABS.map((t) => (
-          <button
-            key={t.id}
-            type="button"
-            onClick={() => setTabId(t.id)}
-            className={`rounded-xl border px-4 py-2 text-xs font-medium transition-all ${
-              t.id === tabId
-                ? "border-[#17B8B0] bg-[#123542]/80 text-[#56D9E9]"
-                : "border-[#123542] bg-[#0C202A]/70 text-[#8BA9B8] hover:border-[#17B8B0]/40"
-            }`}
-          >
-            {t.label}
-          </button>
-        ))}
-      </div>
-
-      <AnimatePresence mode="wait">
-        <motion.div
-          key={current.id}
-          initial={{ opacity: 0, y: 12 }}
-          animate={{ opacity: 1, y: 0 }}
-          exit={{ opacity: 0, y: -8 }}
-          transition={{ duration: 0.28 }}
-          className="mt-5 grid gap-6 rounded-3xl border border-[#123542] bg-[#0C202A]/85 p-6 backdrop-blur-xl lg:grid-cols-[0.95fr_1.05fr]"
-        >
-          <div className="flex flex-col justify-between space-y-5">
-            <div>
-              <div className="inline-flex items-center gap-2 text-xs font-semibold text-[#56D9E9]">
-                <ClipboardList className="h-4 w-4" />
-                Route: <span className="font-mono">{current.route}</span>
+    <section id="preview" className="relative z-10 border-t border-[#123C46]/50 bg-[#0A1D28]/80 py-20 backdrop-blur-sm">
+      <div className="mx-auto max-w-7xl px-5 sm:px-8">
+        <Reveal>
+          <div className="flex flex-wrap items-end justify-between gap-4">
+            <div className="max-w-3xl">
+              <div className="text-xs font-semibold uppercase tracking-[0.18em] text-[#69D9F0]">
+                06 · Interactive Product Preview
               </div>
-              <h3 className="mt-2 text-2xl font-semibold text-[#DCEBF0]">{current.title}</h3>
-              <p className="mt-2 text-sm text-[#8BA9B8]">{current.subtitle}</p>
-
-              <ul className="mt-5 space-y-2.5 text-xs text-[#DCEBF0]">
-                {current.highlights.map((h) => (
-                  <li key={h} className="flex items-start gap-2">
-                    <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-[#17B8B0]" />
-                    <span>{h}</span>
-                  </li>
-                ))}
-              </ul>
+              <h2 className="mt-3 text-3xl font-semibold tracking-tight text-[#E8F4F5] sm:text-4xl">
+                Real clinical workspaces—not disconnected marketing slides.
+              </h2>
             </div>
-
-            <div className="flex flex-wrap gap-2 pt-2">
-              <Link
-                href={isAuthenticated ? "/clinical" : "/login/clinical"}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-[#123542] bg-[#07131B] px-3 py-1.5 text-xs text-[#DCEBF0] hover:border-[#17B8B0]"
-              >
-                <ShieldAlert className="h-3.5 w-3.5 text-[#56D9E9]" />
-                Clinician Portal
-              </Link>
-              <Link
-                href={isAuthenticated ? "/pharmacy" : "/login/pharmacy"}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-[#123542] bg-[#07131B] px-3 py-1.5 text-xs text-[#DCEBF0] hover:border-[#17B8B0]"
-              >
-                <Pill className="h-3.5 w-3.5 text-[#56D9E9]" />
-                Pharmacist Portal
-              </Link>
-              <Link
-                href={isAuthenticated ? "/portal" : "/login/patient"}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-[#123542] bg-[#07131B] px-3 py-1.5 text-xs text-[#DCEBF0] hover:border-[#17B8B0]"
-              >
-                <Users className="h-3.5 w-3.5 text-[#56D9E9]" />
-                Patient Portal
-              </Link>
-            </div>
+            <Link
+              href={isAuthenticated ? current.route : "/login"}
+              className="inline-flex items-center gap-2 rounded-xl bg-[#22C7C0] px-4 py-2.5 text-xs font-semibold text-[#06131C] shadow-[0_0_24px_rgba(34,199,192,0.35)] transition-all hover:bg-[#69D9F0]"
+            >
+              {isAuthenticated ? `Open ${current.label}` : "Sign in to launch workspace"}
+              <ArrowRight className="h-3.5 w-3.5" />
+            </Link>
           </div>
+        </Reveal>
 
-          <div className="rounded-2xl border border-[#123542] bg-[#07131B]/95 p-4">
-            <div className="mb-3 flex items-center justify-between border-b border-[#123542] pb-2.5 text-[11px] text-[#8BA9B8]">
-              <span className="inline-flex items-center gap-1.5 font-mono text-[#56D9E9]">
-                <FileSearch className="h-3.5 w-3.5" />
-                Illustrative Workspace Snapshot (Synthetic Data)
-              </span>
-              <span>Live Backend Connected</span>
-            </div>
-            <div className="space-y-3">
-              {current.previewRows.map((row) => (
-                <div
-                  key={row.left}
-                  className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#123542] bg-[#0C202A]/90 px-4 py-3 text-xs"
-                >
-                  <span className="font-medium text-[#DCEBF0]">{row.left}</span>
-                  <span
-                    className={`rounded-full px-2.5 py-0.5 text-[11px] font-medium ${
-                      row.tone === "amber"
-                        ? "border border-amber-500/40 bg-amber-500/10 text-amber-300"
-                        : row.tone === "cyan"
-                        ? "border border-[#56D9E9]/40 bg-[#56D9E9]/10 text-[#56D9E9]"
-                        : "border border-[#17B8B0]/40 bg-[#17B8B0]/15 text-[#17B8B0]"
-                    }`}
-                  >
-                    {row.right}
-                  </span>
+        <div className="mt-8 flex flex-wrap gap-2">
+          {TABS.map((t) => (
+            <button
+              key={t.id}
+              type="button"
+              onClick={() => setTabId(t.id)}
+              className={`rounded-xl border px-4 py-2 text-xs font-medium transition-all ${
+                t.id === tabId
+                  ? "border-[#22C7C0] bg-[#123C46]/80 text-[#69D9F0]"
+                  : "border-[#123C46] bg-[#0D2632]/70 text-[#8BA9B8] hover:border-[#22C7C0]/45"
+              }`}
+            >
+              {t.label}
+            </button>
+          ))}
+        </div>
+
+        <AnimatePresence mode="wait">
+          <motion.div
+            key={current.id}
+            initial={{ opacity: 0, y: 12 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -8 }}
+            transition={{ duration: 0.28 }}
+            className="mt-5 grid gap-6 rounded-3xl border border-[#123C46] bg-[#0D2632]/80 p-6 backdrop-blur-xl lg:grid-cols-[0.95fr_1.05fr]"
+          >
+            <div className="flex flex-col justify-between space-y-5">
+              <div>
+                <div className="inline-flex items-center gap-2 text-xs font-semibold text-[#69D9F0]">
+                  <ClipboardList className="h-4 w-4" />
+                  Live Route: <span className="font-mono">{current.route}</span>
                 </div>
-              ))}
+                <h3 className="mt-2 text-2xl font-semibold text-[#E8F4F5]">{current.title}</h3>
+                <p className="mt-2 text-sm text-[#8BA9B8]">{current.subtitle}</p>
+
+                <ul className="mt-5 space-y-2.5 text-xs text-[#E8F4F5]">
+                  {current.highlights.map((h) => (
+                    <li key={h} className="flex items-start gap-2">
+                      <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-[#22C7C0]" />
+                      <span>{h}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+
+              <div className="flex flex-wrap gap-2 pt-2">
+                <Link
+                  href={isAuthenticated ? "/clinical" : "/login/clinical"}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-[#123C46] bg-[#06131C] px-3 py-1.5 text-xs text-[#E8F4F5] hover:border-[#22C7C0]"
+                >
+                  <ShieldAlert className="h-3.5 w-3.5 text-[#69D9F0]" />
+                  Clinician Portal
+                </Link>
+                <Link
+                  href={isAuthenticated ? "/pharmacy" : "/login/pharmacy"}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-[#123C46] bg-[#06131C] px-3 py-1.5 text-xs text-[#E8F4F5] hover:border-[#22C7C0]"
+                >
+                  <Pill className="h-3.5 w-3.5 text-[#69D9F0]" />
+                  Pharmacist Portal
+                </Link>
+                <Link
+                  href={isAuthenticated ? "/portal" : "/login/patient"}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-[#123C46] bg-[#06131C] px-3 py-1.5 text-xs text-[#E8F4F5] hover:border-[#22C7C0]"
+                >
+                  <Users className="h-3.5 w-3.5 text-[#69D9F0]" />
+                  Patient Portal
+                </Link>
+              </div>
             </div>
-          </div>
-        </motion.div>
-      </AnimatePresence>
+
+            {/* Framed Browser Window Mockup */}
+            <div className="overflow-hidden rounded-2xl border border-[#123C46] bg-[#06131C] shadow-2xl">
+              <div className="flex items-center justify-between border-b border-[#123C46] bg-[#0D2632]/90 px-4 py-2.5 text-[11px] text-[#8BA9B8]">
+                <div className="flex items-center gap-1.5">
+                  <span className="h-2.5 w-2.5 rounded-full bg-[#F16D83]/80" />
+                  <span className="h-2.5 w-2.5 rounded-full bg-[#F5B94C]/80" />
+                  <span className="h-2.5 w-2.5 rounded-full bg-[#22C7C0]/80" />
+                </div>
+                <div className="inline-flex items-center gap-1.5 rounded-md border border-[#123C46] bg-[#06131C] px-2.5 py-0.5 font-mono text-[10px] text-[#69D9F0]">
+                  <Lock className="h-2.5 w-2.5" />
+                  app.medisentry{current.route}
+                </div>
+                <span>Synthetic Preview</span>
+              </div>
+
+              <div className="space-y-3 p-4">
+                {current.previewRows.map((row) => (
+                  <div
+                    key={row.left}
+                    className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#123C46] bg-[#0D2632]/75 px-4 py-3 text-xs"
+                  >
+                    <span className="font-medium text-[#E8F4F5]">{row.left}</span>
+                    <span
+                      className={`rounded-full px-2.5 py-0.5 text-[11px] font-medium ${
+                        row.tone === "coral"
+                          ? "border border-[#F16D83]/45 bg-[#F16D83]/10 text-[#F16D83]"
+                          : row.tone === "amber"
+                          ? "border border-[#F5B94C]/45 bg-[#F5B94C]/10 text-[#F5B94C]"
+                          : row.tone === "cyan"
+                          ? "border border-[#69D9F0]/45 bg-[#69D9F0]/10 text-[#69D9F0]"
+                          : "border border-[#22C7C0]/45 bg-[#22C7C0]/15 text-[#22C7C0]"
+                      }`}
+                    >
+                      {row.right}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </motion.div>
+        </AnimatePresence>
+      </div>
     </section>
   );
 }

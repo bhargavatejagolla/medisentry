@@ -3,15 +3,15 @@
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { motion } from "framer-motion";
-import { ArrowRight, ShieldCheck, Sparkles } from "lucide-react";
+import { ArrowRight, ChevronDown, ShieldCheck, Sparkles } from "lucide-react";
 
 const HeroScene = dynamic(
   () => import("./hero-scene").then((mod) => mod.HeroScene),
   {
     ssr: false,
     loading: () => (
-      <div className="flex h-[380px] w-full items-center justify-center rounded-2xl border border-[#123542] bg-[#0C202A]/60 sm:h-[450px]">
-        <div className="h-28 w-28 animate-pulse rounded-full border border-[#56D9E9]/40 bg-[#17B8B0]/15 shadow-[0_0_50px_rgba(23,184,176,0.25)]" />
+      <div className="flex h-[440px] w-full items-center justify-center rounded-2xl border border-[#123C46] bg-[#0D2632]/50">
+        <div className="h-28 w-28 animate-pulse rounded-full border border-[#69D9F0]/40 bg-[#22C7C0]/15 shadow-[0_0_50px_rgba(34,199,192,0.28)]" />
       </div>
     ),
   }
@@ -25,28 +25,28 @@ export function HeroSection({
   scrollProgress: number;
 }) {
   return (
-    <section className="relative z-10 mx-auto max-w-7xl px-5 pb-20 pt-14 sm:px-8 lg:pt-20">
-      <div className="grid items-center gap-12 lg:grid-cols-[1.08fr_0.92fr]">
+    <section className="relative z-10 mx-auto max-w-7xl px-5 pb-16 pt-12 sm:px-8 lg:pt-18">
+      <div className="grid items-center gap-10 lg:grid-cols-[1.06fr_0.94fr]">
         <div>
           <motion.div
             initial={{ opacity: 0, y: 12 }}
             animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.5, delay: 0.15 }}
-            className="inline-flex items-center gap-2 rounded-full border border-[#17B8B0]/40 bg-[#0C202A]/90 px-3.5 py-1.5 text-[11px] font-semibold tracking-[0.18em] text-[#56D9E9]"
+            transition={{ duration: 0.5, delay: 0.1 }}
+            className="inline-flex items-center gap-2 rounded-full border border-[#22C7C0]/45 bg-[#0D2632]/90 px-3.5 py-1.5 text-[11px] font-semibold tracking-[0.18em] text-[#69D9F0]"
           >
-            <Sparkles className="h-3.5 w-3.5 text-[#17B8B0]" />
+            <Sparkles className="h-3.5 w-3.5 text-[#A99BFF]" />
             CLINICAL MEDICATION INTELLIGENCE PLATFORM
           </motion.div>
 
           <motion.h1
             initial={{ opacity: 0, y: 18 }}
             animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.65, delay: 0.35, ease: [0.22, 1, 0.36, 1] }}
-            className="mt-6 text-4xl font-semibold leading-[1.08] tracking-tight text-[#DCEBF0] sm:text-5xl lg:text-[3.5rem]"
+            transition={{ duration: 0.65, delay: 0.28, ease: [0.22, 1, 0.36, 1] }}
+            className="mt-6 text-4xl font-semibold leading-[1.06] tracking-tight text-[#E8F4F5] sm:text-5xl lg:text-[3.75rem]"
           >
             One patient.
             <br />
-            <span className="bg-gradient-to-r from-[#56D9E9] via-[#17B8B0] to-[#DCEBF0] bg-clip-text text-transparent">
+            <span className="bg-gradient-to-r from-[#69D9F0] via-[#22C7C0] to-[#A99BFF] bg-clip-text text-transparent">
               One consolidated view.
             </span>
             <br />
@@ -56,28 +56,28 @@ export function HeroSection({
           <motion.p
             initial={{ opacity: 0, y: 14 }}
             animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.6, delay: 0.55 }}
+            transition={{ duration: 0.6, delay: 0.45 }}
             className="mt-6 max-w-xl text-base leading-relaxed text-[#8BA9B8] sm:text-lg"
           >
-            MediSentry brings fragmented medication histories together across prescribers, resolves messy brand and combination identities, and surfaces evidence-backed safety risks for clinician review.
+            MediSentry consolidates multi-doctor medication histories, resolves Indian brands and combination products, and surfaces evidence-backed safety risks for human clinical review.
           </motion.p>
 
           <motion.div
             initial={{ opacity: 0, y: 14 }}
             animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.6, delay: 0.75 }}
+            transition={{ duration: 0.6, delay: 0.62 }}
             className="mt-8 flex flex-wrap items-center gap-3.5"
           >
             <a
               href="#preview"
-              className="inline-flex items-center gap-2 rounded-xl bg-[#17B8B0] px-5 py-3 text-sm font-semibold text-[#07131B] shadow-[0_0_28px_rgba(23,184,176,0.38)] transition-all hover:-translate-y-0.5 hover:bg-[#56D9E9]"
+              className="inline-flex items-center gap-2 rounded-xl bg-[#22C7C0] px-5 py-3 text-sm font-semibold text-[#06131C] shadow-[0_0_28px_rgba(34,199,192,0.4)] transition-all hover:-translate-y-0.5 hover:bg-[#69D9F0]"
             >
               Explore the platform
               <ArrowRight className="h-4 w-4" />
             </a>
             <Link
               href={isAuthenticated ? "/clinical" : "/login"}
-              className="inline-flex items-center gap-2 rounded-xl border border-[#123542] bg-[#0C202A]/85 px-5 py-3 text-sm font-medium text-[#DCEBF0] backdrop-blur-md transition-all hover:-translate-y-0.5 hover:border-[#17B8B0]/60"
+              className="inline-flex items-center gap-2 rounded-xl border border-[#123C46] bg-[#0D2632]/85 px-5 py-3 text-sm font-medium text-[#E8F4F5] backdrop-blur-md transition-all hover:-translate-y-0.5 hover:border-[#22C7C0]/65"
             >
               {isAuthenticated ? "Enter clinical workspace" : "Sign in to workspace"}
             </Link>
@@ -86,10 +86,10 @@ export function HeroSection({
           <motion.div
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
-            transition={{ duration: 0.6, delay: 0.95 }}
+            transition={{ duration: 0.6, delay: 0.8 }}
             className="mt-6 flex items-center gap-2 text-xs text-[#8BA9B8]"
           >
-            <ShieldCheck className="h-4 w-4 text-[#17B8B0]" />
+            <ShieldCheck className="h-4 w-4 shrink-0 text-[#22C7C0]" />
             <span>Decision support only · Clinician remains in control · Never claims an incomplete list is safe</span>
           </motion.div>
         </div>
@@ -97,11 +97,21 @@ export function HeroSection({
         <motion.div
           initial={{ opacity: 0, scale: 0.96 }}
           animate={{ opacity: 1, scale: 1 }}
-          transition={{ duration: 0.85, delay: 0.45, ease: [0.22, 1, 0.36, 1] }}
-          className="rounded-3xl border border-[#123542] bg-[#0C202A]/55 p-3 shadow-[0_0_80px_rgba(23,184,176,0.12)] backdrop-blur-xl"
+          transition={{ duration: 0.85, delay: 0.35, ease: [0.22, 1, 0.36, 1] }}
+          className="rounded-3xl border border-[#123C46] bg-[#0D2632]/55 p-3.5 shadow-[0_0_90px_rgba(34,199,192,0.14)] backdrop-blur-xl"
         >
           <HeroScene scrollProgress={scrollProgress} />
         </motion.div>
+      </div>
+
+      <div className="mt-10 flex justify-center">
+        <a
+          href="#problem"
+          className="inline-flex items-center gap-1.5 text-[11px] font-medium uppercase tracking-[0.2em] text-[#8BA9B8] transition-colors hover:text-[#69D9F0]"
+        >
+          Scroll to explore
+          <ChevronDown className="h-3.5 w-3.5 animate-bounce" />
+        </a>
       </div>
     </section>
   );
