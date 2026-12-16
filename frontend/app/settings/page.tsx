@@ -21,18 +21,33 @@ const MemberItemSchema = z.object({
   roles: z.array(z.string()),
 });
 
+const DirectoryUserSchema = z.object({
+  user_id: z.string(),
+  email: z.string(),
+  display_name: z.string(),
+  status: z.string(),
+  roles: z.array(z.string()),
+  linked_patient_ids: z.array(z.string()),
+});
+
 type RoleItem = z.infer<typeof RoleItemSchema>;
 type MemberItem = z.infer<typeof MemberItemSchema>;
+type DirectoryUser = z.infer<typeof DirectoryUserSchema>;
+
+const PRIMARY_STAFF_ROLE_KEYS = new Set(["clinician", "pharmacist"]);
 
 export default function AdministrationPage() {
   const { activeOrganization, activeRoles, activePermissions, hasPermission } = useAuth();
   const [roles, setRoles] = useState<RoleItem[]>([]);
   const [members, setMembers] = useState<MemberItem[]>([]);
+  const [directory, setDirectory] = useState<DirectoryUser[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<ApiError | null>(null);
   const [targetEmail, setTargetEmail] = useState("");
   const [selectedRole, setSelectedRole] = useState("clinician");
   const [actionMessage, setActionMessage] = useState<string | null>(null);
+
+  const canAssign = hasPermission("membership.role.assign");
 
   const loadAdminData = useCallback(async () => {
     setLoading(true);
@@ -42,14 +57,21 @@ export default function AdministrationPage() {
         apiRequest("/roles/catalogue", z.array(RoleItemSchema)),
         apiRequest("/roles/members", z.array(MemberItemSchema)),
       ]);
-      setRoles(catalogue);
+      const filtered = catalogue.filter((r) => PRIMARY_STAFF_ROLE_KEYS.has(r.key));
+      setRoles(filtered.length > 0 ? filtered : catalogue);
       setMembers(orgMembers);
+      if (canAssign) {
+        const allLogins = await apiRequest("/roles/directory", z.array(DirectoryUserSchema));
+        setDirectory(allLogins);
+      } else {
+        setDirectory([]);
+      }
     } catch (err) {
       setError(err instanceof ApiError ? err : new ApiError(500, "Failed to load organization administration data."));
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [canAssign]);
 
   useEffect(() => {
     void loadAdminData();
@@ -150,17 +172,22 @@ export default function AdministrationPage() {
       </section>
 
       {hasPermission("membership.role.assign") && (
-        <section className="rounded-xl border border-[var(--border)] bg-[var(--surface)] p-5 space-y-3">
-          <div className="flex items-center gap-2 text-sm font-semibold">
-            <UserPlus className="h-4 w-4 text-[var(--primary)]" />
-            Assign Role to User
+        <section className="rounded-xl border border-[var(--border)] bg-[var(--surface)] p-5 space-y-4">
+          <div>
+            <div className="flex items-center gap-2 text-sm font-semibold">
+              <UserPlus className="h-4 w-4 text-[var(--primary)]" />
+              Assign Role to Registered Login (3 Primary Roles Only)
+            </div>
+            <p className="mt-1 text-xs text-[var(--foreground-muted)]">
+              Staff roles are focused on <strong>Clinician</strong> and <strong>Pharmacist</strong>. Link <strong>Patient</strong> logins directly to their Patient 360° record.
+            </p>
           </div>
           <div className="flex flex-wrap gap-2">
             <input
               type="email"
               value={targetEmail}
               onChange={(e) => setTargetEmail(e.target.value)}
-              placeholder="Staff email (must have signed in once)"
+              placeholder="Staff email (or click Assign in the directory below)"
               className="min-w-[280px] flex-1 rounded-lg border border-[var(--border)] bg-[var(--background)] px-3 py-2 text-sm"
             />
             <select
@@ -182,6 +209,72 @@ export default function AdministrationPage() {
             >
               Add / Assign Role
             </button>
+          </div>
+
+          <div className="border-t border-[var(--border)] pt-3">
+            <div className="mb-2 text-xs font-semibold uppercase tracking-wide text-[var(--foreground-muted)]">
+              All Registered Logins ({directory.length})
+            </div>
+            {directory.length === 0 ? (
+              <p className="text-xs text-[var(--foreground-muted)]">No registered user accounts found yet.</p>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-xs">
+                  <thead>
+                    <tr className="border-b border-[var(--border)] text-[var(--foreground-muted)]">
+                      <th className="py-2 pr-3">Account</th>
+                      <th className="py-2 pr-3">Current Roles / Links</th>
+                      <th className="py-2">Quick Assign</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {directory.map((u) => (
+                      <tr key={u.user_id} className="border-b border-[var(--border)]/50">
+                        <td className="py-2 pr-3">
+                          <div className="font-medium text-sm">{u.display_name || u.email}</div>
+                          <div className="text-[var(--foreground-subtle)]">{u.email}</div>
+                        </td>
+                        <td className="py-2 pr-3">
+                          <div className="flex flex-wrap gap-1">
+                            {u.roles.length > 0 ? (
+                              u.roles.map((r) => (
+                                <span key={r} className="rounded bg-[var(--surface-sunken)] px-2 py-0.5 font-medium">
+                                  {r}
+                                </span>
+                              ))
+                            ) : u.linked_patient_ids.length > 0 ? (
+                              <span className="rounded bg-[var(--primary)]/15 px-2 py-0.5 text-[var(--primary)] font-medium">
+                                Patient ({u.linked_patient_ids.length} linked)
+                              </span>
+                            ) : (
+                              <span className="text-[var(--foreground-muted)]">Unassigned login</span>
+                            )}
+                          </div>
+                        </td>
+                        <td className="py-2">
+                          <div className="flex flex-wrap gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => void onboardMember(u.email, "clinician")}
+                              className="rounded border border-[var(--border)] px-2.5 py-1 hover:bg-[var(--surface-sunken)]"
+                            >
+                              + Clinician
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => void onboardMember(u.email, "pharmacist")}
+                              className="rounded border border-[var(--border)] px-2.5 py-1 hover:bg-[var(--surface-sunken)]"
+                            >
+                              + Pharmacist
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
           </div>
         </section>
       )}
