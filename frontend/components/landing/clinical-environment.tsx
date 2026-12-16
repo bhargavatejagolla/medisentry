@@ -59,20 +59,20 @@ export function ClinicalEnvironment({
 
     let rafId = 0;
 
-    // Clicking anywhere spawns a cluster of interactive constellation nodes & connecting sticks
+    // Clicking anywhere spawns a cluster of nodes & connecting sticks that wander in random directions
     const onPointerDown = (e: PointerEvent) => {
       if (reducedMotion || pausedRef.current) return;
-      const spawnCount = width < 768 ? 4 : 7;
+      const spawnCount = width < 768 ? 5 : 9;
       for (let i = 0; i < spawnCount; i += 1) {
-        const angle = (Math.PI * 2 * i) / spawnCount + (Math.random() - 0.5) * 0.6;
-        const speed = 0.35 + Math.random() * 0.55;
-        const depth = 0.65 + Math.random() * 0.35;
+        const angle = Math.random() * Math.PI * 2;
+        const speed = 0.25 + Math.random() * 0.55;
+        const depth = 0.7 + Math.random() * 0.3;
         particles.push({
-          x: e.clientX + Math.cos(angle) * (6 + Math.random() * 14),
-          y: e.clientY + Math.sin(angle) * (6 + Math.random() * 14),
+          x: e.clientX + (Math.random() - 0.5) * 24,
+          y: e.clientY + (Math.random() - 0.5) * 24,
           vx: Math.cos(angle) * speed,
           vy: Math.sin(angle) * speed,
-          r: (1.2 + Math.random() * 1.2) * depth,
+          r: (1.3 + Math.random() * 1.3) * depth,
           depth,
           life: 1.0,
         });
@@ -90,23 +90,28 @@ export function ClinicalEnvironment({
         return;
       }
       ctx.clearRect(0, 0, width, height);
-      const alphaScale = Math.max(0.25, intensityRef.current);
+      const alphaScale = Math.max(0.3, intensityRef.current);
 
       for (let i = particles.length - 1; i >= 0; i -= 1) {
         const a = particles[i]!;
         if (!reducedMotion && !pausedRef.current) {
-          a.x += a.vx;
-          a.y += a.vy;
-          // Gentle damping on user-spawned burst particles
+          // Gentle random-direction wander for spawned particles
           if (a.life !== undefined) {
-            a.vx *= 0.992;
-            a.vy *= 0.992;
-            a.life -= 0.0012;
-            if (a.life <= 0.02) {
+            a.vx += (Math.random() - 0.5) * 0.025;
+            a.vy += (Math.random() - 0.5) * 0.025;
+            const spd = Math.hypot(a.vx, a.vy);
+            if (spd > 0.75) {
+              a.vx = (a.vx / spd) * 0.75;
+              a.vy = (a.vy / spd) * 0.75;
+            }
+            a.life -= 0.00045;
+            if (a.life <= 0.03) {
               particles.splice(i, 1);
               continue;
             }
           }
+          a.x += a.vx;
+          a.y += a.vy;
           if (a.x < 0 || a.x > width) a.vx *= -1;
           if (a.y < 0 || a.y > height) a.vy *= -1;
         }
@@ -115,21 +120,23 @@ export function ClinicalEnvironment({
       for (let i = 0; i < particles.length; i += 1) {
         const a = particles[i]!;
         const lifeA = a.life ?? 1;
+        const isSpawned = a.life !== undefined;
         ctx.beginPath();
         ctx.arc(a.x, a.y, a.r, 0, Math.PI * 2);
-        ctx.fillStyle = `rgba(105, 217, 240, ${(0.24 + a.depth * 0.24) * alphaScale * lifeA})`;
+        ctx.fillStyle = `rgba(105, 217, 240, ${(isSpawned ? 0.58 : 0.28 + a.depth * 0.22) * alphaScale * lifeA})`;
         ctx.fill();
 
         for (let j = i + 1; j < particles.length; j += 1) {
           const b = particles[j]!;
           const dist = Math.hypot(a.x - b.x, a.y - b.y);
-          if (dist < 175) {
+          if (dist < 180) {
             const lifeFade = Math.min(lifeA, b.life ?? 1);
+            const boost = isSpawned || b.life !== undefined ? 0.38 : 0.24;
             ctx.beginPath();
             ctx.moveTo(a.x, a.y);
             ctx.lineTo(b.x, b.y);
-            ctx.strokeStyle = `rgba(34, 199, 192, ${(1 - dist / 175) * 0.22 * alphaScale * lifeFade})`;
-            ctx.lineWidth = 0.95;
+            ctx.strokeStyle = `rgba(34, 199, 192, ${(1 - dist / 180) * boost * alphaScale * lifeFade})`;
+            ctx.lineWidth = isSpawned || b.life !== undefined ? 1.15 : 0.9;
             ctx.stroke();
           }
         }
@@ -151,11 +158,11 @@ export function ClinicalEnvironment({
   const shiftY = Math.round(scrollProgress * 85);
 
   return (
-    <div className="pointer-events-none fixed inset-0 z-0 overflow-hidden bg-[#040E15]">
+    <div className="pointer-events-none fixed inset-0 z-0 overflow-hidden bg-[#02080E]">
       {/* Lightweight static technical grid (keeps 3D models & GPU clean) */}
       <div
         aria-hidden="true"
-        className="absolute inset-0 opacity-[0.06] transition-transform duration-300"
+        className="absolute inset-0 opacity-[0.035] transition-transform duration-300"
         style={{
           backgroundImage:
             "linear-gradient(to right, rgba(105,217,240,0.14) 1px, transparent 1px), linear-gradient(to bottom, rgba(105,217,240,0.14) 1px, transparent 1px)",
@@ -165,25 +172,25 @@ export function ClinicalEnvironment({
         }}
       />
 
-      {/* Restrained, darker atmospheric radial lighting */}
+      {/* Restrained, deep-night atmospheric lighting so generated sticks stand out crisply */}
       <div
         aria-hidden="true"
-        className="absolute -top-48 left-[14%] h-[580px] w-[580px] rounded-full bg-[#22C7C0]/8 blur-[165px] transition-transform duration-500"
+        className="absolute -top-48 left-[14%] h-[580px] w-[580px] rounded-full bg-[#22C7C0]/4 blur-[175px] transition-transform duration-500"
         style={{ transform: `translate3d(0, ${shiftY}px, 0)` }}
       />
       <div
         aria-hidden="true"
-        className="absolute top-[28%] -right-28 h-[520px] w-[520px] rounded-full bg-[#A99BFF]/7 blur-[170px] transition-transform duration-500"
+        className="absolute top-[28%] -right-28 h-[520px] w-[520px] rounded-full bg-[#A99BFF]/4 blur-[180px] transition-transform duration-500"
         style={{ transform: `translate3d(0, ${-shiftY * 0.55}px, 0)` }}
       />
       <div
         aria-hidden="true"
-        className="absolute bottom-[-180px] left-[28%] h-[460px] w-[620px] rounded-full bg-[#69D9F0]/5 blur-[170px] transition-transform duration-500"
+        className="absolute bottom-[-180px] left-[28%] h-[460px] w-[620px] rounded-full bg-[#69D9F0]/3 blur-[180px] transition-transform duration-500"
         style={{ transform: `translate3d(${shiftY * 0.35}px, 0, 0)` }}
       />
       <div
         aria-hidden="true"
-        className="absolute inset-0 bg-[radial-gradient(circle_at_50%_0%,rgba(34,199,192,0.045),transparent_55%)]"
+        className="absolute inset-0 bg-[radial-gradient(circle_at_50%_0%,rgba(34,199,192,0.03),transparent_55%)]"
       />
 
       {/* Sweeping ECG-inspired clinical signal waveform */}
