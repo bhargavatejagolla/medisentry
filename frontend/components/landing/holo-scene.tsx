@@ -107,13 +107,13 @@ const STREAM_FRAGMENT = /* glsl */ `
     float flow2 = fract(vUv.x - uTime * uSpeed + 0.5);
     float pulse2 = smoothstep(0.62, 0.94, flow2) * smoothstep(1.0, 0.94, flow2) * 0.7;
 
-    // Taper ends smoothly
-    float edgeFade = smoothstep(0.0, 0.08, vUv.x) * smoothstep(1.0, 0.92, vUv.x);
-    float base = 0.14;
-    float intensity = (base + (pulse1 + pulse2) * 1.45) * edgeFade;
+    // Taper ends smoothly with refined, non-blown-out intensity
+    float edgeFade = smoothstep(0.0, 0.1, vUv.x) * smoothstep(1.0, 0.9, vUv.x);
+    float base = 0.08;
+    float intensity = (base + (pulse1 + pulse2) * 0.95) * edgeFade;
 
-    vec3 col = mix(uColor, vec3(0.92, 0.98, 1.0), (pulse1 + pulse2) * 0.55);
-    gl_FragColor = vec4(col * (1.1 + pulse1 * 0.8), clamp(intensity, 0.0, 0.95));
+    vec3 col = mix(uColor, vec3(0.85, 0.96, 1.0), (pulse1 + pulse2) * 0.35);
+    gl_FragColor = vec4(col * (0.95 + pulse1 * 0.45), clamp(intensity, 0.0, 0.82));
   }
 `;
 
@@ -280,10 +280,10 @@ export function HoloScene({ className = "" }: { className?: string }) {
         alpha: true,
         powerPreference: "high-performance",
       });
-      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.75));
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
       renderer.setSize(width, height);
       renderer.toneMapping = THREE.ACESFilmicToneMapping;
-      renderer.toneMappingExposure = 1.02;
+      renderer.toneMappingExposure = 0.86;
       container.appendChild(renderer.domElement);
 
       const scene = new THREE.Scene();
@@ -300,9 +300,9 @@ export function HoloScene({ className = "" }: { className?: string }) {
       composer.addPass(new RenderPass(scene, camera));
       const bloomPass = new UnrealBloomPass(
         new THREE.Vector2(width, height),
-        0.2,
-        0.32,
-        0.78,
+        0.14,
+        0.28,
+        0.8,
       );
       composer.addPass(bloomPass);
       composer.addPass(new OutputPass());
@@ -310,11 +310,11 @@ export function HoloScene({ className = "" }: { className?: string }) {
       const stageGroup = new THREE.Group();
       scene.add(stageGroup);
 
-      // System-specific Fresnel holographic shaders tuned for razor-sharp anatomical clarity
-      const bodyMat = createFresnelMaterial(0x22c7c0, 0x69d9f0, 4.1, 0.46, 1.0);
-      const lungMat = createFresnelMaterial(0x45c4e6, 0x9b8cff, 2.1, 0.68, 1.0);
-      const heartMat = createFresnelMaterial(0xf16d83, 0xa99bff, 1.85, 0.78, 0.0);
-      const renalMat = createFresnelMaterial(0xf5b94c, 0xf16d83, 1.85, 0.82, 0.0);
+      // System-specific Fresnel holographic shaders tuned for ultra-sharp anatomical clarity
+      const bodyMat = createFresnelMaterial(0x1eb8b2, 0x69d9f0, 4.5, 0.42, 1.0);
+      const lungMat = createFresnelMaterial(0x3cb4d9, 0x9b8cff, 2.2, 0.66, 1.0);
+      const heartMat = createFresnelMaterial(0xf16d83, 0xa99bff, 1.9, 0.76, 0.0);
+      const renalMat = createFresnelMaterial(0xf5b94c, 0xf16d83, 1.9, 0.8, 0.0);
       disposables.push(bodyMat, lungMat, heartMat, renalMat);
 
       const systemMaterials: Record<TargetSystem, THREE.ShaderMaterial> = {
@@ -526,13 +526,13 @@ export function HoloScene({ className = "" }: { className?: string }) {
       stageGroup.add(capsuleGroup);
       disposables.push(capHalfGeo, capCyanMat, capVioletMat);
 
-      // 5 Bezier data streams from left Rx cards -> anatomical core -> right Consolidated card
+      // 5 Graceful S-curve Bezier data arcs from left Rx cards -> anatomical core -> right Consolidated card
       const streamDefs: StreamDef[] = [
         {
           curve: new THREE.CubicBezierCurve3(
             new THREE.Vector3(-1.85, 0.78, 0.15),
-            new THREE.Vector3(-1.05, 0.72, 0.32),
-            new THREE.Vector3(-0.55, 0.35, 0.18),
+            new THREE.Vector3(-0.95, 0.85, 0.35),
+            new THREE.Vector3(-0.68, 0.12, 0.2),
             new THREE.Vector3(-0.08, 0.22, 0.08),
           ),
           color: 0x22c7c0,
@@ -542,8 +542,8 @@ export function HoloScene({ className = "" }: { className?: string }) {
         {
           curve: new THREE.CubicBezierCurve3(
             new THREE.Vector3(-1.85, 0.08, 0.15),
-            new THREE.Vector3(-1.05, 0.12, 0.35),
-            new THREE.Vector3(-0.55, 0.16, 0.22),
+            new THREE.Vector3(-1.1, 0.42, 0.38),
+            new THREE.Vector3(-0.58, -0.18, 0.24),
             new THREE.Vector3(0.04, 0.16, 0.1),
           ),
           color: 0xa99bff,
@@ -553,9 +553,9 @@ export function HoloScene({ className = "" }: { className?: string }) {
         {
           curve: new THREE.CubicBezierCurve3(
             new THREE.Vector3(-1.85, -0.62, 0.15),
-            new THREE.Vector3(-1.05, -0.45, 0.28),
-            new THREE.Vector3(-0.5, -0.05, 0.16),
-            new THREE.Vector3(-0.02, 0.06, 0.08),
+            new THREE.Vector3(-1.05, -0.78, 0.32),
+            new THREE.Vector3(-0.58, 0.18, 0.18),
+            new THREE.Vector3(-0.02, -0.08, 0.08),
           ),
           color: 0xf5b94c,
           speed: 0.35,
@@ -564,8 +564,8 @@ export function HoloScene({ className = "" }: { className?: string }) {
         {
           curve: new THREE.CubicBezierCurve3(
             new THREE.Vector3(0.12, 0.2, 0.1),
-            new THREE.Vector3(0.68, 0.28, 0.26),
-            new THREE.Vector3(1.22, 0.24, 0.2),
+            new THREE.Vector3(0.65, 0.56, 0.32),
+            new THREE.Vector3(1.22, -0.1, 0.22),
             new THREE.Vector3(1.88, 0.16, 0.08),
           ),
           color: 0x69d9f0,
@@ -574,9 +574,9 @@ export function HoloScene({ className = "" }: { className?: string }) {
         },
         {
           curve: new THREE.CubicBezierCurve3(
-            new THREE.Vector3(0.08, 0.08, 0.1),
-            new THREE.Vector3(0.7, -0.04, 0.24),
-            new THREE.Vector3(1.26, -0.08, 0.18),
+            new THREE.Vector3(0.08, 0.02, 0.1),
+            new THREE.Vector3(0.68, -0.4, 0.28),
+            new THREE.Vector3(1.26, 0.18, 0.2),
             new THREE.Vector3(1.88, -0.06, 0.08),
           ),
           color: 0xa99bff,
@@ -595,7 +595,7 @@ export function HoloScene({ className = "" }: { className?: string }) {
 
       const activeStreams: ActiveStream[] = [];
       for (const def of streamDefs) {
-        const tubeGeo = new THREE.TubeGeometry(def.curve, 52, 0.011, 8, false);
+        const tubeGeo = new THREE.TubeGeometry(def.curve, 64, 0.0055, 8, false);
         const tubeMat = new THREE.ShaderMaterial({
           uniforms: {
             uTime: { value: 0 },

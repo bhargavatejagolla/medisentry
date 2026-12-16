@@ -56,6 +56,15 @@ export function ClinicalEnvironment({
     window.addEventListener("resize", onResize);
 
     let rafId = 0;
+    const ripples: Array<{ x: number; y: number; r: number; alpha: number }> = [];
+
+    const onPointerDown = (e: PointerEvent) => {
+      if (reducedMotion || pausedRef.current) return;
+      ripples.push({ x: e.clientX, y: e.clientY, r: 4, alpha: 0.65 });
+      if (ripples.length > 6) ripples.shift();
+    };
+    window.addEventListener("pointerdown", onPointerDown, { passive: true });
+
     const draw = () => {
       if (document.hidden) {
         rafId = requestAnimationFrame(draw);
@@ -74,7 +83,7 @@ export function ClinicalEnvironment({
         }
         ctx.beginPath();
         ctx.arc(a.x, a.y, a.r, 0, Math.PI * 2);
-        ctx.fillStyle = `rgba(105, 217, 240, ${(0.22 + a.depth * 0.24) * alphaScale})`;
+        ctx.fillStyle = `rgba(105, 217, 240, ${(0.18 + a.depth * 0.2) * alphaScale})`;
         ctx.fill();
 
         for (let j = i + 1; j < particles.length; j += 1) {
@@ -84,11 +93,33 @@ export function ClinicalEnvironment({
             ctx.beginPath();
             ctx.moveTo(a.x, a.y);
             ctx.lineTo(b.x, b.y);
-            ctx.strokeStyle = `rgba(34, 199, 192, ${(1 - dist / 165) * 0.18 * alphaScale})`;
-            ctx.lineWidth = 0.85;
+            ctx.strokeStyle = `rgba(34, 199, 192, ${(1 - dist / 165) * 0.14 * alphaScale})`;
+            ctx.lineWidth = 0.8;
             ctx.stroke();
           }
         }
+      }
+
+      // Expanding telemetry click ripples
+      for (let k = ripples.length - 1; k >= 0; k -= 1) {
+        const rp = ripples[k]!;
+        rp.r += 4.2;
+        rp.alpha *= 0.94;
+        if (rp.alpha < 0.015) {
+          ripples.splice(k, 1);
+          continue;
+        }
+        ctx.beginPath();
+        ctx.arc(rp.x, rp.y, rp.r, 0, Math.PI * 2);
+        ctx.strokeStyle = `rgba(105, 217, 240, ${rp.alpha * 0.55})`;
+        ctx.lineWidth = 1.25;
+        ctx.stroke();
+
+        ctx.beginPath();
+        ctx.arc(rp.x, rp.y, rp.r * 0.58, 0, Math.PI * 2);
+        ctx.strokeStyle = `rgba(169, 155, 255, ${rp.alpha * 0.35})`;
+        ctx.lineWidth = 0.9;
+        ctx.stroke();
       }
 
       if (!reducedMotion) {
@@ -100,45 +131,46 @@ export function ClinicalEnvironment({
     return () => {
       cancelAnimationFrame(rafId);
       window.removeEventListener("resize", onResize);
+      window.removeEventListener("pointerdown", onPointerDown);
     };
   }, []);
 
   const shiftY = Math.round(scrollProgress * 85);
 
   return (
-    <div className="pointer-events-none fixed inset-0 z-0 overflow-hidden bg-[#06131C]">
+    <div className="pointer-events-none fixed inset-0 z-0 overflow-hidden bg-[#040E15]">
       {/* Lightweight static technical grid (keeps 3D models & GPU clean) */}
       <div
         aria-hidden="true"
-        className="absolute inset-0 opacity-[0.08] transition-transform duration-300"
+        className="absolute inset-0 opacity-[0.06] transition-transform duration-300"
         style={{
           backgroundImage:
-            "linear-gradient(to right, rgba(105,217,240,0.16) 1px, transparent 1px), linear-gradient(to bottom, rgba(105,217,240,0.16) 1px, transparent 1px)",
+            "linear-gradient(to right, rgba(105,217,240,0.14) 1px, transparent 1px), linear-gradient(to bottom, rgba(105,217,240,0.14) 1px, transparent 1px)",
           backgroundSize: "64px 64px",
           transform: `translate3d(0, ${-shiftY * 0.2}px, 0)`,
           maskImage: "radial-gradient(ellipse at 50% 28%, black 18%, transparent 80%)",
         }}
       />
 
-      {/* Section-aware atmospheric radial lighting */}
+      {/* Restrained, darker atmospheric radial lighting */}
       <div
         aria-hidden="true"
-        className="absolute -top-48 left-[14%] h-[580px] w-[580px] rounded-full bg-[#22C7C0]/16 blur-[155px] transition-transform duration-500"
+        className="absolute -top-48 left-[14%] h-[580px] w-[580px] rounded-full bg-[#22C7C0]/8 blur-[165px] transition-transform duration-500"
         style={{ transform: `translate3d(0, ${shiftY}px, 0)` }}
       />
       <div
         aria-hidden="true"
-        className="absolute top-[28%] -right-28 h-[520px] w-[520px] rounded-full bg-[#A99BFF]/12 blur-[160px] transition-transform duration-500"
+        className="absolute top-[28%] -right-28 h-[520px] w-[520px] rounded-full bg-[#A99BFF]/7 blur-[170px] transition-transform duration-500"
         style={{ transform: `translate3d(0, ${-shiftY * 0.55}px, 0)` }}
       />
       <div
         aria-hidden="true"
-        className="absolute bottom-[-180px] left-[28%] h-[460px] w-[620px] rounded-full bg-[#69D9F0]/10 blur-[160px] transition-transform duration-500"
+        className="absolute bottom-[-180px] left-[28%] h-[460px] w-[620px] rounded-full bg-[#69D9F0]/5 blur-[170px] transition-transform duration-500"
         style={{ transform: `translate3d(${shiftY * 0.35}px, 0, 0)` }}
       />
       <div
         aria-hidden="true"
-        className="absolute inset-0 bg-[radial-gradient(circle_at_50%_0%,rgba(34,199,192,0.08),transparent_55%)]"
+        className="absolute inset-0 bg-[radial-gradient(circle_at_50%_0%,rgba(34,199,192,0.045),transparent_55%)]"
       />
 
       {/* Sweeping ECG-inspired clinical signal waveform */}
