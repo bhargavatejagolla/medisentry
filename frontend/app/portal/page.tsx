@@ -58,8 +58,28 @@ const PortalRecordSchema = z.object({
   safeguard_notice: z.string(),
 });
 
+const OnboardingOrgSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  slug: z.string(),
+});
+
+const AccessRequestSchema = z.object({
+  id: z.string(),
+  organization_id: z.string(),
+  organization_name: z.string(),
+  request_type: z.string(),
+  status: z.string(),
+  patient_display_name: z.string().nullable().optional(),
+  note: z.string().nullable().optional(),
+  review_note: z.string().nullable().optional(),
+  created_at: z.string().nullable().optional(),
+});
+
 type LinkedPatient = z.infer<typeof LinkedPatientSchema>;
 type PortalRecord = z.infer<typeof PortalRecordSchema>;
+type OnboardingOrg = z.infer<typeof OnboardingOrgSchema>;
+type AccessRequestItem = z.infer<typeof AccessRequestSchema>;
 
 export default function PatientPortalPage() {
   const [links, setLinks] = useState<LinkedPatient[]>([]);
@@ -76,13 +96,31 @@ export default function PatientPortalPage() {
   const [rxDate, setRxDate] = useState("");
   const [uploadingRx, setUploadingRx] = useState(false);
   const [uploadMsg, setUploadMsg] = useState<string | null>(null);
+  const [orgs, setOrgs] = useState<OnboardingOrg[]>([]);
+  const [myRequests, setMyRequests] = useState<AccessRequestItem[]>([]);
+  const [reqOrgId, setReqOrgId] = useState("");
+  const [reqType, setReqType] = useState<"patient_link" | "staff_clinician" | "staff_pharmacist">("patient_link");
+  const [reqName, setReqName] = useState("");
+  const [reqDob, setReqDob] = useState("");
+  const [reqNote, setReqNote] = useState("");
+  const [reqStatusMsg, setReqStatusMsg] = useState<string | null>(null);
+  const [submittingReq, setSubmittingReq] = useState(false);
 
   const loadPortal = useCallback(async () => {
     setLoading(true);
     setError(null);
     try {
-      const myLinks = await apiRequest("/portal/me", z.array(LinkedPatientSchema));
+      const [myLinks, availOrgs, requests] = await Promise.all([
+        apiRequest("/portal/me", z.array(LinkedPatientSchema)),
+        apiRequest("/portal/organizations", z.array(OnboardingOrgSchema)),
+        apiRequest("/portal/access-requests", z.array(AccessRequestSchema)),
+      ]);
       setLinks(myLinks);
+      setOrgs(availOrgs);
+      setMyRequests(requests);
+      if (availOrgs.length > 0) {
+        setReqOrgId((prev) => prev || availOrgs[0]!.id);
+      }
       if (myLinks.length > 0) {
         const rec = await apiRequest(
           `/portal/patients/${encodeURIComponent(myLinks[0]!.patient_id)}`,
@@ -169,15 +207,129 @@ export default function PatientPortalPage() {
     return <div className="p-6 text-sm text-[var(--foreground-muted)]">Loading your patient portal…</div>;
   }
 
+  async function submitOnboardingRequest(e: React.FormEvent) {
+    e.preventDefault();
+    if (!reqOrgId) return;
+    setSubmittingReq(true);
+    setReqStatusMsg(null);
+    try {
+      await apiRequest("/portal/access-requests", z.any(), {
+        method: "POST",
+        body: JSON.stringify({
+          organization_id: reqOrgId,
+          request_type: reqType,
+          patient_display_name: reqName.trim() || null,
+          patient_dob: reqDob || null,
+          note: reqNote.trim() || null,
+        }),
+      });
+      setReqStatusMsg("Request submitted. The organization administrator has been notified.");
+      setReqNote("");
+      await loadPortal();
+    } catch (err) {
+      setReqStatusMsg(err instanceof ApiError ? err.detail : "Failed to submit request.");
+    } finally {
+      setSubmittingReq(false);
+    }
+  }
+
   if (links.length === 0 || !record) {
     return (
-      <main className="mx-auto max-w-2xl p-6">
-        <div className="rounded-xl border border-[var(--border)] bg-[var(--surface)] p-6 text-center space-y-2">
-          <h1 className="text-lg font-semibold">No Verified Patient Record Linked</h1>
+      <main className="mx-auto max-w-3xl space-y-6 p-6">
+        <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-6 space-y-2">
+          <div className="text-xs font-semibold uppercase tracking-[0.14em] text-[var(--primary)]">
+            Patient-First Onboarding
+          </div>
+          <h1 className="text-xl font-semibold">Welcome to MediSentry</h1>
           <p className="text-sm text-[var(--foreground-muted)]">
-            Your account does not have a verified link to a patient record yet. Ask your clinic staff to link your email.
+            New accounts start in Patient Onboarding. Submit a patient-record link request to view your prescriptions and safety notices, or request staff access if you are a clinician or pharmacist.
           </p>
         </div>
+
+        <form onSubmit={submitOnboardingRequest} className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-6 space-y-4">
+          <h2 className="text-sm font-semibold">Request Organization Access</h2>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <label className="space-y-1 text-xs">
+              <span className="font-medium text-[var(--foreground-muted)]">Hospital / Organization</span>
+              <select
+                value={reqOrgId}
+                onChange={(e) => setReqOrgId(e.target.value)}
+                className="w-full rounded-lg border border-[var(--border)] bg-[var(--background)] px-3 py-2 text-sm"
+              >
+                {orgs.map((o) => (
+                  <option key={o.id} value={o.id}>{o.name}</option>
+                ))}
+              </select>
+            </label>
+            <label className="space-y-1 text-xs">
+              <span className="font-medium text-[var(--foreground-muted)]">Account Role Request</span>
+              <select
+                value={reqType}
+                onChange={(e) => setReqType(e.target.value as "patient_link" | "staff_clinician" | "staff_pharmacist")}
+                className="w-full rounded-lg border border-[var(--border)] bg-[var(--background)] px-3 py-2 text-sm"
+              >
+                <option value="patient_link">Patient (Link or Create My Record)</option>
+                <option value="staff_clinician">Clinician / Doctor Access</option>
+                <option value="staff_pharmacist">Pharmacist Access</option>
+              </select>
+            </label>
+          </div>
+
+          {reqType === "patient_link" && (
+            <div className="grid gap-3 sm:grid-cols-2">
+              <input
+                type="text"
+                value={reqName}
+                onChange={(e) => setReqName(e.target.value)}
+                placeholder="Full name (for record matching)"
+                className="rounded-lg border border-[var(--border)] bg-[var(--background)] px-3 py-2 text-sm"
+              />
+              <input
+                type="date"
+                value={reqDob}
+                onChange={(e) => setReqDob(e.target.value)}
+                aria-label="Date of birth"
+                className="rounded-lg border border-[var(--border)] bg-[var(--background)] px-3 py-2 text-sm"
+              />
+            </div>
+          )}
+
+          <textarea
+            rows={2}
+            value={reqNote}
+            onChange={(e) => setReqNote(e.target.value)}
+            placeholder="Optional note for the hospital administrator…"
+            className="w-full rounded-lg border border-[var(--border)] bg-[var(--background)] px-3 py-2 text-sm"
+          />
+
+          {reqStatusMsg && <p className="text-xs text-[var(--primary)]">{reqStatusMsg}</p>}
+          <button
+            type="submit"
+            disabled={submittingReq || !reqOrgId}
+            className="rounded-lg bg-[var(--primary)] px-4 py-2 text-sm font-medium text-white disabled:opacity-50"
+          >
+            {submittingReq ? "Submitting…" : "Submit Request to Administrator"}
+          </button>
+        </form>
+
+        {myRequests.length > 0 && (
+          <section className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-6 space-y-3">
+            <h2 className="text-sm font-semibold">Your Submitted Requests ({myRequests.length})</h2>
+            <ul className="space-y-2 text-xs">
+              {myRequests.map((r) => (
+                <li key={r.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[var(--border)] p-3">
+                  <div>
+                    <div className="font-medium text-sm">{r.organization_name} · {r.request_type.replace("_", " ")}</div>
+                    {r.review_note && <div className="text-[var(--foreground-muted)]">{r.review_note}</div>}
+                  </div>
+                  <span className="rounded bg-[var(--surface-sunken)] px-2.5 py-1 font-medium capitalize">
+                    {r.status}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
       </main>
     );
   }

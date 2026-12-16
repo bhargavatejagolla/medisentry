@@ -256,7 +256,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               <div className="flex min-h-[40vh] items-center justify-center text-sm text-[var(--foreground-muted)]">
                 Verifying identity and organization workspace…
               </div>
-            ) : user && organizations.length === 0 ? (
+            ) : user && organizations.length === 0 && !pathname.startsWith("/portal") ? (
               <div className="mx-auto max-w-xl rounded-xl border border-[var(--border)] bg-[var(--surface)] p-6 text-center space-y-3">
                 <h2 className="text-lg font-semibold">Pending Organization Access</h2>
                 <p className="text-sm text-[var(--foreground-muted)]">
@@ -286,9 +286,11 @@ function SidebarContent({
   onToggleCollapse?: () => void;
 }) {
   const { activePermissions, activeOrganization } = useAuth();
-  const canSeeItem = (required?: string[]) => {
+  const canSeeItem = (id: string, required?: string[]) => {
+    if (!activeOrganization || activePermissions.length === 0) {
+      return id === "portal";
+    }
     if (!required || required.length === 0) return true;
-    if (!activeOrganization || activePermissions.length === 0) return true;
     return required.some((perm) => activePermissions.includes(perm));
   };
   return (
@@ -352,7 +354,12 @@ function SidebarContent({
 
       {/* Grouped Navigation Sections */}
       <div className="flex-1 space-y-5 overflow-y-auto px-2.5 py-3">
-        {NAV_SECTIONS.map((section) => (
+        {NAV_SECTIONS.map((section) => {
+          const visibleItems = section.items.filter((item) =>
+            canSeeItem(item.id, item.requiredAnyPermissions)
+          );
+          if (visibleItems.length === 0) return null;
+          return (
           <section key={section.id} aria-label={section.label}>
             {!collapsed && (
               <div className="type-overline mb-1.5 px-2.5 text-[var(--foreground-subtle)]">
@@ -360,9 +367,7 @@ function SidebarContent({
               </div>
             )}
             <nav aria-label={section.label} className="space-y-1">
-              {section.items
-                .filter((item) => canSeeItem(item.requiredAnyPermissions))
-                .map((item) => {
+              {visibleItems.map((item) => {
                 const Icon = item.icon;
                 const active = isNavActive(pathname, item);
 
@@ -444,7 +449,8 @@ function SidebarContent({
               })}
             </nav>
           </section>
-        ))}
+          );
+        })}
       </div>
 
       {/* Clinical Footer */}

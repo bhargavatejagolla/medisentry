@@ -46,20 +46,24 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     try { supabase = createClient(); }
     catch { setLoading(false); return; }
 
+    let syncedToken: string | null = null;
     const syncIdentity = async (accessToken: string) => {
       const apiBase = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
       try {
-        await fetch(`${apiBase}/auth/me`, {
-          headers: { Authorization: `Bearer ${accessToken}` },
-          cache: "no-store",
-        });
-        const response = await fetch(`${apiBase}/auth/organizations`, {
-          headers: { Authorization: `Bearer ${accessToken}` },
-          cache: "no-store",
-        });
+        const [, response] = await Promise.all([
+          fetch(`${apiBase}/auth/me`, {
+            headers: { Authorization: `Bearer ${accessToken}` },
+            cache: "no-store",
+          }),
+          fetch(`${apiBase}/auth/organizations`, {
+            headers: { Authorization: `Bearer ${accessToken}` },
+            cache: "no-store",
+          }),
+        ]);
         if (!response.ok) return;
         const memberships = await response.json() as OrganizationMembership[];
         if (!active) return;
+        syncedToken = accessToken;
         setOrganizations(memberships);
         const storedId = window.localStorage.getItem("medisentry.activeOrganizationId");
         const selected = memberships.find((item) => item.id === storedId) ?? memberships[0] ?? null;
@@ -88,11 +92,16 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       if (!active) return;
       setSession(nextSession);
       if (nextSession?.access_token) {
+        if (nextSession.access_token === syncedToken) {
+          setLoading(false);
+          return;
+        }
         setLoading(true);
         void syncIdentity(nextSession.access_token).finally(() => {
           if (active) setLoading(false);
         });
       } else {
+        syncedToken = null;
         setOrganizations([]);
         setActiveOrganizationIdState(null);
         window.localStorage.removeItem("medisentry.activeOrganizationId");

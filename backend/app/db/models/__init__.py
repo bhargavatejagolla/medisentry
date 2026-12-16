@@ -1,6 +1,8 @@
 from ..base import Base
 from .audit import AuditEventRow
 from .identity import (
+    OperationalNotificationRow,
+    OrganizationAccessRequestRow,
     OrganizationMembershipRow,
     OrganizationRow,
     PatientAccessRow,
@@ -130,6 +132,8 @@ __all__ = [
     "MedicationSourceRow",
     "MedicationSupplementaryProfileRow",
     "MedicationTerminologyEvidenceRow",
+    "OperationalNotificationRow",
+    "OrganizationAccessRequestRow",
     "OrganizationMembershipRow",
     "OrganizationRow",
     "PatientAccessRow",

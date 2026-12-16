@@ -30,9 +30,25 @@ const DirectoryUserSchema = z.object({
   linked_patient_ids: z.array(z.string()),
 });
 
+const AccessRequestItemSchema = z.object({
+  id: z.string(),
+  organization_id: z.string(),
+  requester_user_id: z.string(),
+  requester_email: z.string(),
+  requester_name: z.string(),
+  request_type: z.string(),
+  status: z.string(),
+  patient_display_name: z.string().nullable().optional(),
+  patient_dob: z.string().nullable().optional(),
+  note: z.string().nullable().optional(),
+  review_note: z.string().nullable().optional(),
+  created_at: z.string().nullable().optional(),
+});
+
 type RoleItem = z.infer<typeof RoleItemSchema>;
 type MemberItem = z.infer<typeof MemberItemSchema>;
 type DirectoryUser = z.infer<typeof DirectoryUserSchema>;
+type AccessRequestItem = z.infer<typeof AccessRequestItemSchema>;
 
 const PRIMARY_STAFF_ROLE_KEYS = new Set(["clinician", "pharmacist"]);
 
@@ -41,6 +57,7 @@ export default function AdministrationPage() {
   const [roles, setRoles] = useState<RoleItem[]>([]);
   const [members, setMembers] = useState<MemberItem[]>([]);
   const [directory, setDirectory] = useState<DirectoryUser[]>([]);
+  const [accessRequests, setAccessRequests] = useState<AccessRequestItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<ApiError | null>(null);
   const [targetEmail, setTargetEmail] = useState("");
@@ -61,10 +78,15 @@ export default function AdministrationPage() {
       setRoles(filtered.length > 0 ? filtered : catalogue);
       setMembers(orgMembers);
       if (canAssign) {
-        const allLogins = await apiRequest("/roles/directory", z.array(DirectoryUserSchema));
+        const [allLogins, reqs] = await Promise.all([
+          apiRequest("/roles/directory", z.array(DirectoryUserSchema)),
+          apiRequest("/roles/access-requests", z.array(AccessRequestItemSchema)),
+        ]);
         setDirectory(allLogins);
+        setAccessRequests(reqs);
       } else {
         setDirectory([]);
+        setAccessRequests([]);
       }
     } catch (err) {
       setError(err instanceof ApiError ? err : new ApiError(500, "Failed to load organization administration data."));
@@ -76,6 +98,20 @@ export default function AdministrationPage() {
   useEffect(() => {
     void loadAdminData();
   }, [loadAdminData, activeOrganization?.id]);
+
+  async function handleAccessRequest(requestId: string, decision: "approve" | "reject") {
+    setActionMessage(null);
+    try {
+      await apiRequest(`/roles/access-requests/${encodeURIComponent(requestId)}/${decision}`, z.any(), {
+        method: "POST",
+        body: JSON.stringify({}),
+      });
+      setActionMessage(`Request ${decision === "approve" ? "approved" : "declined"}.`);
+      await loadAdminData();
+    } catch (err) {
+      setActionMessage(err instanceof ApiError ? err.detail : `Failed to ${decision} request.`);
+    }
+  }
 
   async function onboardMember(email: string, roleKey: string) {
     setActionMessage(null);
@@ -170,6 +206,52 @@ export default function AdministrationPage() {
           <p className="text-sm text-[var(--foreground-muted)]">No active organization selected.</p>
         )}
       </section>
+
+      {hasPermission("membership.role.assign") && accessRequests.length > 0 && (
+        <section className="rounded-xl border border-[var(--border)] bg-[var(--surface)] p-5 space-y-3">
+          <div className="flex items-center justify-between">
+            <div className="text-sm font-semibold">
+              Access &amp; Patient-Linking Requests ({accessRequests.filter((r) => r.status === "pending").length} pending)
+            </div>
+          </div>
+          <div className="space-y-2">
+            {accessRequests.map((req) => (
+              <div key={req.id} className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-[var(--border)] p-3 text-xs">
+                <div>
+                  <div className="text-sm font-medium">
+                    {req.requester_name || req.requester_email} · <span className="text-[var(--primary)]">{req.request_type.replace("_", " ")}</span>
+                  </div>
+                  <div className="text-[var(--foreground-muted)]">
+                    {req.requester_email}
+                    {req.patient_display_name ? ` · Patient: ${req.patient_display_name}` : ""}
+                    {req.note ? ` · "${req.note}"` : ""}
+                  </div>
+                </div>
+                {req.status === "pending" ? (
+                  <div className="flex gap-2">
+                    <button
+                      type="button"
+                      onClick={() => void handleAccessRequest(req.id, "approve")}
+                      className="rounded-lg bg-[var(--primary)] px-3 py-1.5 font-medium text-white"
+                    >
+                      Approve
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => void handleAccessRequest(req.id, "reject")}
+                      className="rounded-lg border border-[var(--border)] px-3 py-1.5 font-medium hover:bg-[var(--surface-sunken)]"
+                    >
+                      Decline
+                    </button>
+                  </div>
+                ) : (
+                  <span className="rounded bg-[var(--surface-sunken)] px-2.5 py-1 capitalize">{req.status}</span>
+                )}
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
 
       {hasPermission("membership.role.assign") && (
         <section className="rounded-xl border border-[var(--border)] bg-[var(--surface)] p-5 space-y-4">
@@ -312,7 +394,53 @@ export default function AdministrationPage() {
                         {m.roles.map((r) => (
                           <span key={r} className="inline-flex items-center gap-1 rounded bg-[var(--surface-sunken)] px-2 py-0.5 text-xs">
                             {r}
-                            {hasPermission("membership.role.assign") && (
+                            {hasPermission("membership.role.assign") && accessRequests.length > 0 && (
+        <section className="rounded-xl border border-[var(--border)] bg-[var(--surface)] p-5 space-y-3">
+          <div className="flex items-center justify-between">
+            <div className="text-sm font-semibold">
+              Access &amp; Patient-Linking Requests ({accessRequests.filter((r) => r.status === "pending").length} pending)
+            </div>
+          </div>
+          <div className="space-y-2">
+            {accessRequests.map((req) => (
+              <div key={req.id} className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-[var(--border)] p-3 text-xs">
+                <div>
+                  <div className="text-sm font-medium">
+                    {req.requester_name || req.requester_email} · <span className="text-[var(--primary)]">{req.request_type.replace("_", " ")}</span>
+                  </div>
+                  <div className="text-[var(--foreground-muted)]">
+                    {req.requester_email}
+                    {req.patient_display_name ? ` · Patient: ${req.patient_display_name}` : ""}
+                    {req.note ? ` · "${req.note}"` : ""}
+                  </div>
+                </div>
+                {req.status === "pending" ? (
+                  <div className="flex gap-2">
+                    <button
+                      type="button"
+                      onClick={() => void handleAccessRequest(req.id, "approve")}
+                      className="rounded-lg bg-[var(--primary)] px-3 py-1.5 font-medium text-white"
+                    >
+                      Approve
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => void handleAccessRequest(req.id, "reject")}
+                      className="rounded-lg border border-[var(--border)] px-3 py-1.5 font-medium hover:bg-[var(--surface-sunken)]"
+                    >
+                      Decline
+                    </button>
+                  </div>
+                ) : (
+                  <span className="rounded bg-[var(--surface-sunken)] px-2.5 py-1 capitalize">{req.status}</span>
+                )}
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
+
+      {hasPermission("membership.role.assign") && (
                               <button
                                 type="button"
                                 onClick={() => void revokeRole(m.user_id, r)}

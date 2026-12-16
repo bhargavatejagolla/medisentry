@@ -127,7 +127,7 @@ export default function PatientsPage() {
       ) : (
         <Card className="overflow-hidden">
           <Table>
-            <TableHeader><TableRow><TableHead>Patient</TableHead><TableHead>Organization ID</TableHead><TableHead>Age</TableHead><TableHead>eGFR</TableHead><TableHead>Medications</TableHead><TableHead>Diagnoses</TableHead><TableHead>Status</TableHead><TableHead className="text-right">Record</TableHead></TableRow></TableHeader>
+            <TableHeader><TableRow><TableHead>Patient</TableHead><TableHead>Patient Identifier</TableHead><TableHead>Age</TableHead><TableHead>eGFR</TableHead><TableHead>Medications</TableHead><TableHead>Diagnoses</TableHead><TableHead>Status</TableHead><TableHead className="text-right">Record</TableHead></TableRow></TableHeader>
             <TableBody>{list.map((p) => (
               <TableRow key={p.id}>
                 <TableCell><div className="font-medium">{p.preferred_name || p.display_name || `Patient ${p.id.slice(0, 8)}`}</div><div className="type-data text-xs text-[var(--foreground-muted)]">{p.display_name && p.preferred_name ? p.display_name : p.id.slice(0, 8)}</div></TableCell>

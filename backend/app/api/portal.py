@@ -2,7 +2,8 @@ from __future__ import annotations
 
 import json
 from datetime import UTC, datetime
-from typing import Any
+from typing import Any, Literal
+from uuid import uuid4
 
 from fastapi import APIRouter, Depends, File, Form, Header, HTTPException, Request, UploadFile, status
 from pydantic import BaseModel, ConfigDict, Field
@@ -22,13 +23,18 @@ from ..db.models import (
     AlertRow,
     AssessmentRow,
     AuditEventRow,
+    OperationalNotificationRow,
+    OrganizationAccessRequestRow,
+    OrganizationMembershipRow,
     OrganizationRow,
     PatientDocumentRow,
     PatientMedicationRow,
     PatientRow,
     PatientUserLinkRow,
+    PermissionRow,
     PrescriptionProcessingJobRow,
     ProfileRow,
+    RolePermissionRow,
 )
 from ..db.session import get_db
 from ..storage.service import upload_linked_patient_document
@@ -45,6 +51,15 @@ class PatientCorrectionRequest(BaseModel):
 class LinkPatientUserRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
     email: str = Field(min_length=3, max_length=255)
+
+
+class AccessRequestCreate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    organization_id: str = Field(min_length=1, max_length=64)
+    request_type: Literal["patient_link", "staff_clinician", "staff_pharmacist"]
+    patient_display_name: str | None = Field(default=None, max_length=255)
+    patient_dob: str | None = Field(default=None, max_length=32)
+    note: str | None = Field(default=None, max_length=1000)
 
 
 def _require_verified_patient_link(
@@ -95,6 +110,127 @@ def get_my_linked_patients(
         }
         for link, pat, org in rows
     ]
+
+
+@router.get("/organizations")
+def list_onboarding_organizations(
+    _user: AuthenticatedUser = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> list[dict[str, str]]:
+    orgs = db.scalars(
+        select(OrganizationRow)
+        .where(OrganizationRow.status == "active")
+        .order_by(OrganizationRow.name)
+    ).all()
+    return [{"id": str(o.id), "name": o.name, "slug": o.slug} for o in orgs]
+
+
+@router.get("/access-requests")
+def list_my_access_requests(
+    user: AuthenticatedUser = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> list[dict[str, Any]]:
+    bind_rls_identity(db, user.id)
+    rows = db.execute(
+        select(OrganizationAccessRequestRow, OrganizationRow.name)
+        .join(OrganizationRow, OrganizationRow.id == OrganizationAccessRequestRow.organization_id)
+        .where(OrganizationAccessRequestRow.requester_user_id == str(user.id))
+        .order_by(OrganizationAccessRequestRow.created_at.desc())
+    ).all()
+    return [
+        {
+            "id": str(req.id),
+            "organization_id": str(req.organization_id),
+            "organization_name": org_name,
+            "request_type": req.request_type,
+            "status": req.status,
+            "patient_display_name": req.patient_display_name,
+            "note": req.note,
+            "review_note": req.review_note,
+            "created_at": req.created_at.isoformat() if req.created_at else None,
+        }
+        for req, org_name in rows
+    ]
+
+
+@router.post("/access-requests", status_code=status.HTTP_201_CREATED)
+def submit_access_request(
+    payload: AccessRequestCreate,
+    user: AuthenticatedUser = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> dict[str, Any]:
+    bind_rls_identity(db, user.id)
+    org = db.get(OrganizationRow, payload.organization_id)
+    if org is None or org.status != "active":
+        raise HTTPException(status_code=404, detail="Organization not found")
+
+    existing = db.scalar(
+        select(OrganizationAccessRequestRow).where(
+            OrganizationAccessRequestRow.organization_id == str(org.id),
+            OrganizationAccessRequestRow.requester_user_id == str(user.id),
+            OrganizationAccessRequestRow.request_type == payload.request_type,
+            OrganizationAccessRequestRow.status == "pending",
+        )
+    )
+    if existing is not None:
+        return {
+            "id": str(existing.id),
+            "status": existing.status,
+            "message": "A pending request of this type already exists for this organization.",
+        }
+
+    req = OrganizationAccessRequestRow(
+        id=str(uuid4()),
+        organization_id=str(org.id),
+        requester_user_id=str(user.id),
+        request_type=payload.request_type,
+        status="pending",
+        patient_display_name=payload.patient_display_name.strip() if payload.patient_display_name else None,
+        patient_dob=payload.patient_dob.strip() if payload.patient_dob else None,
+        note=payload.note.strip() if payload.note else None,
+    )
+    db.add(req)
+
+    # Notify organization administrators (users with membership.role.assign)
+    admin_ids = db.scalars(
+        select(OrganizationMembershipRow.user_id)
+        .join(RolePermissionRow, RolePermissionRow.role_id == OrganizationMembershipRow.role_id)
+        .join(PermissionRow, PermissionRow.id == RolePermissionRow.permission_id)
+        .where(
+            OrganizationMembershipRow.organization_id == str(org.id),
+            OrganizationMembershipRow.status == "active",
+            PermissionRow.code == "membership.role.assign",
+        )
+    ).all()
+    label_map = {
+        "patient_link": "Patient onboarding / record link request",
+        "staff_clinician": "Clinician access request",
+        "staff_pharmacist": "Pharmacist access request",
+    }
+    requester_label = user.email or str(user.id)
+    for admin_id in set(str(aid) for aid in admin_ids):
+        db.add(
+            OperationalNotificationRow(
+                id=str(uuid4()),
+                organization_id=str(org.id),
+                recipient_user_id=admin_id,
+                event_type=f"access_request_{payload.request_type}",
+                title=label_map[payload.request_type],
+                body=f"{requester_label} requested {payload.request_type.replace('_', ' ')} for {org.name}.",
+                resource_type="organization_access_request",
+                resource_id=str(req.id),
+            )
+        )
+
+    db.commit()
+    db.refresh(req)
+    return {
+        "id": str(req.id),
+        "organization_id": str(org.id),
+        "request_type": req.request_type,
+        "status": req.status,
+        "created_at": req.created_at.isoformat() if req.created_at else None,
+    }
 
 
 @router.get("/patients/{patient_id}")

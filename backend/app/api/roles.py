@@ -1,14 +1,22 @@
 from __future__ import annotations
 
+from datetime import UTC, datetime
 from typing import Any
-from uuid import UUID
+from uuid import UUID, uuid4
 
-from fastapi import APIRouter, Depends, status
-from pydantic import BaseModel, ConfigDict
+from fastapi import APIRouter, Depends, HTTPException, status
+from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from ..authorization.permissions import AuthorizationContext, require_permission
+from ..auth.dependencies import get_current_user
+from ..auth.schemas import AuthenticatedUser
+from ..authorization.permissions import (
+    AuthorizationContext,
+    bind_rls_context,
+    bind_rls_identity,
+    require_permission,
+)
 from ..authorization.role_service import (
     assign_role,
     list_assignable_roles,
@@ -16,7 +24,15 @@ from ..authorization.role_service import (
     revoke_role,
     update_membership_status,
 )
-from ..db.models import OrganizationMembershipRow, PatientUserLinkRow, ProfileRow, RoleRow
+from ..db.models import (
+    OperationalNotificationRow,
+    OrganizationAccessRequestRow,
+    OrganizationMembershipRow,
+    PatientRow,
+    PatientUserLinkRow,
+    ProfileRow,
+    RoleRow,
+)
 from ..db.session import get_db
 
 router = APIRouter(prefix="/roles", tags=["authorization"])
@@ -36,6 +52,12 @@ class MemberOnboardRequest(BaseModel):
 class MembershipStatusRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
     status: str
+
+
+class AccessRequestDecision(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    patient_id: str | None = Field(default=None, max_length=64)
+    review_note: str | None = Field(default=None, max_length=500)
 
 
 @router.get("/catalogue")
@@ -163,3 +185,248 @@ def remove_member_role(
     db: Session = Depends(get_db),
 ) -> None:
     revoke_role(db, context, user_id, role_key)
+
+
+@router.get("/access-requests")
+def list_org_access_requests(
+    context: AuthorizationContext = Depends(require_permission("membership.role.assign")),
+    db: Session = Depends(get_db),
+) -> list[dict[str, Any]]:
+    bind_rls_context(db, context, "membership.role.assign")
+    rows = db.execute(
+        select(OrganizationAccessRequestRow, ProfileRow)
+        .join(ProfileRow, ProfileRow.id == OrganizationAccessRequestRow.requester_user_id)
+        .where(OrganizationAccessRequestRow.organization_id == str(context.organization_id))
+        .order_by(OrganizationAccessRequestRow.created_at.desc())
+    ).all()
+    return [
+        {
+            "id": str(req.id),
+            "organization_id": str(req.organization_id),
+            "requester_user_id": str(req.requester_user_id),
+            "requester_email": prof.email or "",
+            "requester_name": prof.display_name or "",
+            "request_type": req.request_type,
+            "status": req.status,
+            "patient_display_name": req.patient_display_name,
+            "patient_dob": req.patient_dob,
+            "note": req.note,
+            "review_note": req.review_note,
+            "created_at": req.created_at.isoformat() if req.created_at else None,
+        }
+        for req, prof in rows
+    ]
+
+
+@router.post("/access-requests/{request_id}/approve")
+def approve_org_access_request(
+    request_id: str,
+    payload: AccessRequestDecision | None = None,
+    context: AuthorizationContext = Depends(require_permission("membership.role.assign")),
+    db: Session = Depends(get_db),
+) -> dict[str, str]:
+    bind_rls_context(db, context, "membership.role.assign")
+    req = db.scalar(
+        select(OrganizationAccessRequestRow).where(
+            OrganizationAccessRequestRow.id == request_id,
+            OrganizationAccessRequestRow.organization_id == str(context.organization_id),
+        )
+    )
+    if req is None:
+        raise HTTPException(status_code=404, detail="Access request not found")
+    if req.status != "pending":
+        raise HTTPException(status_code=409, detail=f"Request is already {req.status}")
+
+    now = datetime.now(UTC)
+    if req.request_type == "staff_clinician":
+        prof = db.get(ProfileRow, str(req.requester_user_id))
+        if prof is None or not prof.email:
+            raise HTTPException(status_code=404, detail="Requester profile email not found")
+        onboard_member_by_email(db, context, prof.email, "clinician")
+        notif_title = "Clinician access approved"
+        notif_body = "Your clinician role is now active. Sign in or refresh to open the Clinician Workspace."
+    elif req.request_type == "staff_pharmacist":
+        prof = db.get(ProfileRow, str(req.requester_user_id))
+        if prof is None or not prof.email:
+            raise HTTPException(status_code=404, detail="Requester profile email not found")
+        onboard_member_by_email(db, context, prof.email, "pharmacist")
+        notif_title = "Pharmacist access approved"
+        notif_body = "Your pharmacist role is now active. Sign in or refresh to open the Pharmacist Workspace."
+    else:
+        # patient_link: link to an existing patient_id if provided, otherwise create a new PatientRow
+        target_patient_id = payload.patient_id if payload and payload.patient_id else None
+        if target_patient_id:
+            pat = db.scalar(
+                select(PatientRow).where(
+                    PatientRow.id == target_patient_id,
+                    PatientRow.organization_id == str(context.organization_id),
+                )
+            )
+            if pat is None:
+                raise HTTPException(status_code=404, detail="Target patient record not found in this organization")
+        else:
+            profile = db.get(ProfileRow, str(req.requester_user_id))
+            pat = PatientRow(
+                id=str(uuid4()),
+                organization_id=str(context.organization_id),
+                created_by=str(context.user_id),
+                display_name=req.patient_display_name or (profile.display_name if profile else None) or "Patient",
+                date_of_birth=datetime.strptime(req.patient_dob, "%Y-%m-%d").date() if req.patient_dob else None,
+            )
+            db.add(pat)
+            db.flush()
+
+        existing_link = db.scalar(
+            select(PatientUserLinkRow).where(
+                PatientUserLinkRow.patient_id == str(pat.id),
+                PatientUserLinkRow.user_id == str(req.requester_user_id),
+            )
+        )
+        if existing_link is None:
+            db.add(
+                PatientUserLinkRow(
+                    id=str(uuid4()),
+                    organization_id=str(context.organization_id),
+                    patient_id=str(pat.id),
+                    user_id=str(req.requester_user_id),
+                    verification_status="verified",
+                    verified_by=str(context.user_id),
+                    verified_at=now,
+                )
+            )
+        else:
+            existing_link.verification_status = "verified"
+            existing_link.verified_by = str(context.user_id)
+            existing_link.verified_at = now
+            existing_link.revoked_at = None
+        notif_title = "Patient portal linked"
+        notif_body = "Your patient record is verified and linked. Refresh to access your Patient Portal."
+
+    req.status = "approved"
+    req.reviewed_by = str(context.user_id)
+    req.reviewed_at = now
+    req.review_note = payload.review_note.strip() if payload and payload.review_note else None
+
+    db.add(
+        OperationalNotificationRow(
+            id=str(uuid4()),
+            organization_id=str(context.organization_id),
+            recipient_user_id=str(req.requester_user_id),
+            event_type="access_request_approved",
+            title=notif_title,
+            body=notif_body,
+            resource_type="organization_access_request",
+            resource_id=str(req.id),
+        )
+    )
+    db.commit()
+    return {"id": str(req.id), "status": req.status}
+
+
+@router.post("/access-requests/{request_id}/reject")
+def reject_org_access_request(
+    request_id: str,
+    payload: AccessRequestDecision | None = None,
+    context: AuthorizationContext = Depends(require_permission("membership.role.assign")),
+    db: Session = Depends(get_db),
+) -> dict[str, str]:
+    bind_rls_context(db, context, "membership.role.assign")
+    req = db.scalar(
+        select(OrganizationAccessRequestRow).where(
+            OrganizationAccessRequestRow.id == request_id,
+            OrganizationAccessRequestRow.organization_id == str(context.organization_id),
+        )
+    )
+    if req is None:
+        raise HTTPException(status_code=404, detail="Access request not found")
+    if req.status != "pending":
+        raise HTTPException(status_code=409, detail=f"Request is already {req.status}")
+
+    req.status = "rejected"
+    req.reviewed_by = str(context.user_id)
+    req.reviewed_at = datetime.now(UTC)
+    req.review_note = payload.review_note.strip() if payload and payload.review_note else None
+
+    db.add(
+        OperationalNotificationRow(
+            id=str(uuid4()),
+            organization_id=str(context.organization_id),
+            recipient_user_id=str(req.requester_user_id),
+            event_type="access_request_rejected",
+            title="Access request declined",
+            body=req.review_note or "Your organization access request was not approved.",
+            resource_type="organization_access_request",
+            resource_id=str(req.id),
+        )
+    )
+    db.commit()
+    return {"id": str(req.id), "status": req.status}
+
+
+@router.get("/notifications")
+def list_my_notifications(
+    user: AuthenticatedUser = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> list[dict[str, Any]]:
+    bind_rls_identity(db, user.id)
+    rows = db.scalars(
+        select(OperationalNotificationRow)
+        .where(OperationalNotificationRow.recipient_user_id == str(user.id))
+        .order_by(OperationalNotificationRow.created_at.desc())
+        .limit(30)
+    ).all()
+    return [
+        {
+            "id": str(n.id),
+            "organization_id": str(n.organization_id),
+            "event_type": n.event_type,
+            "title": n.title,
+            "body": n.body,
+            "resource_type": n.resource_type,
+            "resource_id": n.resource_id,
+            "read": n.read_at is not None,
+            "created_at": n.created_at.isoformat() if n.created_at else None,
+        }
+        for n in rows
+    ]
+
+
+@router.patch("/notifications/{notification_id}/read")
+def mark_notification_read(
+    notification_id: str,
+    user: AuthenticatedUser = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> dict[str, str]:
+    bind_rls_identity(db, user.id)
+    row = db.scalar(
+        select(OperationalNotificationRow).where(
+            OperationalNotificationRow.id == notification_id,
+            OperationalNotificationRow.recipient_user_id == str(user.id),
+        )
+    )
+    if row is None:
+        raise HTTPException(status_code=404, detail="Notification not found")
+    if row.read_at is None:
+        row.read_at = datetime.now(UTC)
+        db.commit()
+    return {"id": str(row.id), "status": "read"}
+
+
+@router.post("/notifications/read-all")
+def mark_all_notifications_read(
+    user: AuthenticatedUser = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> dict[str, int]:
+    bind_rls_identity(db, user.id)
+    rows = db.scalars(
+        select(OperationalNotificationRow).where(
+            OperationalNotificationRow.recipient_user_id == str(user.id),
+            OperationalNotificationRow.read_at.is_(None),
+        )
+    ).all()
+    now = datetime.now(UTC)
+    for row in rows:
+        row.read_at = now
+    if rows:
+        db.commit()
+    return {"marked_read": len(rows)}

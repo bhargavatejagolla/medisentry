@@ -1,6 +1,8 @@
 "use client";
 
+import { useEffect } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
 import { motion } from "framer-motion";
 import {
@@ -45,11 +47,31 @@ const SEVERITY_ROWS: { key: Severity; label: string; dot: string }[] = [
 ];
 
 export default function DashboardPage() {
-  const { activeOrganization, activeRoles, hasPermission } = useAuth();
+  const router = useRouter();
+  const { activeOrganization, activeRoles, hasPermission, loading: authLoading } = useAuth();
+  const isStaffDashboardAllowed = Boolean(activeOrganization) && hasPermission("dashboard.read");
+
+  useEffect(() => {
+    if (authLoading) return;
+    if (!activeOrganization || (!isStaffDashboardAllowed && hasPermission("patient.own.read"))) {
+      router.replace("/portal");
+    }
+  }, [authLoading, activeOrganization, isStaffDashboardAllowed, hasPermission, router]);
+
   const summary = useQuery({
     queryKey: [...queryKeys.dashboard.summary, activeOrganization?.id ?? "none"],
     queryFn: api.getDashboardSummary,
+    enabled: isStaffDashboardAllowed,
   });
+
+  if (authLoading || !isStaffDashboardAllowed) {
+    return (
+      <div className="space-y-6" aria-label="Routing to your authorized workspace">
+        <Skeleton className="h-7 w-56" />
+        <Skeleton className="h-32 w-full rounded-[var(--radius-lg)]" />
+      </div>
+    );
+  }
 
   if (summary.isLoading) {
     return (

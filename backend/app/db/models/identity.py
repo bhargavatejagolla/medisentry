@@ -177,3 +177,61 @@ class PatientUserLinkRow(UUIDPrimaryKeyMixin, CreatedAtMixin, Base):
     )
     verified_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class OrganizationAccessRequestRow(UUIDPrimaryKeyMixin, CreatedAtMixin, Base):
+    """Pending onboarding or staff access request awaiting administrator approval."""
+
+    __tablename__ = "organization_access_requests"
+    __table_args__ = (
+        CheckConstraint(
+            "request_type IN ('patient_link', 'staff_clinician', 'staff_pharmacist')",
+            name="ck_org_access_request_type",
+        ),
+        CheckConstraint(
+            "status IN ('pending', 'approved', 'rejected')",
+            name="ck_org_access_request_status",
+        ),
+        Index("ix_org_access_requests_org_status", "organization_id", "status"),
+        Index("ix_org_access_requests_user", "requester_user_id"),
+    )
+
+    organization_id: Mapped[str] = mapped_column(
+        GUID(), ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False
+    )
+    requester_user_id: Mapped[str] = mapped_column(
+        GUID(), ForeignKey("profiles.id", ondelete="CASCADE"), nullable=False
+    )
+    request_type: Mapped[str] = mapped_column(String(32), nullable=False)
+    status: Mapped[str] = mapped_column(String(24), default="pending", server_default="pending", nullable=False)
+    patient_display_name: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    patient_dob: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    note: Mapped[str | None] = mapped_column(String(1000), nullable=True)
+    reviewed_by: Mapped[str | None] = mapped_column(
+        GUID(), ForeignKey("profiles.id", ondelete="SET NULL"), nullable=True
+    )
+    reviewed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    review_note: Mapped[str | None] = mapped_column(String(500), nullable=True)
+
+
+class OperationalNotificationRow(UUIDPrimaryKeyMixin, CreatedAtMixin, Base):
+    """Persistent DB-backed notification for organization administrators and staff."""
+
+    __tablename__ = "operational_notifications"
+    __table_args__ = (
+        Index("ix_operational_notifications_recipient", "recipient_user_id", "read_at"),
+        Index("ix_operational_notifications_org", "organization_id"),
+    )
+
+    organization_id: Mapped[str] = mapped_column(
+        GUID(), ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False
+    )
+    recipient_user_id: Mapped[str] = mapped_column(
+        GUID(), ForeignKey("profiles.id", ondelete="CASCADE"), nullable=False
+    )
+    event_type: Mapped[str] = mapped_column(String(64), nullable=False)
+    title: Mapped[str] = mapped_column(String(200), nullable=False)
+    body: Mapped[str] = mapped_column(String(1000), nullable=False)
+    resource_type: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    resource_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    read_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
