@@ -115,8 +115,14 @@ class CompleteRequest(BaseModel):
     limitations: str | None = Field(default=None, max_length=4000)
 
 
-def _patient(db: Session, patient_id: str, context: AuthorizationContext, write: bool) -> PatientRow:
-    bind_rls_context(db, context, "patient.update" if write else "patient.read")
+def _patient(
+    db: Session,
+    patient_id: str,
+    context: AuthorizationContext,
+    write: bool,
+    rls_permission: str = "prescription.reconcile",
+) -> PatientRow:
+    bind_rls_context(db, context, rls_permission if write else "patient.read")
     patient = require_patient_access(db, context, patient_id, "write" if write else "read")
     if write and patient.archived_at is not None:
         raise HTTPException(status_code=409, detail="Archived patient records are read-only")
@@ -254,7 +260,7 @@ def _validate_medication_link(db: Session, patient_id: str, medication_id: str |
 
 @router.post("", status_code=status.HTTP_201_CREATED)
 def create_session(patient_id: str, payload: SessionCreate,
-                   context: AuthorizationContext = Depends(require_permission("patient.update")),
+                   context: AuthorizationContext = Depends(require_permission("prescription.reconcile")),
                    db: Session = Depends(get_db)) -> dict[str, Any]:
     _patient(db, patient_id, context, True)
     if payload.encounter_id:
@@ -298,7 +304,7 @@ def get_session(patient_id: str, session_id: str,
 
 @router.patch("/{session_id}")
 def update_session(patient_id: str, session_id: str, payload: SessionUpdate,
-                   context: AuthorizationContext = Depends(require_permission("patient.update")),
+                   context: AuthorizationContext = Depends(require_permission("prescription.reconcile")),
                    db: Session = Depends(get_db)) -> dict[str, Any]:
     _patient(db, patient_id, context, True)
     row = _get_session(db, patient_id, session_id, True)
@@ -362,7 +368,7 @@ def _build_item(db: Session, patient_id: str, session: MedicationReconciliationS
 
 @router.post("/{session_id}/items", status_code=status.HTTP_201_CREATED)
 def add_item(patient_id: str, session_id: str, payload: ItemCreate,
-             context: AuthorizationContext = Depends(require_permission("patient.update")),
+             context: AuthorizationContext = Depends(require_permission("prescription.reconcile")),
              db: Session = Depends(get_db)) -> dict[str, Any]:
     _patient(db, patient_id, context, True)
     session = _get_session(db, patient_id, session_id, True)
@@ -381,7 +387,7 @@ def add_item(patient_id: str, session_id: str, payload: ItemCreate,
 
 @router.post("/{session_id}/items/import", status_code=status.HTTP_201_CREATED)
 def import_items(patient_id: str, session_id: str, payload: ItemsImport,
-                 context: AuthorizationContext = Depends(require_permission("patient.update")),
+                 context: AuthorizationContext = Depends(require_permission("prescription.reconcile")),
                  db: Session = Depends(get_db)) -> list[dict[str, Any]]:
     _patient(db, patient_id, context, True)
     session = _get_session(db, patient_id, session_id, True)
@@ -406,7 +412,7 @@ def import_items(patient_id: str, session_id: str, payload: ItemsImport,
 
 @router.patch("/{session_id}/items/{item_id}")
 def review_item(patient_id: str, session_id: str, item_id: str, payload: ItemReview,
-                context: AuthorizationContext = Depends(require_permission("patient.update")),
+                context: AuthorizationContext = Depends(require_permission("prescription.reconcile")),
                 db: Session = Depends(get_db)) -> dict[str, Any]:
     _patient(db, patient_id, context, True)
     session = _get_session(db, patient_id, session_id, True)
@@ -464,7 +470,7 @@ def review_item(patient_id: str, session_id: str, item_id: str, payload: ItemRev
 
 @router.post("/{session_id}/complete")
 def complete_session(patient_id: str, session_id: str, payload: CompleteRequest,
-                     context: AuthorizationContext = Depends(require_permission("patient.update")),
+                     context: AuthorizationContext = Depends(require_permission("prescription.reconcile")),
                      db: Session = Depends(get_db)) -> dict[str, Any]:
     _patient(db, patient_id, context, True)
     session = _get_session(db, patient_id, session_id, True)

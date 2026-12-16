@@ -31,6 +31,7 @@ import {
 import { SeverityBadge } from "@/components/severity-badge";
 import { ErrorPanel } from "@/components/feedback/error-panel";
 import { useToast } from "@/components/feedback/toast-provider";
+import { AlertEscalationPanel } from "@/components/alerts/alert-escalation-panel";
 
 const FRESHNESS_BADGE: Record<
   string,
@@ -688,6 +689,12 @@ export default function AlertInvestigationPage() {
               )}
             </CardContent>
           </Card>
+
+          <AlertEscalationPanel
+            alertId={id}
+            alertVersion={alert.version}
+            members={members.data ?? []}
+          />
         </div>
       </div>
     </div>

@@ -21,7 +21,7 @@ from sqlalchemy import (
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from ..base import Base
-from ..mixins import GUID, CreatedAtMixin, UUIDPrimaryKeyMixin, utcnow
+from ..mixins import GUID, CreatedAtMixin, TimestampMixin, UUIDPrimaryKeyMixin, utcnow
 
 if TYPE_CHECKING:
     from .patient import PatientRow
@@ -449,3 +449,42 @@ class ReassessmentRequestRow(UUIDPrimaryKeyMixin, Base):
         DateTime(timezone=True), default=utcnow, server_default=func.now(), nullable=False
     )
     resolved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class ClinicalEscalationRow(UUIDPrimaryKeyMixin, TimestampMixin, Base):
+    __tablename__ = "clinical_escalations"
+    __table_args__ = (
+        CheckConstraint(
+            "status IN ('open', 'acknowledged', 'responded', 'closed')",
+            name="ck_clinical_escalations_status",
+        ),
+        Index("ix_clinical_escalations_org_status", "organization_id", "status"),
+        Index("ix_clinical_escalations_patient_created", "patient_id", "created_at"),
+        Index("ix_clinical_escalations_alert_created", "alert_id", "created_at"),
+        Index("ix_clinical_escalations_clinician_status", "assigned_clinician_user_id", "status"),
+    )
+
+    organization_id: Mapped[str] = mapped_column(
+        GUID(), ForeignKey("organizations.id", ondelete="RESTRICT"), nullable=False
+    )
+    patient_id: Mapped[str] = mapped_column(
+        GUID(), ForeignKey("patients.id", ondelete="RESTRICT"), nullable=False
+    )
+    alert_id: Mapped[str] = mapped_column(
+        GUID(), ForeignKey("alerts.id", ondelete="RESTRICT"), nullable=False
+    )
+    escalated_by_user_id: Mapped[str] = mapped_column(
+        GUID(), ForeignKey("profiles.id", ondelete="RESTRICT"), nullable=False
+    )
+    assigned_clinician_user_id: Mapped[str | None] = mapped_column(
+        GUID(), ForeignKey("profiles.id", ondelete="SET NULL"), nullable=True
+    )
+    reason: Mapped[str] = mapped_column(Text, nullable=False)
+    clinical_summary: Mapped[str | None] = mapped_column(Text, nullable=True)
+    status: Mapped[str] = mapped_column(String(32), default="open", server_default="open", nullable=False)
+    clinician_response: Mapped[str | None] = mapped_column(Text, nullable=True)
+    responded_by_user_id: Mapped[str | None] = mapped_column(
+        GUID(), ForeignKey("profiles.id", ondelete="SET NULL"), nullable=True
+    )
+    responded_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    closed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)

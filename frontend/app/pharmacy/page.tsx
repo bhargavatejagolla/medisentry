@@ -106,6 +106,12 @@ export default function PharmacyWorkspacePage() {
     enabled: canViewPatients,
   });
 
+  const escalationsQ = useQuery({
+    queryKey: ["pharmacy-escalations", orgKey],
+    queryFn: () => pharmacyApi.getEscalations(undefined, 10),
+    enabled: canViewAlerts,
+  });
+
   if (authLoading) {
     return (
       <main className="mx-auto max-w-7xl space-y-4 p-6">
@@ -138,7 +144,10 @@ export default function PharmacyWorkspacePage() {
     void summaryQ.refetch();
     if (canViewRxQueue) void queueQ.refetch();
     if (canViewIdentities) void unresolvedQ.refetch();
-    if (canViewAlerts) void workqueueQ.refetch();
+    if (canViewAlerts) {
+      void workqueueQ.refetch();
+      void escalationsQ.refetch();
+    }
     if (canViewPatients) void patientsQ.refetch();
   };
 
@@ -148,6 +157,7 @@ export default function PharmacyWorkspacePage() {
   const queueItems = queueQ.data?.items ?? [];
   const queueTotal = queueQ.data?.total;
   const alerts = workqueueQ.data?.items ?? [];
+  const escalations = escalationsQ.data ?? [];
   const unresolvedItems = unresolvedQ.data?.items ?? [];
   const unresolvedTotal = unresolvedQ.data?.total;
   const patients = patientsQ.data ?? [];
@@ -478,7 +488,7 @@ export default function PharmacyWorkspacePage() {
                   {unresolvedItems.map((m) => (
                     <Link
                       key={m.id}
-                      href={`/patients/${m.patient_id}`}
+                      href={`/pharmacy/patients/${m.patient_id}`}
                       className="flex items-center justify-between rounded-lg border border-[var(--border)] p-3 text-sm hover:border-[var(--primary)]/50"
                     >
                       <div className="min-w-0 pr-2">
@@ -568,13 +578,13 @@ export default function PharmacyWorkspacePage() {
                   {patients.slice(0, 8).map((p) => (
                     <Link
                       key={p.id}
-                      href={`/patients/${p.id}`}
+                      href={`/pharmacy/patients/${p.id}`}
                       className="flex items-center justify-between rounded-lg border border-[var(--border)] p-3 text-sm hover:border-[var(--primary)]/50"
                     >
                       <div>
                         <div className="font-medium">{p.display_name}</div>
                         <div className="text-xs text-[var(--foreground-muted)]">
-                          Open Patient 360° for medication history &amp; reconciliation
+                          Open Pharmacist Patient Context &amp; Reconciliation
                         </div>
                       </div>
                       <ArrowRight className="h-4 w-4 text-[var(--foreground-muted)]" />
@@ -585,6 +595,51 @@ export default function PharmacyWorkspacePage() {
             </section>
           )}
         </div>
+      )}
+
+      {/* E. Clinician Escalations & Handoffs */}
+      {canViewAlerts && (
+        <section className="rounded-xl border border-[var(--border)] bg-[var(--surface)] p-5 space-y-3">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2 text-sm font-semibold">
+              <AlertTriangle className="h-4 w-4 text-[var(--primary)]" />
+              Clinician Escalations &amp; Handoffs ({escalationsQ.error || escalationsQ.isLoading ? "—" : escalations.length})
+            </div>
+            <Link href="/workqueue" className="text-xs font-medium text-[var(--link)] hover:underline">
+              Review queue →
+            </Link>
+          </div>
+          {escalationsQ.error ? (
+            <ErrorPanel error={escalationsQ.error} onRetry={() => escalationsQ.refetch()} />
+          ) : escalationsQ.isLoading ? (
+            <Skeleton className="h-28 w-full" />
+          ) : escalations.length === 0 ? (
+            <p className="text-sm text-[var(--foreground-muted)]">No clinician escalations recorded yet.</p>
+          ) : (
+            <div className="grid gap-2 md:grid-cols-2">
+              {escalations.map((esc) => (
+                <Link
+                  key={esc.id}
+                  href={`/alerts/${esc.alert_id}`}
+                  className="flex items-center justify-between rounded-lg border border-[var(--border)] p-3 text-sm hover:border-[var(--primary)]/50"
+                >
+                  <div className="min-w-0 pr-2">
+                    <div className="truncate font-medium">
+                      {esc.patient_display_name || "Patient"} · {esc.alert_title || "Safety Alert"}
+                    </div>
+                    <div className="truncate text-xs text-[var(--foreground-muted)]">
+                      Status: {esc.status} · Escalated by {esc.escalated_by_name}
+                      {esc.assigned_clinician_name ? ` → ${esc.assigned_clinician_name}` : ""}
+                    </div>
+                  </div>
+                  <Badge variant={esc.status === "closed" || esc.status === "responded" ? "success" : "info"}>
+                    {esc.status}
+                  </Badge>
+                </Link>
+              ))}
+            </div>
+          )}
+        </section>
       )}
     </main>
   );

@@ -1,13 +1,14 @@
 from __future__ import annotations
 
+import json
 from typing import Any
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy import and_, exists, func, or_, select
 from sqlalchemy.orm import Session
 from sqlalchemy.sql.elements import ColumnElement
 
-from ..authorization.patient_access import patient_access_exists
+from ..authorization.patient_access import patient_access_exists, require_patient_access
 from ..authorization.permissions import (
     AuthorizationContext,
     bind_rls_context,
@@ -16,6 +17,13 @@ from ..authorization.permissions import (
 from ..db.models import (
     AlertRow,
     AssessmentRow,
+    AuditEventRow,
+    ClinicalEscalationRow,
+    ClinicalObservationRow,
+    MedicationChangeRow,
+    MedicationReconciliationSessionRow,
+    PatientAllergyRow,
+    PatientConditionRow,
     PatientDocumentRow,
     PatientMedicationRow,
     PatientRow,
@@ -419,4 +427,384 @@ def list_unresolved_medication_identities(
             }
             for med, pat_name in rows
         ],
+    }
+
+
+@router.get("/escalations")
+def list_pharmacy_escalations(
+    status_filter: str | None = Query(default=None, alias="status"),
+    limit: int = Query(default=25, ge=1, le=100),
+    context: AuthorizationContext = Depends(require_any_permission(*_ALERT_PERMS)),
+    db: Session = Depends(get_db),
+) -> list[dict[str, Any]]:
+    """List persisted clinical escalations for authorized patients in the active organization."""
+    bind_rls_context(db, context, _matched_perm(context, _ALERT_PERMS))
+    org_id = str(context.organization_id)
+    stmt = (
+        select(ClinicalEscalationRow, PatientRow.display_name, AlertRow)
+        .join(PatientRow, PatientRow.id == ClinicalEscalationRow.patient_id)
+        .join(AlertRow, AlertRow.id == ClinicalEscalationRow.alert_id)
+        .where(
+            ClinicalEscalationRow.organization_id == org_id,
+            PatientRow.archived_at.is_(None),
+            patient_access_exists(context, PatientRow.id, "read"),
+        )
+        .order_by(ClinicalEscalationRow.created_at.desc())
+        .limit(limit)
+    )
+    if status_filter:
+        stmt = stmt.where(ClinicalEscalationRow.status == status_filter)
+    rows = db.execute(stmt).all()
+    user_ids = {
+        uid
+        for esc, _, _ in rows
+        for uid in (esc.escalated_by_user_id, esc.assigned_clinician_user_id, esc.responded_by_user_id)
+        if uid
+    }
+    names = (
+        {
+            p.id: p.display_name or p.email
+            for p in db.scalars(select(ProfileRow).where(ProfileRow.id.in_(user_ids))).all()
+        }
+        if user_ids
+        else {}
+    )
+    return [
+        {
+            "id": esc.id,
+            "patient_id": esc.patient_id,
+            "patient_display_name": pat_name,
+            "alert_id": esc.alert_id,
+            "alert_title": alert.title,
+            "alert_severity": alert.severity,
+            "alert_review_status": alert.review_status,
+            "escalated_by_user_id": esc.escalated_by_user_id,
+            "escalated_by_name": names.get(esc.escalated_by_user_id, "Pharmacist"),
+            "assigned_clinician_user_id": esc.assigned_clinician_user_id,
+            "assigned_clinician_name": (
+                names.get(esc.assigned_clinician_user_id) if esc.assigned_clinician_user_id else None
+            ),
+            "reason": esc.reason,
+            "clinical_summary": esc.clinical_summary,
+            "status": esc.status,
+            "clinician_response": esc.clinician_response,
+            "responded_by_name": names.get(esc.responded_by_user_id) if esc.responded_by_user_id else None,
+            "responded_at": esc.responded_at.isoformat() if esc.responded_at else None,
+            "closed_at": esc.closed_at.isoformat() if esc.closed_at else None,
+            "created_at": esc.created_at.isoformat() if esc.created_at else None,
+        }
+        for esc, pat_name, alert in rows
+    ]
+
+
+@router.get("/patients/{patient_id}/context")
+def get_pharmacist_patient_context(
+    patient_id: str,
+    context: AuthorizationContext = Depends(require_any_permission("patient.read", "prescription.review")),
+    db: Session = Depends(get_db),
+) -> dict[str, Any]:
+    """Return permission-scoped clinical context, provenance, and review history for an authorized patient."""
+    perm = "patient.read" if "patient.read" in context.permissions else "prescription.review"
+    bind_rls_context(db, context, perm)
+    pat = require_patient_access(db, context, patient_id, "read")
+    if pat.archived_at is not None:
+        raise HTTPException(status_code=404, detail="Patient record is archived")
+
+    perms = context.permissions
+    meds = db.scalars(
+        select(PatientMedicationRow)
+        .where(PatientMedicationRow.patient_id == patient_id)
+        .order_by(PatientMedicationRow.created_at.desc())
+    ).all()
+    verified_meds = [m for m in meds if m.verified is True and m.verification_status == "verified"]
+    unconfirmed_meds = [
+        m for m in meds
+        if not (m.verified is True and m.verification_status == "verified")
+        and m.verification_status != "rejected"
+    ]
+
+    med_ids = [m.id for m in meds]
+    med_changes = (
+        db.scalars(
+            select(MedicationChangeRow)
+            .where(MedicationChangeRow.patient_medication_id.in_(med_ids))
+            .order_by(MedicationChangeRow.recorded_at.desc())
+            .limit(40)
+        ).all()
+        if med_ids
+        else []
+    )
+
+    allergies = db.scalars(
+        select(PatientAllergyRow)
+        .where(PatientAllergyRow.patient_id == patient_id)
+        .order_by(PatientAllergyRow.recorded_at.desc())
+    ).all()
+    conditions = db.scalars(
+        select(PatientConditionRow)
+        .where(PatientConditionRow.patient_id == patient_id)
+        .order_by(PatientConditionRow.recorded_at.desc())
+    ).all()
+    observations = db.scalars(
+        select(ClinicalObservationRow)
+        .where(ClinicalObservationRow.patient_id == patient_id)
+        .order_by(ClinicalObservationRow.observed_at.desc())
+        .limit(30)
+    ).all()
+
+    documents: list[dict[str, Any]] | None = None
+    if "document.read" in perms:
+        docs = db.scalars(
+            select(PatientDocumentRow)
+            .where(
+                PatientDocumentRow.patient_id == patient_id,
+                PatientDocumentRow.organization_id == str(context.organization_id),
+                PatientDocumentRow.status == "active",
+            )
+            .order_by(PatientDocumentRow.created_at.desc())
+        ).all()
+        jobs = db.scalars(
+            select(PrescriptionProcessingJobRow)
+            .where(PrescriptionProcessingJobRow.patient_id == patient_id)
+            .order_by(PrescriptionProcessingJobRow.created_at.desc())
+        ).all()
+        job_by_doc = {j.document_id: j for j in jobs}
+        documents = [
+            {
+                "id": d.id,
+                "filename": d.original_filename,
+                "prescriber_name": d.prescriber_name,
+                "facility_name": d.facility_name,
+                "prescription_date": d.prescription_date,
+                "created_at": d.created_at.isoformat() if d.created_at else None,
+                "job_id": job_by_doc[d.id].id if d.id in job_by_doc else None,
+                "job_status": job_by_doc[d.id].status if d.id in job_by_doc else None,
+            }
+            for d in docs
+        ]
+
+    assessments: list[dict[str, Any]] | None = None
+    if "assessment.read" in perms:
+        assm_rows = db.scalars(
+            select(AssessmentRow)
+            .where(AssessmentRow.patient_id == patient_id)
+            .order_by(AssessmentRow.created_at.desc())
+            .limit(15)
+        ).all()
+        assessments = []
+        for a in assm_rows:
+            summary = json.loads(a.summary_json) if a.summary_json else {}
+            assessments.append(
+                {
+                    "id": a.id,
+                    "risk_tier": str(summary.get("highest_severity") or summary.get("risk_tier") or a.completeness_status),
+                    "total_alerts": int(summary.get("total_alerts") or 0),
+                    "created_at": a.created_at.isoformat() if a.created_at else None,
+                }
+            )
+
+    rx_history: list[dict[str, Any]] | None = None
+    if "prescription.review" in perms:
+        ev_rows = db.scalars(
+            select(PrescriptionReviewEventRow)
+            .where(
+                PrescriptionReviewEventRow.patient_id == patient_id,
+                PrescriptionReviewEventRow.organization_id == str(context.organization_id),
+            )
+            .order_by(PrescriptionReviewEventRow.created_at.desc())
+            .limit(30)
+        ).all()
+        rx_history = [
+            {
+                "id": e.id,
+                "job_id": e.job_id,
+                "event_type": e.event_type,
+                "field_name": e.field_name,
+                "reason": e.reason,
+                "reviewer_id": e.reviewer_id,
+                "created_at": e.created_at.isoformat() if e.created_at else None,
+            }
+            for e in ev_rows
+        ]
+
+    recon_sessions = db.scalars(
+        select(MedicationReconciliationSessionRow)
+        .where(
+            MedicationReconciliationSessionRow.patient_id == patient_id,
+            MedicationReconciliationSessionRow.organization_id == str(context.organization_id),
+        )
+        .order_by(MedicationReconciliationSessionRow.created_at.desc())
+        .limit(15)
+    ).all()
+
+    safety_alerts: list[dict[str, Any]] | None = None
+    escalations: list[dict[str, Any]] | None = None
+    if any(p in perms for p in _ALERT_PERMS):
+        alert_rows = db.scalars(
+            select(AlertRow)
+            .join(AssessmentRow, AssessmentRow.id == AlertRow.assessment_id)
+            .where(AssessmentRow.patient_id == patient_id)
+            .order_by(AlertRow.score.desc())
+            .limit(20)
+        ).all()
+        safety_alerts = [
+            {
+                "id": a.id,
+                "title": a.title,
+                "severity": a.severity,
+                "issue_type": a.issue_type,
+                "review_status": a.review_status,
+                "suggested_action": a.suggested_action,
+            }
+            for a in alert_rows
+        ]
+        esc_rows = db.scalars(
+            select(ClinicalEscalationRow)
+            .where(
+                ClinicalEscalationRow.patient_id == patient_id,
+                ClinicalEscalationRow.organization_id == str(context.organization_id),
+            )
+            .order_by(ClinicalEscalationRow.created_at.desc())
+        ).all()
+        escalations = [
+            {
+                "id": e.id,
+                "alert_id": e.alert_id,
+                "status": e.status,
+                "reason": e.reason,
+                "clinician_response": e.clinician_response,
+                "created_at": e.created_at.isoformat() if e.created_at else None,
+            }
+            for e in esc_rows
+        ]
+
+    audit_events: list[dict[str, Any]] | None = None
+    if "audit.read" in perms:
+        audits = db.scalars(
+            select(AuditEventRow)
+            .where(
+                AuditEventRow.patient_id == patient_id,
+                AuditEventRow.organization_id == str(context.organization_id),
+            )
+            .order_by(AuditEventRow.occurred_at.desc())
+            .limit(25)
+        ).all()
+        audit_events = [
+            {
+                "id": ev.id,
+                "action": ev.action,
+                "target_type": ev.target_type,
+                "target_id": ev.target_id,
+                "actor_user_id": ev.actor_user_id,
+                "details": json.loads(ev.details_json) if ev.details_json else {},
+                "occurred_at": ev.occurred_at.isoformat() if ev.occurred_at else None,
+            }
+            for ev in audits
+        ]
+
+    return {
+        "patient": {
+            "id": pat.id,
+            "display_name": pat.display_name,
+            "preferred_name": pat.preferred_name,
+            "age": pat.age,
+            "weight_kg": pat.weight_kg,
+            "egfr": pat.egfr,
+            "allergy_status": pat.allergy_status,
+            "pregnancy_status": pat.pregnancy_status,
+        },
+        "verified_medications": [
+            {
+                "id": m.id,
+                "name": m.normalized_name or m.original_name,
+                "original_name": m.original_name,
+                "strength": m.strength,
+                "dose": m.dose,
+                "route": m.route,
+                "frequency": m.frequency,
+                "status": m.status,
+                "source": m.source,
+                "verification_status": m.verification_status,
+                "verified_at": m.verified_at.isoformat() if m.verified_at else None,
+                "resolution_status": m.resolution_status,
+            }
+            for m in verified_meds
+        ],
+        "unconfirmed_medications": [
+            {
+                "id": m.id,
+                "name": m.normalized_name or m.original_name,
+                "original_name": m.original_name,
+                "strength": m.strength,
+                "dose": m.dose,
+                "status": m.status,
+                "source": m.source,
+                "verification_status": m.verification_status,
+                "resolution_status": m.resolution_status,
+                "resolution_ambiguity": m.resolution_ambiguity,
+            }
+            for m in unconfirmed_meds
+        ],
+        "medication_changes": [
+            {
+                "id": c.id,
+                "patient_medication_id": c.patient_medication_id,
+                "change_type": c.change_type,
+                "changed_by": c.changed_by,
+                "effective_at": c.effective_at.isoformat(),
+                "recorded_at": c.recorded_at.isoformat(),
+            }
+            for c in med_changes
+        ],
+        "allergies": [
+            {
+                "id": al.id,
+                "substance": al.substance,
+                "reaction": al.reaction,
+                "severity": al.severity,
+                "status": al.clinical_status,
+                "source": al.source,
+                "verification_status": al.verification_status,
+            }
+            for al in allergies
+        ],
+        "conditions": [
+            {
+                "id": cond.id,
+                "condition_name": cond.condition_name,
+                "status": cond.clinical_status,
+                "source": cond.source,
+                "verification_status": cond.verification_status,
+            }
+            for cond in conditions
+        ],
+        "observations": [
+            {
+                "id": obs.id,
+                "observation_type": obs.observation_type,
+                "value_numeric": obs.value_numeric,
+                "value_text": obs.value_text,
+                "unit": obs.unit,
+                "source": obs.source,
+                "verification_status": obs.verification_status,
+                "observed_at": obs.observed_at.isoformat() if obs.observed_at else None,
+            }
+            for obs in observations
+        ],
+        "documents": documents,
+        "assessments": assessments,
+        "prescription_review_history": rx_history,
+        "reconciliation_sessions": [
+            {
+                "id": s.id,
+                "status": s.status,
+                "source_label": s.source_label,
+                "created_at": s.created_at.isoformat() if s.created_at else None,
+                "completed_at": s.completed_at.isoformat() if s.completed_at else None,
+            }
+            for s in recon_sessions
+        ],
+        "safety_alerts": safety_alerts,
+        "escalations": escalations,
+        "audit_events": audit_events,
     }

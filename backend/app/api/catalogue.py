@@ -9,7 +9,12 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from ..authorization.patient_access import require_patient_access
-from ..authorization.permissions import AuthorizationContext, bind_rls_context, require_permission
+from ..authorization.permissions import (
+    AuthorizationContext,
+    bind_rls_context,
+    require_any_permission,
+    require_permission,
+)
 from ..db.models.medication import MedicationAliasSuggestionRow
 from ..db.session import get_db
 from ..domain.schemas import PatientMedicationInput
@@ -94,10 +99,17 @@ def get_identity_reviews(
 @router.post("/reviews", status_code=status.HTTP_201_CREATED)
 def create_identity_review(
     body: IdentityReviewRequest,
-    context: AuthorizationContext = Depends(require_permission("patient.write")),
+    context: AuthorizationContext = Depends(
+        require_any_permission("medication.identity.resolve", "prescription.review")
+    ),
     db: Session = Depends(get_db),
 ) -> dict[str, Any]:
-    bind_rls_context(db, context, "patient.write")
+    perm = (
+        "medication.identity.resolve"
+        if "medication.identity.resolve" in context.permissions
+        else "prescription.review"
+    )
+    bind_rls_context(db, context, perm)
     if body.patient_id is not None:
         require_patient_access(db, context, body.patient_id, "write")
     try:

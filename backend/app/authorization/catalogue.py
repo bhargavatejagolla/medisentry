@@ -21,6 +21,7 @@ PERMISSIONS: dict[str, str] = {
     "prescription.review": "Review OCR-extracted prescription drafts, fields, candidates, and reconciliation findings.",
     "prescription.verify": "Submit final pharmacist or clinician verification or re-upload decisions for prescriptions.",
     "prescription.reconcile": "Run and inspect prescription medication reconciliation analyses.",
+    "medication.identity.resolve": "Review and confirm canonical medication identities for patient medications and reconciliation items.",
 }
 
 ROLE_PERMISSIONS: dict[str, frozenset[str]] = {
@@ -30,12 +31,14 @@ ROLE_PERMISSIONS: dict[str, frozenset[str]] = {
         "assessment.preview", "assessment.run", "assessment.read",
         "alert.read", "dashboard.read", "document.read", "document.upload",
         "prescription.review", "prescription.verify", "prescription.reconcile",
+        "medication.identity.resolve",
     }),
     "pharmacist": frozenset({
         "patient.read", "patient.update",
         "assessment.preview", "assessment.read",
         "alert.read", "alert.review", "dashboard.read", "audit.read",
         "document.read", "prescription.review", "prescription.verify", "prescription.reconcile",
+        "medication.identity.resolve",
     }),
     "reviewer": frozenset({
         "patient.read", "assessment.read", "alert.read", "alert.review",

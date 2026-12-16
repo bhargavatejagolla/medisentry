@@ -1,12 +1,27 @@
 from __future__ import annotations
 
+from datetime import UTC, datetime
+import json
 from typing import Any, Literal
+from uuid import uuid4
 
-from fastapi import APIRouter, Depends, HTTPException
-from pydantic import BaseModel, ConfigDict
+from fastapi import APIRouter, Depends, HTTPException, status
+from pydantic import BaseModel, ConfigDict, Field
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from ..authorization.patient_access import patient_access_exists, require_patient_access
 from ..authorization.permissions import AuthorizationContext, bind_rls_context, require_permission
+from ..db.models import (
+    AlertRow,
+    AssessmentRow,
+    AuditEventRow,
+    ClinicalEscalationRow,
+    OperationalNotificationRow,
+    OrganizationMembershipRow,
+    PatientRow,
+    ProfileRow,
+)
 from ..db.session import get_db
 from ..services import assessment_service
 
@@ -43,6 +58,11 @@ def review_alert(
     context: AuthorizationContext = Depends(require_permission("alert.review")),
     db: Session = Depends(get_db),
 ) -> dict[str, Any]:
+    if payload.action in {"resolve", "dismiss"} and "assessment.run" not in context.permissions:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Medically clearing (resolving or dismissing) a safety alert requires clinician authority; escalate to a clinician instead.",
+        )
     # Set transaction-local identity/permission context before any query or write.
     # alert_reviews RLS requires authenticated patient-level write access.
     bind_rls_context(db, context, "alert.review")
@@ -128,3 +148,270 @@ def list_alert_reviews(
     if reviews is None:
         raise HTTPException(status_code=404, detail="Alert not found")
     return reviews
+
+
+class EscalationCreateRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    reason: str = Field(min_length=3, max_length=2000)
+    clinical_summary: str | None = Field(default=None, max_length=4000)
+    assigned_clinician_user_id: str | None = Field(default=None, max_length=64)
+    expected_alert_version: int | None = None
+
+
+class EscalationRespondRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    action: Literal["acknowledge", "respond", "close"]
+    response_note: str | None = Field(default=None, max_length=4000)
+
+
+def _serialize_escalation(
+    row: ClinicalEscalationRow,
+    names: dict[str, str],
+) -> dict[str, Any]:
+    return {
+        "id": row.id,
+        "organization_id": row.organization_id,
+        "patient_id": row.patient_id,
+        "alert_id": row.alert_id,
+        "escalated_by_user_id": row.escalated_by_user_id,
+        "escalated_by_name": names.get(row.escalated_by_user_id, "Pharmacist"),
+        "assigned_clinician_user_id": row.assigned_clinician_user_id,
+        "assigned_clinician_name": (
+            names.get(row.assigned_clinician_user_id)
+            if row.assigned_clinician_user_id
+            else None
+        ),
+        "reason": row.reason,
+        "clinical_summary": row.clinical_summary,
+        "status": row.status,
+        "clinician_response": row.clinician_response,
+        "responded_by_user_id": row.responded_by_user_id,
+        "responded_by_name": (
+            names.get(row.responded_by_user_id) if row.responded_by_user_id else None
+        ),
+        "responded_at": row.responded_at.isoformat() if row.responded_at else None,
+        "closed_at": row.closed_at.isoformat() if row.closed_at else None,
+        "created_at": row.created_at.isoformat() if row.created_at else None,
+        "updated_at": row.updated_at.isoformat() if row.updated_at else None,
+    }
+
+
+@router.get("/{alert_id}/escalations")
+def list_alert_escalations(
+    alert_id: str,
+    context: AuthorizationContext = Depends(require_permission("alert.read")),
+    db: Session = Depends(get_db),
+) -> list[dict[str, Any]]:
+    bind_rls_context(db, context, "alert.read")
+    alert = assessment_service.get_alert_detail(db, alert_id, context)
+    if alert is None:
+        raise HTTPException(status_code=404, detail="Alert not found")
+    rows = db.scalars(
+        select(ClinicalEscalationRow)
+        .where(
+            ClinicalEscalationRow.alert_id == alert_id,
+            ClinicalEscalationRow.organization_id == str(context.organization_id),
+        )
+        .order_by(ClinicalEscalationRow.created_at.desc())
+    ).all()
+    user_ids = {
+        uid
+        for r in rows
+        for uid in (r.escalated_by_user_id, r.assigned_clinician_user_id, r.responded_by_user_id)
+        if uid
+    }
+    names = (
+        {
+            p.id: (p.display_name or p.email or "")
+            for p in db.scalars(select(ProfileRow).where(ProfileRow.id.in_(user_ids))).all()
+        }
+        if user_ids
+        else {}
+    )
+    return [_serialize_escalation(r, names) for r in rows]
+
+
+@router.post("/{alert_id}/escalations", status_code=status.HTTP_201_CREATED)
+def create_alert_escalation(
+    alert_id: str,
+    payload: EscalationCreateRequest,
+    context: AuthorizationContext = Depends(require_permission("alert.review")),
+    db: Session = Depends(get_db),
+) -> dict[str, Any]:
+    bind_rls_context(db, context, "alert.review")
+    alert_row = db.scalar(
+        select(AlertRow)
+        .join(AssessmentRow, AssessmentRow.id == AlertRow.assessment_id)
+        .join(PatientRow, PatientRow.id == AssessmentRow.patient_id)
+        .where(
+            AlertRow.id == alert_id,
+            PatientRow.organization_id == str(context.organization_id),
+            patient_access_exists(context, PatientRow.id, "write"),
+        )
+    )
+    if alert_row is None:
+        raise HTTPException(status_code=404, detail="Alert not found")
+    patient_id = db.scalar(
+        select(AssessmentRow.patient_id).where(AssessmentRow.id == alert_row.assessment_id)
+    )
+    assert patient_id is not None
+
+    if payload.assigned_clinician_user_id:
+        member = db.scalar(
+            select(OrganizationMembershipRow.id).where(
+                OrganizationMembershipRow.organization_id == str(context.organization_id),
+                OrganizationMembershipRow.user_id == payload.assigned_clinician_user_id,
+                OrganizationMembershipRow.status == "active",
+            )
+        )
+        if member is None:
+            raise HTTPException(
+                status_code=422,
+                detail="Assigned clinician must be an active member of this organization",
+            )
+
+    if alert_row.review_status in {"open", "under_investigation"}:
+        try:
+            assessment_service.review_alert(
+                db,
+                alert_id,
+                "escalate",
+                payload.reason,
+                context,
+                note=payload.clinical_summary,
+                expected_version=payload.expected_alert_version,
+            )
+        except assessment_service.ReviewConflictError as exc:
+            raise HTTPException(status_code=409, detail=str(exc)) from exc
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+    now = datetime.now(UTC)
+    esc = ClinicalEscalationRow(
+        id=str(uuid4()),
+        organization_id=str(context.organization_id),
+        patient_id=patient_id,
+        alert_id=alert_id,
+        escalated_by_user_id=str(context.user_id),
+        assigned_clinician_user_id=payload.assigned_clinician_user_id,
+        reason=payload.reason.strip(),
+        clinical_summary=payload.clinical_summary.strip() if payload.clinical_summary else None,
+        status="open",
+        created_at=now,
+        updated_at=now,
+    )
+    db.add(esc)
+    if payload.assigned_clinician_user_id:
+        db.add(
+            OperationalNotificationRow(
+                id=str(uuid4()),
+                organization_id=str(context.organization_id),
+                recipient_user_id=payload.assigned_clinician_user_id,
+                event_type="clinical_escalation",
+                title=f"Safety alert escalated: {alert_row.title}",
+                body=payload.reason.strip()[:300],
+                resource_type="clinical_escalation",
+                resource_id=esc.id,
+            )
+        )
+    db.add(
+        AuditEventRow(
+            organization_id=str(context.organization_id),
+            patient_id=patient_id,
+            actor_user_id=str(context.user_id),
+            action="clinical_escalation_created",
+            target_type="clinical_escalation",
+            target_id=esc.id,
+            details_json=json.dumps(
+                {
+                    "alert_id": alert_id,
+                    "assigned_clinician_user_id": payload.assigned_clinician_user_id,
+                    "reason": esc.reason,
+                }
+            ),
+        )
+    )
+    db.commit()
+    db.refresh(esc)
+    user_ids = {u for u in (esc.escalated_by_user_id, esc.assigned_clinician_user_id) if u}
+    names = {
+        p.id: (p.display_name or p.email or "")
+        for p in db.scalars(select(ProfileRow).where(ProfileRow.id.in_(user_ids))).all()
+    }
+    return _serialize_escalation(esc, names)
+
+
+@router.post("/escalations/{escalation_id}/respond")
+def respond_to_escalation(
+    escalation_id: str,
+    payload: EscalationRespondRequest,
+    context: AuthorizationContext = Depends(require_permission("assessment.run")),
+    db: Session = Depends(get_db),
+) -> dict[str, Any]:
+    bind_rls_context(db, context, "assessment.run")
+    esc = db.scalar(
+        select(ClinicalEscalationRow).where(
+            ClinicalEscalationRow.id == escalation_id,
+            ClinicalEscalationRow.organization_id == str(context.organization_id),
+        )
+    )
+    if esc is None:
+        raise HTTPException(status_code=404, detail="Clinical escalation not found")
+    require_patient_access(db, context, esc.patient_id, "write")
+    if esc.status == "closed":
+        raise HTTPException(status_code=409, detail="Escalation is already closed")
+
+    now = datetime.now(UTC)
+    if payload.action == "acknowledge":
+        esc.status = "acknowledged"
+    elif payload.action == "respond":
+        if not (payload.response_note and payload.response_note.strip()):
+            raise HTTPException(status_code=422, detail="A clinician response note is required")
+        esc.status = "responded"
+        esc.clinician_response = payload.response_note.strip()
+        esc.responded_by_user_id = str(context.user_id)
+        esc.responded_at = now
+    else:
+        esc.status = "closed"
+        if payload.response_note and payload.response_note.strip():
+            esc.clinician_response = payload.response_note.strip()
+        esc.responded_by_user_id = str(context.user_id)
+        esc.responded_at = esc.responded_at or now
+        esc.closed_at = now
+    esc.updated_at = now
+
+    db.add(
+        OperationalNotificationRow(
+            id=str(uuid4()),
+            organization_id=str(context.organization_id),
+            recipient_user_id=esc.escalated_by_user_id,
+            event_type="clinical_escalation_updated",
+            title=f"Clinician {payload.action}ed escalation",
+            body=(payload.response_note or f"Escalation marked {esc.status}")[:300],
+            resource_type="clinical_escalation",
+            resource_id=esc.id,
+        )
+    )
+    db.add(
+        AuditEventRow(
+            organization_id=str(context.organization_id),
+            patient_id=esc.patient_id,
+            actor_user_id=str(context.user_id),
+            action="clinical_escalation_responded",
+            target_type="clinical_escalation",
+            target_id=esc.id,
+            details_json=json.dumps({"action": payload.action, "status": esc.status}),
+        )
+    )
+    db.commit()
+    db.refresh(esc)
+    user_ids = {
+        u
+        for u in (esc.escalated_by_user_id, esc.assigned_clinician_user_id, esc.responded_by_user_id)
+        if u
+    }
+    names = {
+        p.id: (p.display_name or p.email or "")
+        for p in db.scalars(select(ProfileRow).where(ProfileRow.id.in_(user_ids))).all()
+    }
+    return _serialize_escalation(esc, names)
