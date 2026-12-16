@@ -3,11 +3,16 @@ from __future__ import annotations
 from typing import Any
 
 from fastapi import APIRouter, Depends, Query
-from sqlalchemy import func, or_, select
+from sqlalchemy import and_, exists, func, or_, select
 from sqlalchemy.orm import Session
+from sqlalchemy.sql.elements import ColumnElement
 
 from ..authorization.patient_access import patient_access_exists
-from ..authorization.permissions import AuthorizationContext, bind_rls_context, require_permission
+from ..authorization.permissions import (
+    AuthorizationContext,
+    bind_rls_context,
+    require_any_permission,
+)
 from ..db.models import (
     AlertRow,
     AssessmentRow,
@@ -27,16 +32,58 @@ from ..prescriptions.worker import get_prescription_worker_status
 router = APIRouter(prefix="/pharmacy", tags=["pharmacist workspace"])
 
 _OPEN_ALERT_STATUSES = ("open", "under_investigation", "escalated")
+_RX_PERMS = ("prescription.review", "prescription.verify", "prescription.reconcile")
+_IDENTITY_PERMS = ("prescription.review", "prescription.reconcile")
+_ALERT_PERMS = ("alert.read", "alert.review")
+
+
+def _actionable_identity_filter() -> ColumnElement[bool]:
+    """Return SQLAlchemy predicate for unresolved/ambiguous medications that still require action."""
+    return and_(
+        PatientMedicationRow.verified.is_(False),
+        PatientMedicationRow.verification_status.notin_(("verified", "rejected")),
+        PatientMedicationRow.status != "discontinued",
+        or_(
+            PatientMedicationRow.resolved_med_id.is_(None),
+            PatientMedicationRow.resolution_ambiguity.is_(True),
+            PatientMedicationRow.resolution_status.in_(("unmatched", "candidate", "ambiguous")),
+        ),
+    )
+
+
+def _matched_perm(context: AuthorizationContext, candidates: tuple[str, ...]) -> str:
+    for perm in candidates:
+        if perm in context.permissions:
+            return perm
+    return candidates[0]
 
 
 @router.get("/summary")
 def get_pharmacy_command_center_summary(
-    context: AuthorizationContext = Depends(require_permission("prescription.review")),
+    context: AuthorizationContext = Depends(
+        require_any_permission(
+            "prescription.review",
+            "prescription.verify",
+            "prescription.reconcile",
+            "alert.review",
+        )
+    ),
     db: Session = Depends(get_db),
 ) -> dict[str, Any]:
-    """Return live persisted operational metrics and recent review activity for the Pharmacist Workspace."""
-    bind_rls_context(db, context, "prescription.review")
+    """Return capability-scoped persisted operational metrics for the Pharmacist Workspace."""
+    bind_rls_context(
+        db,
+        context,
+        _matched_perm(context, (*_RX_PERMS, "alert.review")),
+    )
     org_id = str(context.organization_id)
+    perms = context.permissions
+
+    can_rx = any(p in perms for p in _RX_PERMS)
+    can_identity = any(p in perms for p in _IDENTITY_PERMS)
+    can_alerts = any(p in perms for p in _ALERT_PERMS)
+    can_patients = "patient.read" in perms
+    can_review_history = "prescription.review" in perms
 
     accessible_patients = (
         select(PatientRow.id)
@@ -49,89 +96,117 @@ def get_pharmacy_command_center_summary(
     )
     patient_ids_sel = select(accessible_patients.c.id)
 
-    # Prescription job counts by status
-    job_status_rows = db.execute(
-        select(
-            PrescriptionProcessingJobRow.status,
-            func.count(PrescriptionProcessingJobRow.id),
-        )
-        .join(PatientDocumentRow, PatientDocumentRow.id == PrescriptionProcessingJobRow.document_id)
-        .where(
-            PrescriptionProcessingJobRow.organization_id == org_id,
-            PrescriptionProcessingJobRow.patient_id.in_(patient_ids_sel),
-            PatientDocumentRow.status == "active",
-        )
-        .group_by(PrescriptionProcessingJobRow.status)
-    ).all()
-    by_status = {str(st): int(cnt) for st, cnt in job_status_rows}
+    pending_reviews: int | None = None
+    processing_jobs: int | None = None
+    failed_jobs: int | None = None
+    completed_reviews: int | None = None
+    pending_reconciliations: int | None = None
 
-    unresolved_identities = (
-        db.scalar(
-            select(func.count(PatientMedicationRow.id)).where(
-                PatientMedicationRow.patient_id.in_(patient_ids_sel),
-                or_(
-                    PatientMedicationRow.resolved_med_id.is_(None),
-                    PatientMedicationRow.resolution_ambiguity.is_(True),
-                ),
+    if can_rx:
+        job_status_rows = db.execute(
+            select(
+                PrescriptionProcessingJobRow.status,
+                func.count(PrescriptionProcessingJobRow.id),
             )
-        )
-        or 0
-    )
-
-    active_safety_alerts = (
-        db.scalar(
-            select(func.count(AlertRow.id))
-            .join(AssessmentRow, AssessmentRow.id == AlertRow.assessment_id)
+            .join(PatientDocumentRow, PatientDocumentRow.id == PrescriptionProcessingJobRow.document_id)
             .where(
-                AssessmentRow.patient_id.in_(patient_ids_sel),
-                AlertRow.review_status.in_(_OPEN_ALERT_STATUSES),
+                PrescriptionProcessingJobRow.organization_id == org_id,
+                PrescriptionProcessingJobRow.patient_id.in_(patient_ids_sel),
+                PatientDocumentRow.status == "active",
             )
-        )
-        or 0
-    )
+            .group_by(PrescriptionProcessingJobRow.status)
+        ).all()
+        by_status = {str(st): int(cnt) for st, cnt in job_status_rows}
 
-    assigned_alerts_to_me = (
-        db.scalar(
-            select(func.count(AlertRow.id))
-            .join(AssessmentRow, AssessmentRow.id == AlertRow.assessment_id)
+        pending_reviews = by_status.get("needs_review", 0)
+        processing_jobs = by_status.get("queued", 0) + by_status.get("processing", 0)
+        failed_jobs = by_status.get("failed", 0)
+        completed_reviews = (
+            by_status.get("verified", 0)
+            + by_status.get("applied", 0)
+            + by_status.get("rejected", 0)
+        )
+        pending_reconciliations = int(
+            db.scalar(
+                select(func.count(PrescriptionProcessingJobRow.id))
+                .join(
+                    PatientDocumentRow,
+                    PatientDocumentRow.id == PrescriptionProcessingJobRow.document_id,
+                )
+                .where(
+                    PrescriptionProcessingJobRow.organization_id == org_id,
+                    PrescriptionProcessingJobRow.patient_id.in_(patient_ids_sel),
+                    PatientDocumentRow.status == "active",
+                    PrescriptionProcessingJobRow.status == "verified",
+                    ~exists(
+                        select(PrescriptionReconciliationRow.id).where(
+                            PrescriptionReconciliationRow.job_id == PrescriptionProcessingJobRow.id
+                        )
+                    ),
+                )
+            )
+            or 0
+        )
+
+    unresolved_identities: int | None = None
+    if can_identity:
+        unresolved_identities = int(
+            db.scalar(
+                select(func.count(PatientMedicationRow.id)).where(
+                    PatientMedicationRow.patient_id.in_(patient_ids_sel),
+                    _actionable_identity_filter(),
+                )
+            )
+            or 0
+        )
+
+    active_safety_alerts: int | None = None
+    assigned_alerts_to_me: int | None = None
+    if can_alerts:
+        active_safety_alerts = int(
+            db.scalar(
+                select(func.count(AlertRow.id))
+                .join(AssessmentRow, AssessmentRow.id == AlertRow.assessment_id)
+                .where(
+                    AssessmentRow.patient_id.in_(patient_ids_sel),
+                    AlertRow.review_status.in_(_OPEN_ALERT_STATUSES),
+                )
+            )
+            or 0
+        )
+        assigned_alerts_to_me = int(
+            db.scalar(
+                select(func.count(AlertRow.id))
+                .join(AssessmentRow, AssessmentRow.id == AlertRow.assessment_id)
+                .where(
+                    AssessmentRow.patient_id.in_(patient_ids_sel),
+                    AlertRow.review_status.in_(_OPEN_ALERT_STATUSES),
+                    AlertRow.assigned_to_user_id == str(context.user_id),
+                )
+            )
+            or 0
+        )
+
+    authorized_patients_total: int | None = None
+    if can_patients:
+        authorized_patients_total = int(
+            db.scalar(select(func.count()).select_from(accessible_patients)) or 0
+        )
+
+    recent_activity: list[dict[str, Any]] | None = None
+    if can_review_history:
+        recent_events = db.execute(
+            select(PrescriptionReviewEventRow, PatientRow.display_name, ProfileRow.display_name)
+            .join(PatientRow, PatientRow.id == PrescriptionReviewEventRow.patient_id)
+            .outerjoin(ProfileRow, ProfileRow.id == PrescriptionReviewEventRow.reviewer_id)
             .where(
-                AssessmentRow.patient_id.in_(patient_ids_sel),
-                AlertRow.review_status.in_(_OPEN_ALERT_STATUSES),
-                AlertRow.assigned_to_user_id == str(context.user_id),
+                PrescriptionReviewEventRow.organization_id == org_id,
+                PrescriptionReviewEventRow.patient_id.in_(patient_ids_sel),
             )
-        )
-        or 0
-    )
-
-    # Recent prescription review activity (persisted review events)
-    recent_events = db.execute(
-        select(PrescriptionReviewEventRow, PatientRow.display_name, ProfileRow.display_name)
-        .join(PatientRow, PatientRow.id == PrescriptionReviewEventRow.patient_id)
-        .outerjoin(ProfileRow, ProfileRow.id == PrescriptionReviewEventRow.reviewer_id)
-        .where(
-            PrescriptionReviewEventRow.organization_id == org_id,
-            PrescriptionReviewEventRow.patient_id.in_(patient_ids_sel),
-        )
-        .order_by(PrescriptionReviewEventRow.created_at.desc())
-        .limit(12)
-    ).all()
-
-    return {
-        "counts": {
-            "pending_reviews": by_status.get("needs_review", 0),
-            "processing_jobs": by_status.get("queued", 0) + by_status.get("processing", 0),
-            "failed_jobs": by_status.get("failed", 0),
-            "completed_reviews": (
-                by_status.get("verified", 0)
-                + by_status.get("applied", 0)
-                + by_status.get("rejected", 0)
-            ),
-            "pending_reconciliations": by_status.get("verified", 0),
-            "unresolved_identities": int(unresolved_identities),
-            "active_safety_alerts": int(active_safety_alerts),
-            "assigned_alerts_to_me": int(assigned_alerts_to_me),
-        },
-        "recent_review_activity": [
+            .order_by(PrescriptionReviewEventRow.created_at.desc())
+            .limit(12)
+        ).all()
+        recent_activity = [
             {
                 "id": ev.id,
                 "job_id": ev.job_id,
@@ -145,8 +220,22 @@ def get_pharmacy_command_center_summary(
                 "created_at": ev.created_at.isoformat() if ev.created_at else None,
             }
             for ev, pat_name, reviewer_name in recent_events
-        ],
-        "worker_status": get_prescription_worker_status(),
+        ]
+
+    return {
+        "counts": {
+            "pending_reviews": pending_reviews,
+            "processing_jobs": processing_jobs,
+            "failed_jobs": failed_jobs,
+            "completed_reviews": completed_reviews,
+            "pending_reconciliations": pending_reconciliations,
+            "unresolved_identities": unresolved_identities,
+            "active_safety_alerts": active_safety_alerts,
+            "assigned_alerts_to_me": assigned_alerts_to_me,
+            "authorized_patients_total": authorized_patients_total,
+        },
+        "recent_review_activity": recent_activity,
+        "worker_status": get_prescription_worker_status() if can_rx else None,
     }
 
 
@@ -156,11 +245,11 @@ def get_pharmacy_prescription_queue(
     q: str | None = Query(default=None, max_length=120),
     limit: int = Query(default=20, ge=1, le=100),
     offset: int = Query(default=0, ge=0),
-    context: AuthorizationContext = Depends(require_permission("prescription.review")),
+    context: AuthorizationContext = Depends(require_any_permission(*_RX_PERMS)),
     db: Session = Depends(get_db),
 ) -> dict[str, Any]:
     """Return a paginated, searchable, filterable prescription review queue."""
-    bind_rls_context(db, context, "prescription.review")
+    bind_rls_context(db, context, _matched_perm(context, _RX_PERMS))
     org_id = str(context.organization_id)
 
     base_filters = [
@@ -222,9 +311,7 @@ def get_pharmacy_prescription_queue(
             ).where(PrescriptionMedicationDraftRow.job_id.in_(job_ids))
         ).all()
         for jid, r_status, res_outcome in draft_rows:
-            st = draft_stats.setdefault(
-                jid, {"total": 0, "pending": 0, "unresolved": 0}
-            )
+            st = draft_stats.setdefault(jid, {"total": 0, "pending": 0, "unresolved": 0})
             st["total"] += 1
             if r_status == "pending":
                 st["pending"] += 1
@@ -281,41 +368,55 @@ def get_pharmacy_prescription_queue(
 @router.get("/unresolved-identities")
 def list_unresolved_medication_identities(
     limit: int = Query(default=25, ge=1, le=100),
-    context: AuthorizationContext = Depends(require_permission("prescription.review")),
+    context: AuthorizationContext = Depends(require_any_permission(*_IDENTITY_PERMS)),
     db: Session = Depends(get_db),
-) -> list[dict[str, Any]]:
-    """List authorized patient medications with unresolved or ambiguous canonical identities."""
-    bind_rls_context(db, context, "prescription.review")
+) -> dict[str, Any]:
+    """List actionable unverified/unresolved/ambiguous patient medications with total count."""
+    bind_rls_context(db, context, _matched_perm(context, _IDENTITY_PERMS))
     org_id = str(context.organization_id)
+
+    base_filters = [
+        PatientRow.organization_id == org_id,
+        PatientRow.archived_at.is_(None),
+        patient_access_exists(context, PatientRow.id, "read"),
+        _actionable_identity_filter(),
+    ]
+
+    total = int(
+        db.scalar(
+            select(func.count(PatientMedicationRow.id))
+            .join(PatientRow, PatientRow.id == PatientMedicationRow.patient_id)
+            .where(*base_filters)
+        )
+        or 0
+    )
+
     rows = db.execute(
         select(PatientMedicationRow, PatientRow.display_name)
         .join(PatientRow, PatientRow.id == PatientMedicationRow.patient_id)
-        .where(
-            PatientRow.organization_id == org_id,
-            PatientRow.archived_at.is_(None),
-            patient_access_exists(context, PatientRow.id, "read"),
-            or_(
-                PatientMedicationRow.resolved_med_id.is_(None),
-                PatientMedicationRow.resolution_ambiguity.is_(True),
-            ),
-        )
+        .where(*base_filters)
         .order_by(PatientMedicationRow.updated_at.desc())
         .limit(limit)
     ).all()
 
-    return [
-        {
-            "id": med.id,
-            "patient_id": med.patient_id,
-            "patient_display_name": pat_name,
-            "original_name": med.original_name,
-            "normalized_name": med.normalized_name,
-            "strength": med.strength,
-            "dose": med.dose,
-            "resolution_status": med.resolution_status,
-            "resolution_ambiguity": med.resolution_ambiguity,
-            "verification_status": med.verification_status,
-            "source": med.source,
-        }
-        for med, pat_name in rows
-    ]
+    return {
+        "total": total,
+        "limit": limit,
+        "items": [
+            {
+                "id": med.id,
+                "patient_id": med.patient_id,
+                "patient_display_name": pat_name,
+                "original_name": med.original_name,
+                "normalized_name": med.normalized_name,
+                "strength": med.strength,
+                "dose": med.dose,
+                "resolution_status": med.resolution_status,
+                "resolution_ambiguity": med.resolution_ambiguity,
+                "verification_status": med.verification_status,
+                "verified": med.verified,
+                "source": med.source,
+            }
+            for med, pat_name in rows
+        ],
+    }

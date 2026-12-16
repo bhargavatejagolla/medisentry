@@ -57,13 +57,17 @@ export default function PharmacyWorkspacePage() {
   const [searchInput, setSearchInput] = useState("");
   const [offset, setOffset] = useState(0);
 
-  const canAccessPharmacy =
+  const has = (perm: string) => activePermissions.includes(perm);
+  const canViewRxQueue =
     Boolean(activeOrganization) &&
-    (activePermissions.includes("prescription.review") ||
-      activePermissions.includes("prescription.verify") ||
-      activePermissions.includes("prescription.reconcile") ||
-      activePermissions.includes("alert.review"));
-  const canViewAudit = activePermissions.includes("audit.read");
+    (has("prescription.review") || has("prescription.verify") || has("prescription.reconcile"));
+  const canViewIdentities =
+    Boolean(activeOrganization) && (has("prescription.review") || has("prescription.reconcile"));
+  const canViewReviewHistory = Boolean(activeOrganization) && has("prescription.review");
+  const canViewAlerts = Boolean(activeOrganization) && (has("alert.read") || has("alert.review"));
+  const canViewPatients = Boolean(activeOrganization) && has("patient.read");
+  const canAccessPharmacy = canViewRxQueue || (Boolean(activeOrganization) && has("alert.review"));
+  const canViewAudit = has("audit.read");
   const orgKey = activeOrganization?.id ?? "none";
 
   const summaryQ = useQuery({
@@ -81,25 +85,25 @@ export default function PharmacyWorkspacePage() {
         limit: PAGE_SIZE,
         offset,
       }),
-    enabled: canAccessPharmacy,
+    enabled: canViewRxQueue,
   });
 
   const unresolvedQ = useQuery({
     queryKey: ["pharmacy-unresolved-identities", orgKey],
     queryFn: () => pharmacyApi.getUnresolvedIdentities(12),
-    enabled: canAccessPharmacy,
+    enabled: canViewIdentities,
   });
 
   const workqueueQ = useQuery({
     queryKey: ["pharmacy-workqueue", orgKey],
     queryFn: () => api.getWorkqueue({ status: "active", limit: 12 }),
-    enabled: canAccessPharmacy,
+    enabled: canViewAlerts,
   });
 
   const patientsQ = useQuery({
     queryKey: ["pharmacy-patients", orgKey],
     queryFn: () => api.listPatients(),
-    enabled: canAccessPharmacy,
+    enabled: canViewPatients,
   });
 
   if (authLoading) {
@@ -120,7 +124,7 @@ export default function PharmacyWorkspacePage() {
             <h1 className="text-base font-semibold">Pharmacist Workspace Access Denied</h1>
           </div>
           <p className="text-sm text-[var(--foreground-muted)]">
-            You need an active organization role with prescription review or alert review permissions to access the Pharmacist Command Center.
+            You need an active organization role with prescription review, verification, reconciliation, or alert review permissions to access the Pharmacist Command Center.
           </p>
           <Button asChild size="sm">
             <Link href="/portal">Go to Patient Portal</Link>
@@ -132,29 +136,33 @@ export default function PharmacyWorkspacePage() {
 
   const refreshAll = () => {
     void summaryQ.refetch();
-    void queueQ.refetch();
-    void unresolvedQ.refetch();
-    void workqueueQ.refetch();
-    void patientsQ.refetch();
+    if (canViewRxQueue) void queueQ.refetch();
+    if (canViewIdentities) void unresolvedQ.refetch();
+    if (canViewAlerts) void workqueueQ.refetch();
+    if (canViewPatients) void patientsQ.refetch();
   };
 
   const counts = summaryQ.data?.counts;
   const worker = summaryQ.data?.worker_status;
-  const activity = summaryQ.data?.recent_review_activity ?? [];
+  const activity = summaryQ.data?.recent_review_activity;
   const queueItems = queueQ.data?.items ?? [];
-  const queueTotal = queueQ.data?.total ?? 0;
+  const queueTotal = queueQ.data?.total;
   const alerts = workqueueQ.data?.items ?? [];
-  const unresolved = unresolvedQ.data ?? [];
+  const unresolvedItems = unresolvedQ.data?.items ?? [];
+  const unresolvedTotal = unresolvedQ.data?.total;
   const patients = patientsQ.data ?? [];
 
+  const formatMetric = (val: number | null | undefined) =>
+    summaryQ.error || summaryQ.isLoading || val == null ? "—" : String(val);
+
   const kpiCards = [
-    { label: "Pending Rx Reviews", value: counts?.pending_reviews ?? 0, icon: FileSearch },
-    { label: "Queued / Processing", value: counts?.processing_jobs ?? 0, icon: Clock },
-    { label: "Failed OCR Jobs", value: counts?.failed_jobs ?? 0, icon: AlertTriangle },
-    { label: "Unresolved Med Identities", value: counts?.unresolved_identities ?? 0, icon: Pill },
-    { label: "Active Safety Alerts", value: counts?.active_safety_alerts ?? 0, icon: ShieldAlert },
-    { label: "Completed Rx Reviews", value: counts?.completed_reviews ?? 0, icon: CheckCircle2 },
-  ];
+    { label: "Pending Rx Reviews", value: counts?.pending_reviews, icon: FileSearch, visible: canViewRxQueue },
+    { label: "Queued / Processing", value: counts?.processing_jobs, icon: Clock, visible: canViewRxQueue },
+    { label: "Pending Reconciliations", value: counts?.pending_reconciliations, icon: CheckCircle2, visible: canViewRxQueue },
+    { label: "Failed OCR Jobs", value: counts?.failed_jobs, icon: AlertTriangle, visible: canViewRxQueue },
+    { label: "Unresolved Med Identities", value: counts?.unresolved_identities, icon: Pill, visible: canViewIdentities },
+    { label: "Active Safety Alerts", value: counts?.active_safety_alerts, icon: ShieldAlert, visible: canViewAlerts },
+  ].filter((c) => c.visible);
 
   return (
     <main className="mx-auto max-w-7xl space-y-6 p-6">
@@ -191,30 +199,38 @@ export default function PharmacyWorkspacePage() {
         </div>
 
         <div className="flex flex-wrap gap-2 border-t border-[var(--border)] pt-3">
-          <Button asChild size="sm">
-            <Link href="/medications">
-              <Pill className="h-3.5 w-3.5" />
-              Catalogue &amp; Identity Resolver
-            </Link>
-          </Button>
-          <Button asChild size="sm" variant="secondary">
-            <Link href="/workqueue">
-              <CheckSquare className="h-3.5 w-3.5" />
-              Alert Review Queue ({counts?.active_safety_alerts ?? alerts.length})
-            </Link>
-          </Button>
-          <Button asChild size="sm" variant="secondary">
-            <Link href="/patients">
-              <Users className="h-3.5 w-3.5" />
-              Authorized Patients ({patients.length})
-            </Link>
-          </Button>
-          <Button asChild size="sm" variant="secondary">
-            <Link href="/safety">
-              <ShieldAlert className="h-3.5 w-3.5" />
-              Safety Intelligence
-            </Link>
-          </Button>
+          {canViewPatients && (
+            <Button asChild size="sm">
+              <Link href="/medications">
+                <Pill className="h-3.5 w-3.5" />
+                Catalogue &amp; Identity Resolver
+              </Link>
+            </Button>
+          )}
+          {canViewAlerts && (
+            <Button asChild size="sm" variant="secondary">
+              <Link href="/workqueue">
+                <CheckSquare className="h-3.5 w-3.5" />
+                Alert Review Queue ({formatMetric(counts?.active_safety_alerts)})
+              </Link>
+            </Button>
+          )}
+          {canViewPatients && (
+            <Button asChild size="sm" variant="secondary">
+              <Link href="/patients">
+                <Users className="h-3.5 w-3.5" />
+                Authorized Patients ({formatMetric(counts?.authorized_patients_total)})
+              </Link>
+            </Button>
+          )}
+          {canViewPatients && (
+            <Button asChild size="sm" variant="secondary">
+              <Link href="/safety">
+                <ShieldAlert className="h-3.5 w-3.5" />
+                Safety Intelligence
+              </Link>
+            </Button>
+          )}
           {canViewAudit && (
             <Button asChild size="sm" variant="secondary">
               <Link href="/settings">
@@ -231,7 +247,7 @@ export default function PharmacyWorkspacePage() {
         <ErrorPanel error={summaryQ.error} onRetry={() => summaryQ.refetch()} />
       ) : summaryQ.isLoading ? (
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-6">
-          {Array.from({ length: 6 }).map((_, i) => (
+          {Array.from({ length: Math.max(1, kpiCards.length) }).map((_, i) => (
             <Skeleton key={i} className="h-24 w-full" />
           ))}
         </div>
@@ -248,7 +264,9 @@ export default function PharmacyWorkspacePage() {
                   <span>{kpi.label}</span>
                   <Icon className="h-4 w-4 text-[var(--primary)]" />
                 </div>
-                <div className="mt-2 text-2xl font-semibold tabular-nums">{kpi.value}</div>
+                <div className="mt-2 text-2xl font-semibold tabular-nums">
+                  {formatMetric(kpi.value)}
+                </div>
               </div>
             );
           })}
@@ -256,270 +274,318 @@ export default function PharmacyWorkspacePage() {
       )}
 
       {/* B. Prescription Work Queue */}
-      <section className="rounded-xl border border-[var(--border)] bg-[var(--surface)] p-5 space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h2 className="text-base font-semibold">Prescription Verification Queue ({queueTotal})</h2>
-            <p className="text-xs text-[var(--foreground-muted)]">
-              Filter by processing state or search by patient, filename, prescriber, or facility.
-            </p>
+      {canViewRxQueue && (
+        <section className="rounded-xl border border-[var(--border)] bg-[var(--surface)] p-5 space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 className="text-base font-semibold">
+                Prescription Verification Queue ({queueQ.error || queueQ.isLoading ? "—" : queueTotal})
+              </h2>
+              <p className="text-xs text-[var(--foreground-muted)]">
+                Filter by processing state or search by patient, filename, prescriber, or facility.
+              </p>
+            </div>
+            <div className="relative w-full sm:w-72">
+              <Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-[var(--foreground-subtle)]" />
+              <Input
+                aria-label="Search prescription queue"
+                value={searchInput}
+                onChange={(e) => {
+                  setSearchInput(e.target.value);
+                  setOffset(0);
+                }}
+                placeholder="Search patient, file, prescriber…"
+                className="pl-9"
+              />
+            </div>
           </div>
-          <div className="relative w-full sm:w-72">
-            <Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-[var(--foreground-subtle)]" />
-            <Input
-              aria-label="Search prescription queue"
-              value={searchInput}
-              onChange={(e) => {
-                setSearchInput(e.target.value);
-                setOffset(0);
-              }}
-              placeholder="Search patient, file, prescriber…"
-              className="pl-9"
-            />
-          </div>
-        </div>
 
-        <div className="flex flex-wrap gap-1.5">
-          {STATUS_TABS.map((tab) => (
-            <button
-              key={tab.key || "all"}
-              type="button"
-              onClick={() => {
-                setStatusFilter(tab.key);
-                setOffset(0);
-              }}
-              className={`rounded-lg px-3 py-1.5 text-xs font-medium transition-colors ${
-                statusFilter === tab.key
-                  ? "bg-[var(--primary)] text-[var(--primary-foreground)]"
-                  : "bg-[var(--surface-sunken)] text-[var(--foreground-muted)] hover:text-[var(--foreground)]"
-              }`}
-            >
-              {tab.label}
-            </button>
-          ))}
-        </div>
-
-        {queueQ.error ? (
-          <ErrorPanel error={queueQ.error} onRetry={() => queueQ.refetch()} />
-        ) : queueQ.isLoading ? (
-          <div className="space-y-2">
-            <Skeleton className="h-16 w-full" />
-            <Skeleton className="h-16 w-full" />
-          </div>
-        ) : queueItems.length === 0 ? (
-          <div className="rounded-lg border border-dashed border-[var(--border)] p-8 text-center text-sm text-[var(--foreground-muted)]">
-            No prescription jobs match the current filter.
-          </div>
-        ) : (
-          <div className="space-y-2">
-            {queueItems.map((job) => (
-              <div
-                key={job.id}
-                className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-[var(--border)] p-3.5 text-sm hover:border-[var(--primary)]/50"
+          <div className="flex flex-wrap gap-1.5">
+            {STATUS_TABS.map((tab) => (
+              <button
+                key={tab.key || "all"}
+                type="button"
+                onClick={() => {
+                  setStatusFilter(tab.key);
+                  setOffset(0);
+                }}
+                className={`rounded-lg px-3 py-1.5 text-xs font-medium transition-colors ${
+                  statusFilter === tab.key
+                    ? "bg-[var(--primary)] text-[var(--primary-foreground)]"
+                    : "bg-[var(--surface-sunken)] text-[var(--foreground-muted)] hover:text-[var(--foreground)]"
+                }`}
               >
-                <div className="min-w-0 space-y-1">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="font-semibold">{job.patient_display_name}</span>
-                    <span className="text-xs text-[var(--foreground-muted)]">· {job.filename}</span>
-                    <Badge variant={statusBadgeVariant(job.status)}>{job.status.replaceAll("_", " ")}</Badge>
-                    {job.reconciliation_applied && (
-                      <Badge variant="success">Reconciled</Badge>
-                    )}
-                  </div>
-                  <div className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-[var(--foreground-muted)]">
-                    <span>Uploaded {prettyDate(job.created_at)}</span>
-                    {job.prescriber_name && <span>Prescriber: {job.prescriber_name}</span>}
-                    {job.facility_name && <span>Facility: {job.facility_name}</span>}
-                    <span>
-                      Drafts: {job.draft_count} ({job.pending_draft_count} pending, {job.unresolved_draft_count} unresolved)
-                    </span>
-                    {job.latest_reviewer_name && <span>Last reviewer: {job.latest_reviewer_name}</span>}
-                  </div>
-                </div>
-                <Button asChild size="sm" variant="secondary">
-                  <Link href={`/pharmacy/patients/${job.patient_id}/prescriptions/${job.id}/review`}>
-                    Open Review
-                    <ArrowRight className="h-3.5 w-3.5" />
-                  </Link>
-                </Button>
-              </div>
+                {tab.label}
+              </button>
             ))}
           </div>
-        )}
 
-        {queueTotal > PAGE_SIZE && (
-          <div className="flex items-center justify-between border-t border-[var(--border)] pt-3 text-xs text-[var(--foreground-muted)]">
-            <span>
-              Showing {offset + 1}–{Math.min(offset + PAGE_SIZE, queueTotal)} of {queueTotal}
-            </span>
-            <div className="flex gap-2">
-              <Button
-                type="button"
-                size="sm"
-                variant="secondary"
-                disabled={offset === 0}
-                onClick={() => setOffset(Math.max(0, offset - PAGE_SIZE))}
-              >
-                Previous
-              </Button>
-              <Button
-                type="button"
-                size="sm"
-                variant="secondary"
-                disabled={offset + PAGE_SIZE >= queueTotal}
-                onClick={() => setOffset(offset + PAGE_SIZE)}
-              >
-                Next
-              </Button>
+          {queueQ.error ? (
+            <ErrorPanel error={queueQ.error} onRetry={() => queueQ.refetch()} />
+          ) : queueQ.isLoading ? (
+            <div className="space-y-2">
+              <Skeleton className="h-16 w-full" />
+              <Skeleton className="h-16 w-full" />
             </div>
-          </div>
-        )}
-      </section>
+          ) : queueItems.length === 0 ? (
+            <div className="rounded-lg border border-dashed border-[var(--border)] p-8 text-center text-sm text-[var(--foreground-muted)]">
+              No prescription jobs match the current filter.
+            </div>
+          ) : (
+            <div className="space-y-2">
+              {queueItems.map((job) => (
+                <div
+                  key={job.id}
+                  className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-[var(--border)] p-3.5 text-sm hover:border-[var(--primary)]/50"
+                >
+                  <div className="min-w-0 space-y-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="font-semibold">{job.patient_display_name}</span>
+                      <span className="text-xs text-[var(--foreground-muted)]">· {job.filename}</span>
+                      <Badge variant={statusBadgeVariant(job.status)}>{job.status.replaceAll("_", " ")}</Badge>
+                      {job.reconciliation_applied && (
+                        <Badge variant="success">Reconciled</Badge>
+                      )}
+                    </div>
+                    <div className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-[var(--foreground-muted)]">
+                      <span>Uploaded {prettyDate(job.created_at)}</span>
+                      {job.prescriber_name && <span>Prescriber: {job.prescriber_name}</span>}
+                      {job.facility_name && <span>Facility: {job.facility_name}</span>}
+                      <span>
+                        Drafts: {job.draft_count} ({job.pending_draft_count} pending, {job.unresolved_draft_count} unresolved)
+                      </span>
+                      {job.latest_reviewer_name && <span>Last reviewer: {job.latest_reviewer_name}</span>}
+                    </div>
+                  </div>
+                  <Button asChild size="sm" variant="secondary">
+                    <Link href={`/pharmacy/patients/${job.patient_id}/prescriptions/${job.id}/review`}>
+                      Open Review
+                      <ArrowRight className="h-3.5 w-3.5" />
+                    </Link>
+                  </Button>
+                </div>
+              ))}
+            </div>
+          )}
+
+          {queueTotal != null && queueTotal > PAGE_SIZE && (
+            <div className="flex items-center justify-between border-t border-[var(--border)] pt-3 text-xs text-[var(--foreground-muted)]">
+              <span>
+                Showing {offset + 1}–{Math.min(offset + PAGE_SIZE, queueTotal)} of {queueTotal}
+              </span>
+              <div className="flex gap-2">
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="secondary"
+                  disabled={offset === 0}
+                  onClick={() => setOffset(Math.max(0, offset - PAGE_SIZE))}
+                >
+                  Previous
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="secondary"
+                  disabled={offset + PAGE_SIZE >= queueTotal}
+                  onClick={() => setOffset(offset + PAGE_SIZE)}
+                >
+                  Next
+                </Button>
+              </div>
+            </div>
+          )}
+        </section>
+      )}
 
       {/* C. Safety Review Queue & Unresolved Medication Identities */}
-      <div className="grid gap-6 lg:grid-cols-2">
-        <section className="rounded-xl border border-[var(--border)] bg-[var(--surface)] p-5 space-y-3">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2 text-sm font-semibold">
-              <ShieldAlert className="h-4 w-4 text-[var(--primary)]" />
-              Active Safety Alerts ({alerts.length})
-            </div>
-            <Link href="/workqueue" className="text-xs font-medium text-[var(--link)] hover:underline">
-              Full queue →
-            </Link>
-          </div>
-          {workqueueQ.error ? (
-            <ErrorPanel error={workqueueQ.error} onRetry={() => workqueueQ.refetch()} />
-          ) : workqueueQ.isLoading ? (
-            <Skeleton className="h-32 w-full" />
-          ) : alerts.length === 0 ? (
-            <p className="text-sm text-[var(--foreground-muted)]">No active safety alerts in review queue.</p>
-          ) : (
-            <div className="space-y-2">
-              {alerts.slice(0, 6).map((a) => (
-                <Link
-                  key={a.id}
-                  href={`/alerts/${a.id}`}
-                  className="flex items-center justify-between rounded-lg border border-[var(--border)] p-3 text-sm hover:border-[var(--primary)]/50"
-                >
-                  <div className="min-w-0 pr-2">
-                    <div className="truncate font-medium">{a.title}</div>
-                    <div className="truncate text-xs text-[var(--foreground-muted)]">
-                      {a.patient_display_name} · {a.severity} · {a.review_status}
-                    </div>
+      {(canViewAlerts || canViewIdentities) && (
+        <div className="grid gap-6 lg:grid-cols-2">
+          {canViewAlerts && (
+            <section className="rounded-xl border border-[var(--border)] bg-[var(--surface)] p-5 space-y-3">
+              <div className="flex items-center justify-between gap-2">
+                <div>
+                  <div className="flex items-center gap-2 text-sm font-semibold">
+                    <ShieldAlert className="h-4 w-4 text-[var(--primary)]" />
+                    Active Safety Alerts ({formatMetric(counts?.active_safety_alerts)})
                   </div>
-                  <ArrowRight className="h-4 w-4 shrink-0 text-[var(--foreground-muted)]" />
+                  {!workqueueQ.isLoading && !workqueueQ.error && counts?.active_safety_alerts != null && (
+                    <p className="text-[11px] text-[var(--foreground-muted)]">
+                      Showing {alerts.length} of {counts.active_safety_alerts} active alerts
+                    </p>
+                  )}
+                </div>
+                <Link href="/workqueue" className="text-xs font-medium text-[var(--link)] hover:underline">
+                  Full queue →
                 </Link>
-              ))}
-            </div>
+              </div>
+              {workqueueQ.error ? (
+                <ErrorPanel error={workqueueQ.error} onRetry={() => workqueueQ.refetch()} />
+              ) : workqueueQ.isLoading ? (
+                <Skeleton className="h-32 w-full" />
+              ) : alerts.length === 0 ? (
+                <p className="text-sm text-[var(--foreground-muted)]">No active safety alerts in review queue.</p>
+              ) : (
+                <div className="space-y-2">
+                  {alerts.map((a) => (
+                    <Link
+                      key={a.id}
+                      href={`/alerts/${a.id}`}
+                      className="flex items-center justify-between rounded-lg border border-[var(--border)] p-3 text-sm hover:border-[var(--primary)]/50"
+                    >
+                      <div className="min-w-0 pr-2">
+                        <div className="truncate font-medium">{a.title}</div>
+                        <div className="truncate text-xs text-[var(--foreground-muted)]">
+                          {a.patient_display_name} · {a.severity} · {a.review_status}
+                        </div>
+                      </div>
+                      <ArrowRight className="h-4 w-4 shrink-0 text-[var(--foreground-muted)]" />
+                    </Link>
+                  ))}
+                </div>
+              )}
+            </section>
           )}
-        </section>
 
-        <section className="rounded-xl border border-[var(--border)] bg-[var(--surface)] p-5 space-y-3">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2 text-sm font-semibold">
-              <Pill className="h-4 w-4 text-[var(--primary)]" />
-              Unresolved Medication Identities ({unresolved.length})
-            </div>
-            <Link href="/medications" className="text-xs font-medium text-[var(--link)] hover:underline">
-              Identity resolver →
-            </Link>
-          </div>
-          {unresolvedQ.error ? (
-            <ErrorPanel error={unresolvedQ.error} onRetry={() => unresolvedQ.refetch()} />
-          ) : unresolvedQ.isLoading ? (
-            <Skeleton className="h-32 w-full" />
-          ) : unresolved.length === 0 ? (
-            <p className="text-sm text-[var(--foreground-muted)]">All authorized patient medications have resolved identities.</p>
-          ) : (
-            <div className="space-y-2">
-              {unresolved.slice(0, 6).map((m) => (
-                <Link
-                  key={m.id}
-                  href={`/patients/${m.patient_id}`}
-                  className="flex items-center justify-between rounded-lg border border-[var(--border)] p-3 text-sm hover:border-[var(--primary)]/50"
-                >
-                  <div className="min-w-0 pr-2">
-                    <div className="truncate font-medium">{m.original_name}</div>
-                    <div className="truncate text-xs text-[var(--foreground-muted)]">
-                      {m.patient_display_name} · {m.resolution_status}
-                      {m.resolution_ambiguity ? " · Ambiguous" : ""} · {m.verification_status}
-                    </div>
+          {canViewIdentities && (
+            <section className="rounded-xl border border-[var(--border)] bg-[var(--surface)] p-5 space-y-3">
+              <div className="flex items-center justify-between gap-2">
+                <div>
+                  <div className="flex items-center gap-2 text-sm font-semibold">
+                    <Pill className="h-4 w-4 text-[var(--primary)]" />
+                    Actionable Medication Identities ({unresolvedQ.error || unresolvedQ.isLoading ? "—" : unresolvedTotal})
                   </div>
-                  <ArrowRight className="h-4 w-4 shrink-0 text-[var(--foreground-muted)]" />
+                  {!unresolvedQ.isLoading && !unresolvedQ.error && unresolvedTotal != null && (
+                    <p className="text-[11px] text-[var(--foreground-muted)]">
+                      Showing {unresolvedItems.length} of {unresolvedTotal} unverified/unresolved entries
+                    </p>
+                  )}
+                </div>
+                <Link href="/medications" className="text-xs font-medium text-[var(--link)] hover:underline">
+                  Identity resolver →
                 </Link>
-              ))}
-            </div>
+              </div>
+              {unresolvedQ.error ? (
+                <ErrorPanel error={unresolvedQ.error} onRetry={() => unresolvedQ.refetch()} />
+              ) : unresolvedQ.isLoading ? (
+                <Skeleton className="h-32 w-full" />
+              ) : unresolvedItems.length === 0 ? (
+                <p className="text-sm text-[var(--foreground-muted)]">
+                  No unverified or unresolved medication identities pending action.
+                </p>
+              ) : (
+                <div className="space-y-2">
+                  {unresolvedItems.map((m) => (
+                    <Link
+                      key={m.id}
+                      href={`/patients/${m.patient_id}`}
+                      className="flex items-center justify-between rounded-lg border border-[var(--border)] p-3 text-sm hover:border-[var(--primary)]/50"
+                    >
+                      <div className="min-w-0 pr-2">
+                        <div className="truncate font-medium">{m.original_name}</div>
+                        <div className="truncate text-xs text-[var(--foreground-muted)]">
+                          {m.patient_display_name} · {m.resolution_status}
+                          {m.resolution_ambiguity ? " · Ambiguous" : ""} · {m.verification_status}
+                        </div>
+                      </div>
+                      <ArrowRight className="h-4 w-4 shrink-0 text-[var(--foreground-muted)]" />
+                    </Link>
+                  ))}
+                </div>
+              )}
+            </section>
           )}
-        </section>
-      </div>
+        </div>
+      )}
 
       {/* D. Recent Review Activity & Authorized Patients */}
-      <div className="grid gap-6 lg:grid-cols-2">
-        <section className="rounded-xl border border-[var(--border)] bg-[var(--surface)] p-5 space-y-3">
-          <div className="flex items-center gap-2 text-sm font-semibold">
-            <History className="h-4 w-4 text-[var(--primary)]" />
-            Recent Prescription Review Activity ({activity.length})
-          </div>
-          {activity.length === 0 ? (
-            <p className="text-sm text-[var(--foreground-muted)]">No prescription review events recorded yet.</p>
-          ) : (
-            <div className="space-y-2">
-              {activity.slice(0, 8).map((ev) => (
-                <Link
-                  key={ev.id}
-                  href={`/pharmacy/patients/${ev.patient_id}/prescriptions/${ev.job_id}/review`}
-                  className="flex items-center justify-between rounded-lg border border-[var(--border)] p-3 text-xs hover:border-[var(--primary)]/50"
-                >
-                  <div className="min-w-0 pr-2">
-                    <div className="font-medium text-sm">
-                      {ev.patient_display_name} · {ev.event_type.replaceAll("_", " ")}
-                      {ev.field_name ? ` (${ev.field_name})` : ""}
-                    </div>
-                    <div className="text-[var(--foreground-muted)]">
-                      {ev.reviewer_name} · {prettyDate(ev.created_at)}
-                      {ev.reason ? ` · ${ev.reason}` : ""}
-                    </div>
-                  </div>
-                  <ArrowRight className="h-4 w-4 shrink-0 text-[var(--foreground-muted)]" />
-                </Link>
-              ))}
-            </div>
+      {(canViewReviewHistory || canViewPatients) && (
+        <div className="grid gap-6 lg:grid-cols-2">
+          {canViewReviewHistory && (
+            <section className="rounded-xl border border-[var(--border)] bg-[var(--surface)] p-5 space-y-3">
+              <div className="flex items-center gap-2 text-sm font-semibold">
+                <History className="h-4 w-4 text-[var(--primary)]" />
+                Recent Prescription Review Activity ({summaryQ.error || summaryQ.isLoading || !activity ? "—" : activity.length})
+              </div>
+              {summaryQ.error ? (
+                <ErrorPanel error={summaryQ.error} onRetry={() => summaryQ.refetch()} />
+              ) : summaryQ.isLoading ? (
+                <Skeleton className="h-32 w-full" />
+              ) : !activity || activity.length === 0 ? (
+                <p className="text-sm text-[var(--foreground-muted)]">No prescription review events recorded yet.</p>
+              ) : (
+                <div className="space-y-2">
+                  {activity.slice(0, 8).map((ev) => (
+                    <Link
+                      key={ev.id}
+                      href={`/pharmacy/patients/${ev.patient_id}/prescriptions/${ev.job_id}/review`}
+                      className="flex items-center justify-between rounded-lg border border-[var(--border)] p-3 text-xs hover:border-[var(--primary)]/50"
+                    >
+                      <div className="min-w-0 pr-2">
+                        <div className="font-medium text-sm">
+                          {ev.patient_display_name} · {ev.event_type.replaceAll("_", " ")}
+                          {ev.field_name ? ` (${ev.field_name})` : ""}
+                        </div>
+                        <div className="text-[var(--foreground-muted)]">
+                          {ev.reviewer_name} · {prettyDate(ev.created_at)}
+                          {ev.reason ? ` · ${ev.reason}` : ""}
+                        </div>
+                      </div>
+                      <ArrowRight className="h-4 w-4 shrink-0 text-[var(--foreground-muted)]" />
+                    </Link>
+                  ))}
+                </div>
+              )}
+            </section>
           )}
-        </section>
 
-        <section className="rounded-xl border border-[var(--border)] bg-[var(--surface)] p-5 space-y-3">
-          <div className="flex items-center gap-2 text-sm font-semibold">
-            <Users className="h-4 w-4 text-[var(--primary)]" />
-            Authorized Patients for Reconciliation ({patients.length})
-          </div>
-          {patientsQ.error ? (
-            <ErrorPanel error={patientsQ.error} onRetry={() => patientsQ.refetch()} />
-          ) : patientsQ.isLoading ? (
-            <Skeleton className="h-32 w-full" />
-          ) : patients.length === 0 ? (
-            <p className="text-sm text-[var(--foreground-muted)]">No authorized patients found.</p>
-          ) : (
-            <div className="space-y-2">
-              {patients.slice(0, 8).map((p) => (
-                <Link
-                  key={p.id}
-                  href={`/patients/${p.id}`}
-                  className="flex items-center justify-between rounded-lg border border-[var(--border)] p-3 text-sm hover:border-[var(--primary)]/50"
-                >
-                  <div>
-                    <div className="font-medium">{p.display_name}</div>
-                    <div className="text-xs text-[var(--foreground-muted)]">
-                      Open Patient 360° for medication history &amp; reconciliation
-                    </div>
+          {canViewPatients && (
+            <section className="rounded-xl border border-[var(--border)] bg-[var(--surface)] p-5 space-y-3">
+              <div className="flex items-center justify-between gap-2">
+                <div>
+                  <div className="flex items-center gap-2 text-sm font-semibold">
+                    <Users className="h-4 w-4 text-[var(--primary)]" />
+                    Authorized Patients ({formatMetric(counts?.authorized_patients_total)})
                   </div>
-                  <ArrowRight className="h-4 w-4 text-[var(--foreground-muted)]" />
+                  {!patientsQ.isLoading && !patientsQ.error && counts?.authorized_patients_total != null && (
+                    <p className="text-[11px] text-[var(--foreground-muted)]">
+                      Showing {Math.min(patients.length, 8)} of {counts.authorized_patients_total} authorized patients
+                    </p>
+                  )}
+                </div>
+                <Link href="/patients" className="text-xs font-medium text-[var(--link)] hover:underline">
+                  All patients →
                 </Link>
-              ))}
-            </div>
+              </div>
+              {patientsQ.error ? (
+                <ErrorPanel error={patientsQ.error} onRetry={() => patientsQ.refetch()} />
+              ) : patientsQ.isLoading ? (
+                <Skeleton className="h-32 w-full" />
+              ) : patients.length === 0 ? (
+                <p className="text-sm text-[var(--foreground-muted)]">No authorized patients found.</p>
+              ) : (
+                <div className="space-y-2">
+                  {patients.slice(0, 8).map((p) => (
+                    <Link
+                      key={p.id}
+                      href={`/patients/${p.id}`}
+                      className="flex items-center justify-between rounded-lg border border-[var(--border)] p-3 text-sm hover:border-[var(--primary)]/50"
+                    >
+                      <div>
+                        <div className="font-medium">{p.display_name}</div>
+                        <div className="text-xs text-[var(--foreground-muted)]">
+                          Open Patient 360° for medication history &amp; reconciliation
+                        </div>
+                      </div>
+                      <ArrowRight className="h-4 w-4 text-[var(--foreground-muted)]" />
+                    </Link>
+                  ))}
+                </div>
+              )}
+            </section>
           )}
-        </section>
-      </div>
+        </div>
+      )}
     </main>
   );
 }

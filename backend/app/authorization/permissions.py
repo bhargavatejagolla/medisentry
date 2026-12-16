@@ -129,3 +129,39 @@ def require_permission(permission_key: str) -> Callable[..., AuthorizationContex
 
     dependency.__name__ = f"require_{permission_key.replace('.', '_')}"
     return dependency
+
+
+def require_any_permission(*permission_keys: str) -> Callable[..., AuthorizationContext]:
+    if not permission_keys:
+        raise ValueError("At least one permission key is required")
+
+    def dependency(
+        user: AuthenticatedUser = Depends(get_current_user),
+        db: Session = Depends(get_db),
+        organization_id: UUID | None = Header(default=None, alias="X-Organization-ID"),
+    ) -> AuthorizationContext:
+        if organization_id is None:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="X-Organization-ID header is required",
+            )
+        if db.bind is not None and db.bind.dialect.name == "postgresql":
+            db.execute(
+                text(
+                    "SELECT set_config('app.user_id', :user_id, true), "
+                    "set_config('app.organization_id', :organization_id, true), "
+                    "set_config('app.permission', :permission, true)"
+                ),
+                {
+                    "user_id": str(user.id),
+                    "organization_id": str(organization_id),
+                    "permission": permission_keys[0],
+                },
+            )
+        context = load_authorization_context(db, user.id, organization_id)
+        if not any(key in context.permissions for key in permission_keys):
+            raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Insufficient permission")
+        return context
+
+    dependency.__name__ = "require_any_" + "_".join(k.replace(".", "_") for k in permission_keys)
+    return dependency

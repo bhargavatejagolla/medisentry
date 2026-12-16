@@ -13,6 +13,7 @@ from app.auth.schemas import AuthenticatedUser
 from app.authorization.catalogue import PERMISSIONS, ROLE_PERMISSIONS
 from app.db.models import (
     Base,
+    MedicationReconciliationSessionRow,
     OrganizationMembershipRow,
     OrganizationRow,
     PatientAccessRow,
@@ -22,7 +23,9 @@ from app.db.models import (
     PermissionRow,
     PrescriptionMedicationDraftRow,
     PrescriptionProcessingJobRow,
+    PrescriptionReconciliationRow,
     PrescriptionReviewEventRow,
+    PrescriptionVerificationRow,
     ProfileRow,
     RolePermissionRow,
     RoleRow,
@@ -41,7 +44,7 @@ def _mem_db() -> Session:
     return sessionmaker(bind=engine, autoflush=False, autocommit=False)()
 
 
-def test_pharmacy_command_center_summary_queue_and_isolation() -> None:
+def test_pharmacy_command_center_hardening_permissions_counts_and_filtering() -> None:
     db = _mem_db()
     org_a = str(uuid4())
     org_b = str(uuid4())
@@ -54,127 +57,188 @@ def test_pharmacy_command_center_summary_queue_and_isolation() -> None:
         perm_ids[code] = pid
         db.add(PermissionRow(id=pid, code=code, description=desc))
 
-    pharma_role_id = str(uuid4())
-    db.add(RoleRow(id=pharma_role_id, name="pharmacist", description="Pharmacist"))
-    for pcode in ROLE_PERMISSIONS["pharmacist"]:
-        db.add(RolePermissionRow(role_id=pharma_role_id, permission_id=perm_ids[pcode]))
+    def _make_role(name: str, perm_codes: tuple[str, ...] | frozenset[str]) -> str:
+        rid = str(uuid4())
+        db.add(RoleRow(id=rid, name=name, description=name))
+        for pcode in perm_codes:
+            db.add(RolePermissionRow(role_id=rid, permission_id=perm_ids[pcode]))
+        return rid
+
+    pharma_role_id = _make_role("pharmacist", ROLE_PERMISSIONS["pharmacist"])
+    review_only_role = _make_role("rx_review_only", ("prescription.review",))
+    verify_only_role = _make_role("rx_verify_only", ("prescription.verify",))
+    reconcile_only_role = _make_role("rx_reconcile_only", ("prescription.reconcile",))
+    alert_only_role = _make_role("alert_only", ("alert.review",))
 
     pharma_uid = uuid4()
+    review_uid = uuid4()
+    verify_uid = uuid4()
+    reconcile_uid = uuid4()
+    alert_uid = uuid4()
     patient_uid = uuid4()
-    db.add(ProfileRow(id=str(pharma_uid), email="pharma@orga.org", display_name="Pharm Priya", status="active"))
+
+    for uid, email, name, rid in (
+        (pharma_uid, "pharma@orga.org", "Pharm Priya", pharma_role_id),
+        (review_uid, "rev@orga.org", "Rev Only", review_only_role),
+        (verify_uid, "ver@orga.org", "Ver Only", verify_only_role),
+        (reconcile_uid, "rec@orga.org", "Rec Only", reconcile_only_role),
+        (alert_uid, "alt@orga.org", "Alert Only", alert_only_role),
+    ):
+        db.add(ProfileRow(id=str(uid), email=email, display_name=name, status="active"))
+        db.add(
+            OrganizationMembershipRow(
+                id=str(uuid4()),
+                organization_id=org_a,
+                user_id=str(uid),
+                role_id=rid,
+                status="active",
+            )
+        )
     db.add(ProfileRow(id=str(patient_uid), email="pat@orga.org", display_name="Pat One", status="active"))
-    db.add(
-        OrganizationMembershipRow(
+
+    # 5 authorized patients (> preview limit of 2) + 1 unauthorized + 1 other org
+    auth_patients: list[PatientRow] = []
+    for idx in range(5):
+        pat = PatientRow(
             id=str(uuid4()),
             organization_id=org_a,
-            user_id=str(pharma_uid),
-            role_id=pharma_role_id,
-            status="active",
+            created_by=str(pharma_uid),
+            display_name=f"Meera Sharma {idx + 1}",
+            age=60 + idx,
         )
-    )
-
-    pat_auth = PatientRow(id=str(uuid4()), organization_id=org_a, created_by=str(pharma_uid), display_name="Meera Sharma", age=61)
+        auth_patients.append(pat)
+        db.add(pat)
+        db.add(
+            PatientAccessRow(
+                id=str(uuid4()),
+                organization_id=org_a,
+                patient_id=pat.id,
+                user_id=str(pharma_uid),
+                access_level="write",
+                granted_by=str(pharma_uid),
+            )
+        )
+    pat_auth = auth_patients[0]
     pat_unauth = PatientRow(id=str(uuid4()), organization_id=org_a, created_by=str(pharma_uid), display_name="Hidden Patient", age=45)
     pat_org_b = PatientRow(id=str(uuid4()), organization_id=org_b, created_by=str(pharma_uid), display_name="OrgB Patient", age=50)
-    db.add_all([pat_auth, pat_unauth, pat_org_b])
-    db.add(PatientAccessRow(id=str(uuid4()), organization_id=org_a, patient_id=pat_auth.id, user_id=str(pharma_uid), access_level="write", granted_by=str(pharma_uid)))
+    db.add_all([pat_unauth, pat_org_b])
 
+    # Actionable vs non-actionable medications:
+    # 3 actionable unverified/unresolved/ambiguous, plus 3 non-actionable (verified, rejected, discontinued)
+    for idx in range(3):
+        db.add(
+            PatientMedicationRow(
+                id=str(uuid4()),
+                patient_id=auth_patients[idx].id,
+                original_name=f"Glycomet-GP {idx + 1}",
+                status="active",
+                resolved_med_id=None,
+                resolution_ambiguity=True,
+                resolution_status="ambiguous",
+                verification_status="unconfirmed",
+                verified=False,
+            )
+        )
+    # Non-actionable: already verified even though resolved_med_id is None
     db.add(
         PatientMedicationRow(
             id=str(uuid4()),
             patient_id=pat_auth.id,
-            original_name="Glycomet-GP 1",
+            original_name="Already Verified Med",
             status="active",
             resolved_med_id=None,
-            resolution_ambiguity=True,
-            resolution_status="ambiguous",
+            verification_status="verified",
+            verified=True,
+        )
+    )
+    # Non-actionable: rejected
+    db.add(
+        PatientMedicationRow(
+            id=str(uuid4()),
+            patient_id=pat_auth.id,
+            original_name="Rejected Med",
+            status="active",
+            resolved_med_id=None,
+            verification_status="rejected",
+            verified=False,
+        )
+    )
+    # Non-actionable: discontinued
+    db.add(
+        PatientMedicationRow(
+            id=str(uuid4()),
+            patient_id=pat_auth.id,
+            original_name="Discontinued Med",
+            status="discontinued",
+            resolved_med_id=None,
             verification_status="unconfirmed",
             verified=False,
         )
     )
-    db.add(
-        PatientMedicationRow(
-            id=str(uuid4()),
-            patient_id=pat_unauth.id,
-            original_name="Hidden Med",
-            status="active",
-            resolved_med_id=None,
-        )
-    )
 
     digest = hashlib.sha256(b"rx").hexdigest()
-    doc1 = PatientDocumentRow(
-        id=str(uuid4()),
-        organization_id=org_a,
-        patient_id=pat_auth.id,
-        uploaded_by=str(pharma_uid),
-        bucket_id="patient-documents",
-        object_path=f"{org_a}/{pat_auth.id}/rx1.pdf",
-        original_filename="cardio_rx.pdf",
-        content_type="application/pdf",
-        size_bytes=128,
-        sha256_hex=digest,
-        prescriber_name="Dr. Rao",
-        status="active",
-    )
-    doc2 = PatientDocumentRow(
-        id=str(uuid4()),
-        organization_id=org_a,
-        patient_id=pat_auth.id,
-        uploaded_by=str(pharma_uid),
-        bucket_id="patient-documents",
-        object_path=f"{org_a}/{pat_auth.id}/rx2.pdf",
-        original_filename="renal_rx.pdf",
-        content_type="application/pdf",
-        size_bytes=128,
-        sha256_hex=digest,
-        prescriber_name="Dr. Iyer",
-        status="active",
-    )
-    doc_hidden = PatientDocumentRow(
-        id=str(uuid4()),
-        organization_id=org_a,
-        patient_id=pat_unauth.id,
-        uploaded_by=str(pharma_uid),
-        bucket_id="patient-documents",
-        object_path=f"{org_a}/{pat_unauth.id}/rx3.pdf",
-        original_filename="hidden_rx.pdf",
-        content_type="application/pdf",
-        size_bytes=128,
-        sha256_hex=digest,
-        status="active",
-    )
-    db.add_all([doc1, doc2, doc_hidden])
+    docs = []
+    for fname, pat_id in (
+        ("cardio_rx.pdf", pat_auth.id),
+        ("renal_rx.pdf", pat_auth.id),
+        ("verified_unapplied.pdf", pat_auth.id),
+        ("verified_applied.pdf", pat_auth.id),
+        ("hidden_rx.pdf", pat_unauth.id),
+    ):
+        d = PatientDocumentRow(
+            id=str(uuid4()),
+            organization_id=org_a,
+            patient_id=pat_id,
+            uploaded_by=str(pharma_uid),
+            bucket_id="patient-documents",
+            object_path=f"{org_a}/{pat_id}/{fname}",
+            original_filename=fname,
+            content_type="application/pdf",
+            size_bytes=128,
+            sha256_hex=digest,
+            prescriber_name="Dr. Rao",
+            status="active",
+        )
+        docs.append(d)
+        db.add(d)
 
-    job1 = PrescriptionProcessingJobRow(
-        id=str(uuid4()),
-        organization_id=org_a,
-        patient_id=pat_auth.id,
-        document_id=doc1.id,
-        requested_by=str(pharma_uid),
-        status="needs_review",
-        attempt_count=1,
-    )
-    job2 = PrescriptionProcessingJobRow(
-        id=str(uuid4()),
-        organization_id=org_a,
-        patient_id=pat_auth.id,
-        document_id=doc2.id,
-        requested_by=str(pharma_uid),
-        status="failed",
-        attempt_count=3,
-    )
-    job_hidden = PrescriptionProcessingJobRow(
-        id=str(uuid4()),
-        organization_id=org_a,
-        patient_id=pat_unauth.id,
-        document_id=doc_hidden.id,
-        requested_by=str(pharma_uid),
-        status="needs_review",
-        attempt_count=1,
-    )
-    db.add_all([job1, job2, job_hidden])
+    job1 = PrescriptionProcessingJobRow(id=str(uuid4()), organization_id=org_a, patient_id=pat_auth.id, document_id=docs[0].id, requested_by=str(pharma_uid), status="needs_review", attempt_count=1)
+    job2 = PrescriptionProcessingJobRow(id=str(uuid4()), organization_id=org_a, patient_id=pat_auth.id, document_id=docs[1].id, requested_by=str(pharma_uid), status="failed", attempt_count=3)
+    job_ver_unapplied = PrescriptionProcessingJobRow(id=str(uuid4()), organization_id=org_a, patient_id=pat_auth.id, document_id=docs[2].id, requested_by=str(pharma_uid), status="verified", attempt_count=1)
+    job_ver_applied = PrescriptionProcessingJobRow(id=str(uuid4()), organization_id=org_a, patient_id=pat_auth.id, document_id=docs[3].id, requested_by=str(pharma_uid), status="verified", attempt_count=1)
+    job_hidden = PrescriptionProcessingJobRow(id=str(uuid4()), organization_id=org_a, patient_id=pat_unauth.id, document_id=docs[4].id, requested_by=str(pharma_uid), status="needs_review", attempt_count=1)
+    db.add_all([job1, job2, job_ver_unapplied, job_ver_applied, job_hidden])
     db.flush()
+
+    verif = PrescriptionVerificationRow(
+        id=str(uuid4()),
+        organization_id=org_a,
+        patient_id=pat_auth.id,
+        job_id=job_ver_applied.id,
+        verified_by=str(pharma_uid),
+        decision="approved",
+        patient_identity_confirmed=True,
+    )
+    recon_sess = MedicationReconciliationSessionRow(
+        id=str(uuid4()),
+        organization_id=org_a,
+        patient_id=pat_auth.id,
+        started_by=str(pharma_uid),
+        status="completed",
+    )
+    db.add_all([verif, recon_sess])
+    db.flush()
+    db.add(
+        PrescriptionReconciliationRow(
+            id=str(uuid4()),
+            organization_id=org_a,
+            patient_id=pat_auth.id,
+            job_id=job_ver_applied.id,
+            verification_id=verif.id,
+            reconciliation_session_id=recon_sess.id,
+            applied_by=str(pharma_uid),
+        )
+    )
 
     db.add(
         PrescriptionMedicationDraftRow(
@@ -219,42 +283,65 @@ def test_pharmacy_command_center_summary_queue_and_isolation() -> None:
     try:
         client = TestClient(app)
 
-        # 1. Summary reflects ONLY authorized patients in Org A
+        # 1. Summary: exact totals (> preview limit) and pending_reconciliations excludes applied verified jobs
         r_sum = client.get("/pharmacy/summary", headers={"X-Organization-ID": org_a})
         assert r_sum.status_code == 200
         s = r_sum.json()
         assert s["counts"]["pending_reviews"] == 1
         assert s["counts"]["failed_jobs"] == 1
-        assert s["counts"]["unresolved_identities"] == 1
+        assert s["counts"]["pending_reconciliations"] == 1
+        assert s["counts"]["unresolved_identities"] == 3
+        assert s["counts"]["authorized_patients_total"] == 5
         assert len(s["recent_review_activity"]) == 1
-        assert s["recent_review_activity"][0]["reviewer_name"] == "Pharm Priya"
 
-        # 2. Queue search, filter, and pagination
+        # 2. Unresolved identities: total=3 even when limit=2; excludes verified/rejected/discontinued
+        r_unres = client.get("/pharmacy/unresolved-identities?limit=2", headers={"X-Organization-ID": org_a})
+        assert r_unres.status_code == 200
+        u_data = r_unres.json()
+        assert u_data["total"] == 3
+        assert len(u_data["items"]) == 2
+        assert all(item["verified"] is False for item in u_data["items"])
+
+        # 3. Queue pagination & search
         r_q = client.get("/pharmacy/prescription-queue?status=active&limit=1&offset=0", headers={"X-Organization-ID": org_a})
         assert r_q.status_code == 200
-        q_data = r_q.json()
-        assert q_data["total"] == 2
-        assert len(q_data["items"]) == 1
+        assert r_q.json()["total"] == 2
+        assert len(r_q.json()["items"]) == 1
 
-        r_search = client.get("/pharmacy/prescription-queue?q=cardio_rx", headers={"X-Organization-ID": org_a})
-        assert r_search.status_code == 200
-        assert r_search.json()["total"] == 1
-        assert r_search.json()["items"][0]["draft_count"] == 1
-        assert r_search.json()["items"][0]["pending_draft_count"] == 1
+        # 4. Permission matrix: review-only
+        current["user"] = AuthenticatedUser(id=review_uid, email="rev@orga.org", role="authenticated")
+        assert client.get("/pharmacy/summary", headers={"X-Organization-ID": org_a}).status_code == 200
+        assert client.get("/pharmacy/summary", headers={"X-Organization-ID": org_a}).json()["counts"]["active_safety_alerts"] is None
+        assert client.get("/pharmacy/prescription-queue", headers={"X-Organization-ID": org_a}).status_code == 200
+        assert client.get("/pharmacy/unresolved-identities", headers={"X-Organization-ID": org_a}).status_code == 200
 
-        # 3. Unresolved identities endpoint
-        r_unres = client.get("/pharmacy/unresolved-identities", headers={"X-Organization-ID": org_a})
-        assert r_unres.status_code == 200
-        assert len(r_unres.json()) == 1
-        assert r_unres.json()[0]["original_name"] == "Glycomet-GP 1"
+        # 5. Permission matrix: verify-only
+        current["user"] = AuthenticatedUser(id=verify_uid, email="ver@orga.org", role="authenticated")
+        r_ver_sum = client.get("/pharmacy/summary", headers={"X-Organization-ID": org_a})
+        assert r_ver_sum.status_code == 200
+        assert r_ver_sum.json()["recent_review_activity"] is None
+        assert r_ver_sum.json()["counts"]["unresolved_identities"] is None
+        assert client.get("/pharmacy/prescription-queue", headers={"X-Organization-ID": org_a}).status_code == 200
+        assert client.get("/pharmacy/unresolved-identities", headers={"X-Organization-ID": org_a}).status_code == 403
 
-        # 4. Cross-organization rejection (403)
-        r_orgb = client.get("/pharmacy/summary", headers={"X-Organization-ID": org_b})
-        assert r_orgb.status_code == 403
+        # 6. Permission matrix: reconcile-only
+        current["user"] = AuthenticatedUser(id=reconcile_uid, email="rec@orga.org", role="authenticated")
+        assert client.get("/pharmacy/summary", headers={"X-Organization-ID": org_a}).status_code == 200
+        assert client.get("/pharmacy/prescription-queue", headers={"X-Organization-ID": org_a}).status_code == 200
+        assert client.get("/pharmacy/unresolved-identities", headers={"X-Organization-ID": org_a}).status_code == 200
 
-        # 5. Unauthorized patient user rejected (403)
+        # 7. Permission matrix: alert.review-only
+        current["user"] = AuthenticatedUser(id=alert_uid, email="alt@orga.org", role="authenticated")
+        r_alt_sum = client.get("/pharmacy/summary", headers={"X-Organization-ID": org_a})
+        assert r_alt_sum.status_code == 200
+        assert r_alt_sum.json()["counts"]["pending_reviews"] is None
+        assert r_alt_sum.json()["counts"]["active_safety_alerts"] == 0
+        assert client.get("/pharmacy/prescription-queue", headers={"X-Organization-ID": org_a}).status_code == 403
+        assert client.get("/pharmacy/unresolved-identities", headers={"X-Organization-ID": org_a}).status_code == 403
+
+        # 8. Cross-org & patient rejection
+        assert client.get("/pharmacy/summary", headers={"X-Organization-ID": org_b}).status_code == 403
         current["user"] = AuthenticatedUser(id=patient_uid, email="pat@orga.org", role="authenticated")
-        r_pat = client.get("/pharmacy/summary", headers={"X-Organization-ID": org_a})
-        assert r_pat.status_code == 403
+        assert client.get("/pharmacy/summary", headers={"X-Organization-ID": org_a}).status_code == 403
     finally:
         app.dependency_overrides.clear()

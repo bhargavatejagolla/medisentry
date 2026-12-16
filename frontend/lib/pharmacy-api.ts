@@ -4,36 +4,41 @@ import { OrganizationPrescriptionJobSchema } from "./prescription-review-schemas
 
 export const PharmacySummarySchema = z.object({
   counts: z.object({
-    pending_reviews: z.number(),
-    processing_jobs: z.number(),
-    failed_jobs: z.number(),
-    completed_reviews: z.number(),
-    pending_reconciliations: z.number(),
-    unresolved_identities: z.number(),
-    active_safety_alerts: z.number(),
-    assigned_alerts_to_me: z.number(),
+    pending_reviews: z.number().nullable(),
+    processing_jobs: z.number().nullable(),
+    failed_jobs: z.number().nullable(),
+    completed_reviews: z.number().nullable(),
+    pending_reconciliations: z.number().nullable(),
+    unresolved_identities: z.number().nullable(),
+    active_safety_alerts: z.number().nullable(),
+    assigned_alerts_to_me: z.number().nullable(),
+    authorized_patients_total: z.number().nullable(),
   }),
-  recent_review_activity: z.array(
-    z.object({
-      id: z.string(),
-      job_id: z.string(),
-      patient_id: z.string(),
-      patient_display_name: z.string(),
-      event_type: z.string(),
-      field_name: z.string().nullable().optional(),
-      reviewer_id: z.string(),
-      reviewer_name: z.string(),
-      reason: z.string().nullable().optional(),
-      created_at: z.string().nullable().optional(),
+  recent_review_activity: z
+    .array(
+      z.object({
+        id: z.string(),
+        job_id: z.string(),
+        patient_id: z.string(),
+        patient_display_name: z.string(),
+        event_type: z.string(),
+        field_name: z.string().nullable().optional(),
+        reviewer_id: z.string(),
+        reviewer_name: z.string(),
+        reason: z.string().nullable().optional(),
+        created_at: z.string().nullable().optional(),
+      })
+    )
+    .nullable(),
+  worker_status: z
+    .object({
+      enabled: z.boolean().optional(),
+      running: z.boolean().optional(),
+      last_cycle_at: z.string().nullable().optional(),
+      last_error_code: z.string().nullable().optional(),
+      processed_jobs: z.number().optional(),
     })
-  ),
-  worker_status: z.object({
-    enabled: z.boolean().optional(),
-    running: z.boolean().optional(),
-    last_cycle_at: z.string().nullable().optional(),
-    last_error_code: z.string().nullable().optional(),
-    processed_jobs: z.number().optional(),
-  }),
+    .nullable(),
 });
 
 export const PharmacyQueueItemSchema = OrganizationPrescriptionJobSchema.extend({
@@ -62,13 +67,21 @@ export const UnresolvedIdentityItemSchema = z.object({
   resolution_status: z.string(),
   resolution_ambiguity: z.boolean(),
   verification_status: z.string(),
+  verified: z.boolean(),
   source: z.string(),
+});
+
+export const UnresolvedIdentityResponseSchema = z.object({
+  total: z.number(),
+  limit: z.number(),
+  items: z.array(UnresolvedIdentityItemSchema),
 });
 
 export type PharmacySummary = z.infer<typeof PharmacySummarySchema>;
 export type PharmacyQueueResponse = z.infer<typeof PharmacyQueueResponseSchema>;
 export type PharmacyQueueItem = z.infer<typeof PharmacyQueueItemSchema>;
 export type UnresolvedIdentityItem = z.infer<typeof UnresolvedIdentityItemSchema>;
+export type UnresolvedIdentityResponse = z.infer<typeof UnresolvedIdentityResponseSchema>;
 
 export const pharmacyApi = {
   getSummary: () => apiRequest("/pharmacy/summary", PharmacySummarySchema),
@@ -87,9 +100,9 @@ export const pharmacyApi = {
     return apiRequest(`/pharmacy/prescription-queue?${qs.toString()}`, PharmacyQueueResponseSchema);
   },
 
-  getUnresolvedIdentities: (limit = 15) =>
+  getUnresolvedIdentities: (limit = 12) =>
     apiRequest(
       `/pharmacy/unresolved-identities?limit=${limit}`,
-      z.array(UnresolvedIdentityItemSchema)
+      UnresolvedIdentityResponseSchema
     ),
 };
