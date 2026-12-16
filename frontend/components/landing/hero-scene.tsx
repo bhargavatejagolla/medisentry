@@ -189,7 +189,7 @@ export function HeroScene({ scrollProgress }: { scrollProgress: number }) {
     window.addEventListener("resize", onResize);
 
     let rafId = 0;
-    const clock = new THREE.Clock();
+    const startMs = performance.now();
 
     const animate = () => {
       if (document.hidden) {
@@ -197,7 +197,7 @@ export function HeroScene({ scrollProgress }: { scrollProgress: number }) {
         return;
       }
 
-      const t = reducedMotion ? 0 : clock.getElapsedTime();
+      const t = reducedMotion ? 0 : (performance.now() - startMs) * 0.001;
       const converge = Math.min(1, Math.max(0, scrollRef.current * 2.5));
 
       root.rotation.y = t * 0.14;

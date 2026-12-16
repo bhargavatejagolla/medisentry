@@ -78,14 +78,14 @@ export function BrandRevealScene() {
     window.addEventListener("resize", onResize);
 
     let rafId = 0;
-    const clock = new THREE.Clock();
+    const startMs = performance.now();
 
     const animate = () => {
       if (document.hidden) {
         rafId = requestAnimationFrame(animate);
         return;
       }
-      const t = reducedMotion ? 0 : clock.getElapsedTime();
+      const t = reducedMotion ? 0 : (performance.now() - startMs) * 0.001;
       group.rotation.y = t * 0.12;
       group.rotation.x = Math.sin(t * 0.2) * 0.08;
       ring.rotation.z = t * 0.25;
