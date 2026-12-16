@@ -6,16 +6,23 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { motion } from "framer-motion";
 import {
+  Activity,
+  AlertTriangle,
   ArrowLeft,
   ArrowRight,
   CheckCircle2,
+  Database,
   Eye,
   EyeOff,
+  FileCheck2,
+  Layers,
   Loader2,
   Lock,
   Mail,
+  Pill,
   Shield,
   ShieldCheck,
+  UserPlus,
   UserRound,
 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
@@ -156,86 +163,123 @@ export function LoginForm({ portal }: { portal?: string }) {
   return (
     <main className="relative flex min-h-screen items-center justify-center overflow-x-clip bg-[#06131C] px-4 py-8 text-[#E8F4F5] sm:px-6 lg:px-10">
       <ParticleBackground />
+      <div
+        aria-hidden="true"
+        className="pointer-events-none fixed -left-40 -top-40 h-[520px] w-[520px] rounded-full bg-[#22C7C0]/14 blur-[150px]"
+      />
+      <div
+        aria-hidden="true"
+        className="pointer-events-none fixed -bottom-40 right-[-120px] h-[520px] w-[520px] rounded-full bg-[#A99BFF]/12 blur-[150px]"
+      />
 
-      <div className="relative z-10 grid w-full max-w-6xl items-center gap-8 lg:grid-cols-[1.04fr_0.96fr]">
-        {/* Left: Clinical Identity Verification Chamber */}
+      <div className="relative z-10 grid w-full max-w-6xl items-center gap-10 lg:grid-cols-[1.08fr_0.92fr]">
+        {/* Left: Seamless Clinical Identity Verification Chamber (No Box) */}
         <motion.section
           initial={{ opacity: 0, x: -16 }}
           animate={{ opacity: 1, x: 0 }}
           transition={{ duration: 0.6, ease: [0.22, 1, 0.36, 1] }}
-          className="glass-optical hidden flex-col justify-between space-y-6 rounded-3xl p-8 lg:flex"
+          className="hidden flex-col justify-between space-y-5 lg:flex"
         >
           <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-[#22C7C0]/45 bg-[#06131C] shadow-[0_0_24px_rgba(34,199,192,0.22)]">
-              <ShieldCheck className="h-5 w-5 text-[#69D9F0]" />
+            <div className="flex h-10 w-10 items-center justify-center rounded-full border border-[#22C7C0]/45 bg-[#0D2632]/90 shadow-[0_0_24px_rgba(34,199,192,0.28)]">
+              <Activity className="h-5 w-5 text-[#69D9F0]" />
             </div>
             <div>
-              <p className="font-display text-sm font-semibold tracking-[0.18em] text-[#E8F4F5]">MEDISENTRY</p>
+              <p className="font-display text-sm font-semibold tracking-[0.18em] text-[#E8F4F5]">
+                MEDISENTRY
+              </p>
               <p className="text-[10px] font-medium tracking-[0.18em] text-[#22C7C0]">
                 CLINICAL MEDICATION INTELLIGENCE
               </p>
             </div>
           </div>
 
-          <div className="space-y-3">
-            <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-[#69D9F0]">
-              {mode === "login"
-                ? "IDENTITY → AUTHENTICATION → SECURE WORKSPACE"
-                : "NEW ACCOUNT → IDENTITY SETUP → WORKSPACE ACCESS"}
-            </p>
-            <h1 className="font-display text-3xl font-semibold leading-tight tracking-tight text-[#E8F4F5] xl:text-4xl">
-              Every medication. Every change. Every risk. Accounted for.
+          <div className="flex flex-wrap items-center gap-2 text-[11px] font-medium text-[#9BB7C6]">
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-[#22C7C0]/30 bg-[#0D2632]/70 px-3 py-1">
+              <Pill className="h-3.5 w-3.5 text-[#69D9F0]" />
+              {mode === "login" ? "Identity" : "New Account"}
+            </span>
+            <ArrowRight className="h-3 w-3 text-[#69D9F0]" />
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-[#22C7C0]/30 bg-[#0D2632]/70 px-3 py-1">
+              <Layers className="h-3.5 w-3.5 text-[#22C7C0]" />
+              {mode === "login" ? "Authentication" : "Identity Setup"}
+            </span>
+            <ArrowRight className="h-3 w-3 text-[#69D9F0]" />
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-[#A99BFF]/35 bg-[#0D2632]/70 px-3 py-1">
+              <ShieldCheck className="h-3.5 w-3.5 text-[#A99BFF]" />
+              Secure Workspace
+            </span>
+          </div>
+
+          <div className="space-y-2.5">
+            <h1 className="font-display text-3xl font-bold leading-[1.12] tracking-tight text-[#E8F4F5] xl:text-[2.45rem]">
+              Every medication. Every change. Every risk.{" "}
+              <span className="animate-gradient-x bg-gradient-to-r from-[#22C7C0] via-[#69D9F0] to-[#A99BFF] bg-[length:200%_auto] bg-clip-text text-transparent">
+                Accounted for.
+              </span>
             </h1>
-            <p className="max-w-lg text-sm leading-relaxed text-[#8BA9B8]">
+            <p className="max-w-lg text-sm leading-relaxed text-[#9BB7C6]">
               {mode === "login"
                 ? "Verify your clinical identity to access consolidated patient histories, evidence trails, and safety reviews."
                 : "Create a workspace account protected by Supabase Auth and PostgreSQL Row-Level Security."}
             </p>
           </div>
 
-          <div className="overflow-hidden rounded-2xl border border-[#123C46] bg-[#06131C]/80 p-3">
-            <ClinicalIdentityChamber mode={mode} focusedField={focusedField} submitting={busy} />
-            <div className="mt-2 flex items-center justify-between border-t border-[#123C46]/70 pt-2.5 text-[11px]">
-              <span className="font-semibold tracking-[0.14em] text-[#22C7C0]">
-                {mode === "login" ? "CHAMBER · VERIFYING SESSION" : "CHAMBER · PROVISIONING IDENTITY"}
-              </span>
-              <span className="text-[#8BA9B8]">Supabase Auth · RLS</span>
-            </div>
+          <div className="relative">
+            <ClinicalIdentityChamber
+              mode={mode}
+              focusedField={focusedField}
+              submitting={busy}
+            />
           </div>
 
-          <div className="flex flex-wrap items-center gap-5 text-xs text-[#8BA9B8]">
-            <span className="inline-flex items-center gap-1.5">
-              <ShieldCheck className="h-3.5 w-3.5 text-[#22C7C0]" />
-              Secure access
+          <div className="flex flex-wrap items-center gap-2.5 text-xs text-[#9BB7C6]">
+            <span className="inline-flex items-center gap-2 rounded-full border border-[#123C46] bg-[#0D2632]/65 px-3.5 py-1.5 backdrop-blur-md">
+              <Layers className="h-3.5 w-3.5 text-[#69D9F0]" />
+              Consolidated History
             </span>
-            <span className="inline-flex items-center gap-1.5">
-              <CheckCircle2 className="h-3.5 w-3.5 text-[#69D9F0]" />
-              Traceable evidence
+            <span className="inline-flex items-center gap-2 rounded-full border border-[#123C46] bg-[#0D2632]/65 px-3.5 py-1.5 backdrop-blur-md">
+              <AlertTriangle className="h-3.5 w-3.5 text-[#22C7C0]" />
+              Safety Review
             </span>
-            <span className="inline-flex items-center gap-1.5">
-              <Lock className="h-3.5 w-3.5 text-[#A99BFF]" />
-              Human clinical review
+            <span className="inline-flex items-center gap-2 rounded-full border border-[#123C46] bg-[#0D2632]/65 px-3.5 py-1.5 backdrop-blur-md">
+              <ShieldCheck className="h-3.5 w-3.5 text-[#A99BFF]" />
+              Evidence Trail
             </span>
           </div>
         </motion.section>
 
-        {/* Right: Dual-Portal Horizontal Sliding Authentication Viewport */}
-        <section className="glass-frosted rounded-3xl p-6 sm:p-9">
+        {/* Right: Luminous Iridescent Dual-Portal Sliding Auth Card */}
+        <section className="rounded-3xl border border-[#22C7C0]/45 bg-gradient-to-b from-[#0D2632]/72 via-[#081924]/84 to-[#06131C]/92 p-6 shadow-[0_0_54px_rgba(34,199,192,0.14),0_26px_64px_rgba(0,0,0,0.6),inset_0_1px_0_rgba(232,244,245,0.2)] backdrop-blur-2xl sm:p-8">
           <div className="mb-5 flex items-center justify-between gap-2">
             <Link
               href="/welcome"
-              className="inline-flex items-center gap-1.5 rounded-xl border border-[#123C46] bg-[#06131C]/80 px-3 py-1.5 text-xs font-medium text-[#8BA9B8] transition hover:border-[#22C7C0]/60 hover:text-[#E8F4F5]"
+              className="inline-flex items-center gap-1.5 rounded-full border border-[#123C46] bg-[#06131C]/75 px-3.5 py-1.5 text-xs font-medium text-[#9BB7C6] transition hover:border-[#22C7C0]/60 hover:text-[#E8F4F5]"
             >
               <ArrowLeft className="h-3.5 w-3.5" />
               Back to MediSentry
             </Link>
-            <span className="font-mono text-[11px] text-[#69D9F0]">
-              {mode === "login" ? "01 / 02 · SIGN IN" : "02 / 02 · REGISTER"}
-            </span>
+            <div className="flex flex-col items-end gap-1">
+              <span className="font-mono text-[11px] text-[#E8F4F5]/85">
+                {mode === "login" ? "01 / 02 · SIGN IN" : "02 / 02 · REGISTER"}
+              </span>
+              <div className="flex gap-1">
+                <span
+                  className={`h-1 w-5 rounded-full transition-colors ${
+                    mode === "login" ? "bg-[#22C7C0]" : "bg-[#123C46]"
+                  }`}
+                />
+                <span
+                  className={`h-1 w-5 rounded-full transition-colors ${
+                    mode === "signup" ? "bg-[#22C7C0]" : "bg-[#123C46]"
+                  }`}
+                />
+              </div>
+            </div>
           </div>
 
-          {/* Sliding Segmented Tab Selector */}
-          <div className="mb-6 grid grid-cols-2 rounded-xl border border-[#123C46] bg-[#06131C]/90 p-1" role="tablist">
+          {/* Sliding Pill Tab Selector */}
+          <div className="mb-6 grid grid-cols-2 rounded-full border border-[#123C46] bg-[#06131C]/85 p-1" role="tablist">
             {(["login", "signup"] as const).map((tab) => {
               const active = mode === tab;
               return (
@@ -245,7 +289,7 @@ export function LoginForm({ portal }: { portal?: string }) {
                   role="tab"
                   aria-selected={active}
                   onClick={() => switchMode(tab)}
-                  className={`relative rounded-lg px-3 py-2 text-xs font-semibold transition-colors ${
+                  className={`relative flex items-center justify-center gap-1.5 rounded-full px-3 py-2 text-xs font-semibold transition-colors ${
                     active ? "text-[#06131C]" : "text-[#8BA9B8] hover:text-[#E8F4F5]"
                   }`}
                 >
@@ -253,10 +297,17 @@ export function LoginForm({ portal }: { portal?: string }) {
                     <motion.span
                       layoutId="dual-portal-pill"
                       transition={{ type: "spring", stiffness: 280, damping: 28 }}
-                      className="absolute inset-0 rounded-lg bg-gradient-to-r from-[#22C7C0] to-[#69D9F0]"
+                      className="absolute inset-0 rounded-full bg-gradient-to-r from-[#22C7C0] to-[#69D9F0] shadow-[0_0_24px_rgba(34,199,192,0.38)]"
                     />
                   )}
-                  <span className="relative z-10">{tab === "login" ? "Sign in" : "Create account"}</span>
+                  <span className="relative z-10 inline-flex items-center gap-1.5">
+                    {tab === "login" ? (
+                      <UserRound className="h-3.5 w-3.5" />
+                    ) : (
+                      <UserPlus className="h-3.5 w-3.5" />
+                    )}
+                    {tab === "login" ? "Sign in" : "Create account"}
+                  </span>
                 </button>
               );
             })}
@@ -599,9 +650,20 @@ export function LoginForm({ portal }: { portal?: string }) {
             </motion.div>
           </div>
 
-          <p className="mt-5 border-t border-[#123C46]/70 pt-4 text-center text-[11px] leading-5 text-[#8BA9B8]">
-            Protected by Supabase Auth &amp; PostgreSQL Row-Level Security. Clinical decisions remain the responsibility of qualified clinicians.
-          </p>
+          <div className="mt-6 grid grid-cols-3 gap-2 border-t border-[#123C46]/70 pt-4 text-[11px] text-[#8BA9B8]">
+            <span className="inline-flex items-center justify-center gap-1.5">
+              <Lock className="h-3.5 w-3.5 text-[#22C7C0]" />
+              Encrypted &amp; Secure
+            </span>
+            <span className="inline-flex items-center justify-center gap-1.5 border-x border-[#123C46]/70">
+              <Database className="h-3.5 w-3.5 text-[#69D9F0]" />
+              Role-based Access
+            </span>
+            <span className="inline-flex items-center justify-center gap-1.5">
+              <FileCheck2 className="h-3.5 w-3.5 text-[#A99BFF]" />
+              Audit Ready
+            </span>
+          </div>
         </section>
       </div>
     </main>
