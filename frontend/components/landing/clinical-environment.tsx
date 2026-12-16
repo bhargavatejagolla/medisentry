@@ -123,13 +123,22 @@ export function ClinicalEnvironment({
       {/* Section-aware atmospheric radial lighting */}
       <div
         aria-hidden="true"
-        className="absolute -top-48 left-[16%] h-[540px] w-[540px] rounded-full bg-[#22C7C0]/14 blur-[145px]"
+        className="absolute -top-48 left-[14%] h-[580px] w-[580px] rounded-full bg-[#22C7C0]/16 blur-[155px] transition-transform duration-500"
         style={{ transform: `translate3d(0, ${shiftY}px, 0)` }}
       />
       <div
         aria-hidden="true"
-        className="absolute top-[30%] -right-28 h-[480px] w-[480px] rounded-full bg-[#A99BFF]/10 blur-[150px]"
+        className="absolute top-[28%] -right-28 h-[520px] w-[520px] rounded-full bg-[#A99BFF]/12 blur-[160px] transition-transform duration-500"
         style={{ transform: `translate3d(0, ${-shiftY * 0.55}px, 0)` }}
+      />
+      <div
+        aria-hidden="true"
+        className="absolute bottom-[-180px] left-[28%] h-[460px] w-[620px] rounded-full bg-[#69D9F0]/10 blur-[160px] transition-transform duration-500"
+        style={{ transform: `translate3d(${shiftY * 0.35}px, 0, 0)` }}
+      />
+      <div
+        aria-hidden="true"
+        className="absolute inset-0 bg-[radial-gradient(circle_at_50%_0%,rgba(34,199,192,0.08),transparent_55%)]"
       />
 
       {/* Sweeping ECG-inspired clinical signal waveform */}

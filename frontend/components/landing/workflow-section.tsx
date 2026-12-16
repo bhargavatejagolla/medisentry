@@ -63,11 +63,17 @@ export function WorkflowSection() {
         <Reveal>
           <div className="max-w-3xl">
             <div className="text-xs font-semibold uppercase tracking-[0.18em] text-[#69D9F0]">
-              03 · Connected Clinical Workflow
+              The MediSentry Workflow
             </div>
-            <h2 className="mt-3 text-3xl font-semibold tracking-tight text-[#E8F4F5] sm:text-4xl">
-              Five accountable stages from paper slip to clinician sign-off.
+            <h2 className="font-display mt-3 text-3xl font-semibold tracking-tight text-[#E8F4F5] sm:text-4xl">
+              A connected clinical workflow,{" "}
+              <span className="animate-gradient-x bg-gradient-to-r from-[#22C7C0] via-[#69D9F0] to-[#A99BFF] bg-[length:200%_auto] bg-clip-text text-transparent">
+                end to end.
+              </span>
             </h2>
+            <p className="mt-3 text-sm text-[#9BB7C6]">
+              Turn fragmented prescriptions into a single, safe, and review-ready medication view.
+            </p>
           </div>
         </Reveal>
 
