@@ -69,20 +69,69 @@ const FRESNEL_FRAGMENT = /* glsl */ `
   void main() {
     vec3 n = normalize(vNormalW);
     vec3 v = normalize(vViewDirW);
-    float fresnel = pow(1.0 - abs(dot(n, v)), uRimPower);
+    float ndotv = abs(dot(n, v));
+    float fresnel = pow(1.0 - ndotv, uRimPower);
 
-    // Subtle holographic scanlines & upward telemetry sweep
-    float scan = sin(vWorldPos.y * 62.0 - uTime * 2.4) * 0.5 + 0.5;
-    float sweep = smoothstep(0.0, 0.22, 0.22 - abs(fract(vWorldPos.y * 0.36 - uTime * 0.16) - 0.5));
+    // Smooth volumetric core shading + gentle upward bioluminescence wave (no harsh stripes)
+    float core = pow(ndotv, 1.4) * 0.12;
+    float wave = smoothstep(0.0, 0.45, 0.45 - abs(fract(vWorldPos.y * 0.28 - uTime * 0.12) - 0.5)) * 0.22;
 
     // Dissolve cleanly into the holographic pedestal rings below y = -0.58
-    float bottomMask = mix(1.0, smoothstep(-1.06, -0.56, vWorldPos.y), uBottomFade);
+    float bottomMask = mix(1.0, smoothstep(-1.06, -0.54, vWorldPos.y), uBottomFade);
     if (bottomMask < 0.01) discard;
 
-    vec3 col = mix(uColor, uAccent, fresnel * 0.45 + sweep * 0.32);
-    float alpha = clamp(fresnel * 0.86 + scan * 0.05 + sweep * 0.16, 0.0, 0.9) * uOpacity * bottomMask;
+    vec3 col = mix(uColor, uAccent, fresnel * 0.55 + wave);
+    float alpha = clamp(fresnel * 0.92 + core + wave * 0.35, 0.0, 0.92) * uOpacity * bottomMask;
 
-    gl_FragColor = vec4(col * (0.82 + fresnel * 0.65 + sweep * 0.35 + uPulse * 0.45), alpha);
+    gl_FragColor = vec4(col * (0.85 + fresnel * 0.72 + wave * 0.6 + uPulse * 0.48), alpha);
+  }
+`;
+
+const STREAM_VERTEX = /* glsl */ `
+  varying vec2 vUv;
+  void main() {
+    vUv = uv;
+    gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+  }
+`;
+
+const STREAM_FRAGMENT = /* glsl */ `
+  uniform float uTime;
+  uniform float uSpeed;
+  uniform vec3 uColor;
+  varying vec2 vUv;
+
+  void main() {
+    float flow1 = fract(vUv.x - uTime * uSpeed);
+    float pulse1 = smoothstep(0.55, 0.92, flow1) * smoothstep(1.0, 0.92, flow1);
+
+    float flow2 = fract(vUv.x - uTime * uSpeed + 0.5);
+    float pulse2 = smoothstep(0.62, 0.94, flow2) * smoothstep(1.0, 0.94, flow2) * 0.7;
+
+    // Taper ends smoothly
+    float edgeFade = smoothstep(0.0, 0.08, vUv.x) * smoothstep(1.0, 0.92, vUv.x);
+    float base = 0.14;
+    float intensity = (base + (pulse1 + pulse2) * 1.45) * edgeFade;
+
+    vec3 col = mix(uColor, vec3(0.92, 0.98, 1.0), (pulse1 + pulse2) * 0.55);
+    gl_FragColor = vec4(col * (1.1 + pulse1 * 0.8), clamp(intensity, 0.0, 0.95));
+  }
+`;
+
+const BEAM_VERTEX = /* glsl */ `
+  varying vec2 vUv;
+  void main() {
+    vUv = uv;
+    gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+  }
+`;
+
+const BEAM_FRAGMENT = /* glsl */ `
+  uniform vec3 uColor;
+  varying vec2 vUv;
+  void main() {
+    float fade = pow(1.0 - vUv.y, 2.2) * smoothstep(0.0, 0.12, vUv.y);
+    gl_FragColor = vec4(uColor, fade * 0.16);
   }
 `;
 
@@ -419,40 +468,62 @@ export function HoloScene({ className = "" }: { className?: string }) {
         disposables.push(geo, mat);
       }
 
-      // Base holographic light cone
-      const beamGeo = new THREE.CylinderGeometry(0.68, 0.92, 0.65, 40, 1, true);
-      const beamMat = new THREE.MeshBasicMaterial({
-        color: 0x22c7c0,
+      // Soft 3D lighting for physical pharmaceutical capsule & depth
+      scene.add(new THREE.AmbientLight(0x69d9f0, 0.55));
+      const keyLight = new THREE.DirectionalLight(0xe8f4f5, 2.2);
+      keyLight.position.set(2.5, 3.5, 4);
+      scene.add(keyLight);
+      const rimLight = new THREE.PointLight(0xa99bff, 3.0, 8);
+      rimLight.position.set(1.8, -0.6, 1.4);
+      scene.add(rimLight);
+
+      // Base holographic light cone with smooth vertical gradient (no hard edge)
+      const beamGeo = new THREE.CylinderGeometry(0.68, 0.94, 0.72, 48, 1, true);
+      const beamMat = new THREE.ShaderMaterial({
+        uniforms: { uColor: { value: new THREE.Color(0x22c7c0) } },
+        vertexShader: BEAM_VERTEX,
+        fragmentShader: BEAM_FRAGMENT,
         transparent: true,
-        opacity: 0.055,
         side: THREE.DoubleSide,
         blending: THREE.AdditiveBlending,
         depthWrite: false,
       });
       const baseBeam = new THREE.Mesh(beamGeo, beamMat);
-      baseBeam.position.set(0, -0.74, 0);
+      baseBeam.position.set(0, -0.7, 0);
       stageGroup.add(baseBeam);
       disposables.push(beamGeo, beamMat);
 
-      // Floating 3D dual-tone capsule pill accent (lower right, matching reference)
+      // Floating 3D glossy dual-tone capsule pill accent (lower right)
       const capsuleGroup = new THREE.Group();
-      capsuleGroup.position.set(1.42, -0.92, 0.45);
-      capsuleGroup.rotation.set(0.35, 0.2, -0.65);
-      const capHalfGeo = new THREE.CapsuleGeometry(0.085, 0.14, 10, 18);
-      const capCyanMat = new THREE.MeshBasicMaterial({
-        color: 0x3eb3cc,
+      capsuleGroup.position.set(1.38, -0.9, 0.48);
+      capsuleGroup.rotation.set(0.4, 0.25, -0.62);
+      const capHalfGeo = new THREE.CapsuleGeometry(0.082, 0.12, 14, 24);
+      const capCyanMat = new THREE.MeshPhysicalMaterial({
+        color: 0x3ecae0,
+        emissive: 0x0e4d5c,
+        emissiveIntensity: 0.6,
+        roughness: 0.16,
+        metalness: 0.1,
+        clearcoat: 1.0,
+        clearcoatRoughness: 0.12,
         transparent: true,
-        opacity: 0.62,
+        opacity: 0.92,
       });
-      const capVioletMat = new THREE.MeshBasicMaterial({
-        color: 0x8678e6,
+      const capVioletMat = new THREE.MeshPhysicalMaterial({
+        color: 0x9b8cff,
+        emissive: 0x2f2566,
+        emissiveIntensity: 0.65,
+        roughness: 0.16,
+        metalness: 0.1,
+        clearcoat: 1.0,
+        clearcoatRoughness: 0.12,
         transparent: true,
-        opacity: 0.68,
+        opacity: 0.94,
       });
       const capTop = new THREE.Mesh(capHalfGeo, capCyanMat);
-      capTop.position.y = 0.06;
+      capTop.position.y = 0.055;
       const capBot = new THREE.Mesh(capHalfGeo, capVioletMat);
-      capBot.position.y = -0.06;
+      capBot.position.y = -0.055;
       capsuleGroup.add(capTop, capBot);
       stageGroup.add(capsuleGroup);
       disposables.push(capHalfGeo, capCyanMat, capVioletMat);
@@ -521,15 +592,21 @@ export function HoloScene({ className = "" }: { className?: string }) {
         speed: number;
         points: THREE.Points;
         offsets: Float32Array;
+        shaderMat: THREE.ShaderMaterial;
       }
 
       const activeStreams: ActiveStream[] = [];
       for (const def of streamDefs) {
-        const tubeGeo = new THREE.TubeGeometry(def.curve, 40, 0.0045, 6, false);
-        const tubeMat = new THREE.MeshBasicMaterial({
-          color: def.color,
+        const tubeGeo = new THREE.TubeGeometry(def.curve, 52, 0.011, 8, false);
+        const tubeMat = new THREE.ShaderMaterial({
+          uniforms: {
+            uTime: { value: 0 },
+            uSpeed: { value: def.speed },
+            uColor: { value: new THREE.Color(def.color) },
+          },
+          vertexShader: STREAM_VERTEX,
+          fragmentShader: STREAM_FRAGMENT,
           transparent: true,
-          opacity: 0.22,
           blending: THREE.AdditiveBlending,
           depthWrite: false,
         });
@@ -549,9 +626,9 @@ export function HoloScene({ className = "" }: { className?: string }) {
         pGeo.setAttribute("position", new THREE.BufferAttribute(positions, 3));
         const pMat = new THREE.PointsMaterial({
           color: def.color,
-          size: 0.048,
+          size: 0.062,
           transparent: true,
-          opacity: 0.9,
+          opacity: 0.92,
           blending: THREE.AdditiveBlending,
           depthWrite: false,
         });
@@ -564,6 +641,7 @@ export function HoloScene({ className = "" }: { className?: string }) {
           speed: def.speed,
           points,
           offsets,
+          shaderMat: tubeMat,
         });
       }
 
@@ -664,6 +742,7 @@ export function HoloScene({ className = "" }: { className?: string }) {
           dust.rotation.y = t * 0.03;
 
           for (const stream of activeStreams) {
+            stream.shaderMat.uniforms.uTime.value = t;
             const attr = stream.points.geometry.getAttribute(
               "position",
             ) as THREE.BufferAttribute;
