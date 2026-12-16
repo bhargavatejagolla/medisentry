@@ -38,7 +38,7 @@ export function ClinicalEnvironment({
     let height = (canvas.height = window.innerHeight);
 
     const baseCount = width < 768 ? 14 : 26;
-    const maxTotal = width < 768 ? 32 : 55;
+    const maxTotal = width < 768 ? 90 : 180;
     const particles: MicroParticle[] = Array.from({ length: baseCount }, () => {
       const depth = 0.45 + Math.random() * 0.55;
       const angle = Math.random() * Math.PI * 2;
@@ -138,11 +138,7 @@ export function ClinicalEnvironment({
           }
 
           if (a.life !== undefined) {
-            a.life -= 0.0005;
-            if (a.life <= 0.04) {
-              particles.splice(i, 1);
-              continue;
-            }
+            // Keep generated nodes persistent unless total exceeds maxTotal
           }
           a.x += a.vx;
           a.y += a.vy;

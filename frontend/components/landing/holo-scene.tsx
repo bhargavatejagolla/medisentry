@@ -70,10 +70,10 @@ const FRESNEL_FRAGMENT = /* glsl */ `
     vec3 n = normalize(vNormalW);
     vec3 v = normalize(vViewDirW);
     float ndotv = abs(dot(n, v));
-    float fresnel = pow(1.0 - ndotv, uRimPower);
+    float fresnel = smoothstep(0.04, 0.96, pow(1.0 - ndotv, uRimPower));
 
-    // Crisp volumetric Fresnel rim + subtle upward telemetry wave (zero center haze)
-    float wave = smoothstep(0.0, 0.38, 0.38 - abs(fract(vWorldPos.y * 0.28 - uTime * 0.12) - 0.5)) * 0.16;
+    // Crisp volumetric Fresnel rim + subtle upward telemetry wave (anti-flicker smoothed)
+    float wave = smoothstep(0.0, 0.42, 0.42 - abs(fract(vWorldPos.y * 0.28 - uTime * 0.1) - 0.5)) * 0.12;
 
     // Dissolve cleanly into the holographic pedestal rings below y = -0.58
     float bottomMask = mix(1.0, smoothstep(-1.06, -0.54, vWorldPos.y), uBottomFade);
@@ -141,6 +141,7 @@ function createFresnelMaterial(
   opacity = 0.86,
   bottomFade = 1.0,
   useAdditive = true,
+  depthWrite = false,
 ): THREE.ShaderMaterial {
   return new THREE.ShaderMaterial({
     uniforms: {
@@ -155,7 +156,7 @@ function createFresnelMaterial(
     vertexShader: FRESNEL_VERTEX,
     fragmentShader: FRESNEL_FRAGMENT,
     transparent: true,
-    depthWrite: false,
+    depthWrite,
     side: THREE.DoubleSide,
     blending: useAdditive ? THREE.AdditiveBlending : THREE.NormalBlending,
   });
@@ -293,7 +294,7 @@ export function HoloScene({ className = "" }: { className?: string }) {
 
       const renderTarget = new THREE.WebGLRenderTarget(width, height, {
         type: THREE.HalfFloatType,
-        samples: 0,
+        samples: 4,
       });
       disposables.push(renderTarget);
 
@@ -301,9 +302,9 @@ export function HoloScene({ className = "" }: { className?: string }) {
       composer.addPass(new RenderPass(scene, camera));
       const bloomPass = new UnrealBloomPass(
         new THREE.Vector2(width, height),
-        0.16,
+        0.14,
         0.3,
-        0.78,
+        0.8,
       );
       composer.addPass(bloomPass);
       composer.addPass(new OutputPass());
@@ -311,11 +312,11 @@ export function HoloScene({ className = "" }: { className?: string }) {
       const stageGroup = new THREE.Group();
       scene.add(stageGroup);
 
-      // Brighter crisp outer silhouette + darker, deeply saturated internal organs (NormalBlending prevents white washout)
-      const bodyMat = createFresnelMaterial(0x2ee0d8, 0x7be8ff, 4.7, 0.58, 1.0, true);
-      const lungMat = createFresnelMaterial(0x1e6f99, 0x5248b8, 2.2, 0.64, 1.0, false);
-      const heartMat = createFresnelMaterial(0xb8294a, 0x6b4ce6, 1.85, 0.84, 0.0, false);
-      const renalMat = createFresnelMaterial(0xb86e18, 0xb83850, 1.85, 0.82, 0.0, false);
+      // Brighter crisp outer silhouette + darker, deeply saturated internal organs (MSAA + depthWrite prevents flickering)
+      const bodyMat = createFresnelMaterial(0x2ee0d8, 0x7be8ff, 3.2, 0.56, 1.0, true, false);
+      const lungMat = createFresnelMaterial(0x1e6f99, 0x5248b8, 2.0, 0.64, 1.0, false, true);
+      const heartMat = createFresnelMaterial(0xb8294a, 0x6b4ce6, 1.75, 0.86, 0.0, false, true);
+      const renalMat = createFresnelMaterial(0xb86e18, 0xb83850, 1.75, 0.84, 0.0, false, true);
       disposables.push(bodyMat, lungMat, heartMat, renalMat);
 
       const systemMaterials: Record<TargetSystem, THREE.ShaderMaterial> = {
