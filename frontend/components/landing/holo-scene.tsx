@@ -57,6 +57,7 @@ const FRESNEL_FRAGMENT = /* glsl */ `
   uniform float uOpacity;
   uniform float uPulse;
   uniform float uBottomFade;
+  uniform float uCoreFill;
 
   varying vec3 vNormalW;
   varying vec3 vViewDirW;
@@ -66,19 +67,19 @@ const FRESNEL_FRAGMENT = /* glsl */ `
     vec3 n = normalize(vNormalW);
     vec3 v = normalize(vViewDirW);
     float ndotv = abs(dot(n, v));
-    float fresnel = smoothstep(0.04, 0.96, pow(1.0 - ndotv, uRimPower));
+    float fresnel = smoothstep(0.03, 0.96, pow(1.0 - ndotv, uRimPower));
 
-    // Crisp volumetric Fresnel rim + subtle upward telemetry wave (anti-flicker smoothed)
-    float wave = smoothstep(0.0, 0.42, 0.42 - abs(fract(vWorldPos.y * 0.28 - uTime * 0.1) - 0.5)) * 0.12;
+    // Crisp volumetric Fresnel rim + subtle upward telemetry wave + organ core fill
+    float wave = smoothstep(0.0, 0.42, 0.42 - abs(fract(vWorldPos.y * 0.28 - uTime * 0.1) - 0.5)) * 0.14;
 
     // Dissolve cleanly into the holographic pedestal rings below y = -0.58
     float bottomMask = mix(1.0, smoothstep(-1.06, -0.54, vWorldPos.y), uBottomFade);
     if (bottomMask < 0.01) discard;
 
-    vec3 col = mix(uColor, uAccent, fresnel * 0.58 + wave);
-    float alpha = clamp(fresnel * 0.94 + wave * 0.28, 0.0, 0.94) * uOpacity * bottomMask;
+    vec3 col = mix(uColor, uAccent, fresnel * 0.55 + wave);
+    float alpha = clamp(fresnel * 0.92 + uCoreFill + wave * 0.25, 0.0, 0.96) * uOpacity * bottomMask;
 
-    gl_FragColor = vec4(col * (0.78 + fresnel * 0.72 + wave * 0.4 + uPulse * 0.32), alpha);
+    gl_FragColor = vec4(col * (0.95 + fresnel * 0.8 + wave * 0.4 + uPulse * 0.38), alpha);
   }
 `;
 
@@ -138,6 +139,7 @@ function createFresnelMaterial(
   bottomFade = 1.0,
   useAdditive = true,
   depthWrite = false,
+  coreFill = 0.04,
 ): THREE.ShaderMaterial {
   return new THREE.ShaderMaterial({
     uniforms: {
@@ -148,6 +150,7 @@ function createFresnelMaterial(
       uOpacity: { value: opacity },
       uPulse: { value: 0 },
       uBottomFade: { value: bottomFade },
+      uCoreFill: { value: coreFill },
     },
     vertexShader: FRESNEL_VERTEX,
     fragmentShader: FRESNEL_FRAGMENT,
@@ -280,7 +283,7 @@ export function HoloScene({ className = "" }: { className?: string }) {
       renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
       renderer.setSize(width, height);
       renderer.toneMapping = THREE.ACESFilmicToneMapping;
-      renderer.toneMappingExposure = 0.94;
+      renderer.toneMappingExposure = 1.08;
       container.appendChild(renderer.domElement);
 
       const scene = new THREE.Scene();
@@ -290,11 +293,11 @@ export function HoloScene({ className = "" }: { className?: string }) {
       const stageGroup = new THREE.Group();
       scene.add(stageGroup);
 
-      // Brighter crisp outer silhouette + darker, deeply saturated internal organs (MSAA + depthWrite prevents flickering)
-      const bodyMat = createFresnelMaterial(0x2ee0d8, 0x7be8ff, 3.2, 0.56, 1.0, true, false);
-      const lungMat = createFresnelMaterial(0x1e6f99, 0x5248b8, 2.0, 0.64, 1.0, false, true);
-      const heartMat = createFresnelMaterial(0xb8294a, 0x6b4ce6, 1.75, 0.86, 0.0, false, true);
-      const renalMat = createFresnelMaterial(0xb86e18, 0xb83850, 1.75, 0.84, 0.0, false, true);
+      // Crisp cyan outer silhouette + rich, vivid, full-bodied internal organs (zero flicker, zero washout)
+      const bodyMat = createFresnelMaterial(0x22d3ee, 0x67e8f9, 3.1, 0.62, 1.0, true, false, 0.04);
+      const lungMat = createFresnelMaterial(0x38bdf8, 0x818cf8, 1.6, 0.78, 1.0, false, true, 0.18);
+      const heartMat = createFresnelMaterial(0xf43f5e, 0xa855f7, 1.4, 0.94, 0.0, false, true, 0.28);
+      const renalMat = createFresnelMaterial(0xf59e0b, 0xfb7185, 1.5, 0.9, 0.0, false, true, 0.24);
       disposables.push(bodyMat, lungMat, heartMat, renalMat);
 
       const systemMaterials: Record<TargetSystem, THREE.ShaderMaterial> = {
