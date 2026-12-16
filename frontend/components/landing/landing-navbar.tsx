@@ -51,23 +51,23 @@ export function LandingNavbar({ isAuthenticated }: { isAuthenticated: boolean })
   }, []);
 
   return (
-    <header
-      className={`sticky top-0 z-40 transition-all duration-300 ${
-        scrolled
-          ? "border-b border-[#123C46]/80 bg-[#06131C]/88 shadow-[0_8px_32px_rgba(0,0,0,0.35)] backdrop-blur-xl"
-          : "border-b border-transparent bg-[#06131C]/35 backdrop-blur-md"
-      }`}
-    >
-      <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-5 py-3.5 sm:px-8">
-        <Link href="/welcome" className="group flex items-center gap-3">
-          <div className="flex h-9 w-9 items-center justify-center rounded-xl border border-[#22C7C0]/45 bg-[#0D2632]/90 shadow-[0_0_24px_rgba(34,199,192,0.22)] transition-transform duration-200 group-hover:scale-105">
-            <Activity className="h-4.5 w-4.5 text-[#69D9F0]" />
+    <header className="fixed inset-x-0 top-3.5 z-50 px-4 sm:px-6">
+      <div
+        className={`mx-auto flex max-w-7xl items-center justify-between gap-4 rounded-full border px-4 py-2.5 transition-all duration-300 sm:px-6 ${
+          scrolled
+            ? "border-[#22C7C0]/30 bg-[#06131C]/86 shadow-[0_16px_48px_rgba(0,0,0,0.55),inset_0_1px_0_rgba(232,244,245,0.12)] backdrop-blur-2xl"
+            : "border-[#22C7C0]/20 bg-[#06131C]/58 shadow-[0_10px_36px_rgba(0,0,0,0.35),inset_0_1px_0_rgba(232,244,245,0.08)] backdrop-blur-xl"
+        }`}
+      >
+        <Link href="/welcome" className="group flex items-center gap-2.5">
+          <div className="flex h-8 w-8 items-center justify-center rounded-full border border-[#22C7C0]/45 bg-[#0D2632]/90 shadow-[0_0_20px_rgba(34,199,192,0.22)] transition-transform duration-200 group-hover:scale-105">
+            <Activity className="h-4 w-4 text-[#69D9F0]" />
           </div>
           <div>
-            <div className="text-sm font-semibold tracking-[0.18em] text-[#E8F4F5]">
+            <div className="text-xs font-semibold tracking-[0.18em] text-[#E8F4F5] sm:text-sm">
               MEDISENTRY
             </div>
-            <div className="text-[10px] font-medium tracking-[0.16em] text-[#22C7C0]">
+            <div className="hidden text-[9px] font-medium tracking-[0.16em] text-[#22C7C0] sm:block">
               CLINICAL MEDICATION INTELLIGENCE
             </div>
           </div>
@@ -97,16 +97,16 @@ export function LandingNavbar({ isAuthenticated }: { isAuthenticated: boolean })
           })}
         </nav>
 
-        <div className="flex items-center gap-2.5">
+        <div className="flex items-center gap-2">
           <Link
             href={isAuthenticated ? "/clinical" : "/login"}
-            className="hidden rounded-full border border-[#123C46] bg-[#0D2632]/85 px-4 py-2 text-xs font-medium text-[#E8F4F5] transition-colors hover:border-[#22C7C0]/60 sm:inline-flex"
+            className="hidden rounded-full border border-[#123C46] bg-[#0D2632]/85 px-3.5 py-1.5 text-xs font-medium text-[#E8F4F5] transition-colors hover:border-[#22C7C0]/60 sm:inline-flex"
           >
             {isAuthenticated ? "Clinical Workspace" : "Sign in"}
           </Link>
           <Link
             href={isAuthenticated ? "/" : "/login"}
-            className="inline-flex items-center gap-1.5 rounded-full bg-gradient-to-r from-[#22C7C0] to-[#69D9F0] px-4 py-2 text-xs font-semibold text-[#06131C] shadow-[0_0_24px_rgba(34,199,192,0.34)] transition-all hover:brightness-110"
+            className="inline-flex items-center gap-1.5 rounded-full bg-gradient-to-r from-[#22C7C0] to-[#69D9F0] px-4 py-1.5 text-xs font-semibold text-[#06131C] shadow-[0_0_24px_rgba(34,199,192,0.34)] transition-all hover:brightness-110"
           >
             Enter Platform
             <ArrowRight className="h-3.5 w-3.5" />
@@ -116,7 +116,7 @@ export function LandingNavbar({ isAuthenticated }: { isAuthenticated: boolean })
             aria-label={mobileOpen ? "Close navigation menu" : "Open navigation menu"}
             aria-expanded={mobileOpen}
             onClick={() => setMobileOpen((v) => !v)}
-            className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-[#123C46] bg-[#0D2632]/80 text-[#E8F4F5] lg:hidden"
+            className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-[#123C46] bg-[#0D2632]/80 text-[#E8F4F5] lg:hidden"
           >
             {mobileOpen ? <X className="h-4 w-4" /> : <Menu className="h-4 w-4" />}
           </button>
@@ -126,19 +126,19 @@ export function LandingNavbar({ isAuthenticated }: { isAuthenticated: boolean })
       <AnimatePresence>
         {mobileOpen ? (
           <motion.div
-            initial={{ opacity: 0, height: 0 }}
-            animate={{ opacity: 1, height: "auto" }}
-            exit={{ opacity: 0, height: 0 }}
-            transition={{ duration: 0.22 }}
-            className="overflow-hidden border-t border-[#123C46]/70 bg-[#06131C]/95 backdrop-blur-xl lg:hidden"
+            initial={{ opacity: 0, y: -8, scale: 0.98 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: -8, scale: 0.98 }}
+            transition={{ duration: 0.2 }}
+            className="mx-auto mt-2 max-w-7xl overflow-hidden rounded-3xl border border-[#22C7C0]/25 bg-[#06131C]/94 p-3 shadow-[0_18px_44px_rgba(0,0,0,0.55)] backdrop-blur-2xl lg:hidden"
           >
-            <div className="mx-auto flex max-w-7xl flex-col gap-1 px-5 py-4">
+            <div className="flex flex-col gap-1">
               {NAV_ITEMS.map((item) => (
                 <a
                   key={item.href}
                   href={item.href}
                   onClick={() => setMobileOpen(false)}
-                  className={`rounded-xl px-3 py-2 text-sm font-medium transition-colors ${
+                  className={`rounded-2xl px-3.5 py-2 text-sm font-medium transition-colors ${
                     activeId === item.id
                       ? "bg-[#0D2632] text-[#69D9F0]"
                       : "text-[#9BB7C6] hover:bg-[#0D2632]/60 hover:text-[#E8F4F5]"
@@ -150,7 +150,7 @@ export function LandingNavbar({ isAuthenticated }: { isAuthenticated: boolean })
               <Link
                 href={isAuthenticated ? "/clinical" : "/login"}
                 onClick={() => setMobileOpen(false)}
-                className="mt-2 rounded-xl border border-[#123C46] bg-[#0D2632] px-3 py-2 text-center text-sm font-medium text-[#E8F4F5]"
+                className="mt-1.5 rounded-2xl border border-[#123C46] bg-[#0D2632] px-3.5 py-2 text-center text-sm font-medium text-[#E8F4F5]"
               >
                 {isAuthenticated ? "Clinical Workspace" : "Sign in"}
               </Link>

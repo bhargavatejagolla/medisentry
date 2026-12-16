@@ -92,8 +92,12 @@ export function GovernanceAndFinalSections({ isAuthenticated }: { isAuthenticate
         </div>
       </section>
 
-      {/* 10. Final Massive MEDISENTRY Brand Reveal */}
-      <section className="relative z-10 overflow-hidden border-t border-[#123C46]/60 bg-[#040B10] pb-14 pt-24">
+      {/* 10. Final Massive MEDISENTRY Brand Reveal — seamlessly blended into continuous backdrop */}
+      <section className="relative z-10 overflow-hidden bg-gradient-to-b from-transparent via-[#051018]/65 to-[#040B10]/95 pb-14 pt-24">
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute left-1/2 top-16 h-[420px] w-[620px] -translate-x-1/2 rounded-full bg-[#22C7C0]/10 blur-[140px]"
+        />
         <div className="pointer-events-none absolute inset-0 opacity-75">
           <BrandRevealScene />
         </div>

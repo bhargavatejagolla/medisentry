@@ -105,9 +105,15 @@ const CAPABILITIES = [
 function TiltCard({
   children,
   className = "",
+  baseRx = 0,
+  baseRy = 0,
+  baseRz = 0,
 }: {
   children: React.ReactNode;
   className?: string;
+  baseRx?: number;
+  baseRy?: number;
+  baseRz?: number;
 }) {
   const [tilt, setTilt] = useState({ rx: 0, ry: 0 });
 
@@ -117,12 +123,13 @@ function TiltCard({
         const rect = e.currentTarget.getBoundingClientRect();
         const x = (e.clientX - rect.left) / rect.width - 0.5;
         const y = (e.clientY - rect.top) / rect.height - 0.5;
-        setTilt({ rx: -y * 7, ry: x * 8 });
+        setTilt({ rx: -y * 8, ry: x * 9 });
       }}
       onPointerLeave={() => setTilt({ rx: 0, ry: 0 })}
       style={{
-        transform: `perspective(900px) rotateX(${tilt.rx}deg) rotateY(${tilt.ry}deg)`,
-        transition: "transform 220ms cubic-bezier(0.22, 1, 0.36, 1)",
+        transform: `perspective(950px) rotateX(${baseRx + tilt.rx}deg) rotateY(${baseRy + tilt.ry}deg) rotateZ(${baseRz}deg)`,
+        transition: "transform 240ms cubic-bezier(0.22, 1, 0.36, 1)",
+        transformStyle: "preserve-3d",
       }}
       className={className}
     >
@@ -142,7 +149,7 @@ export function HeroSection({
   onTogglePause?: () => void;
 }) {
   return (
-    <section className="relative z-10 mx-auto max-w-7xl px-5 pb-14 pt-8 sm:px-8 lg:pt-12">
+    <section className="relative z-10 mx-auto max-w-7xl px-5 pb-14 pt-24 sm:px-8 lg:pt-28">
       <div className="grid items-center gap-10 lg:grid-cols-12 lg:gap-6">
         {/* Left Editorial Column */}
         <div className="lg:col-span-5">
@@ -220,21 +227,27 @@ export function HeroSection({
           </motion.div>
         </div>
 
-        {/* Right Holographic Stage */}
+        {/* Right Holographic Stage — seamlessly merged into page atmosphere (no box) */}
         <motion.div
           initial={{ opacity: 0, scale: 0.97 }}
           animate={{ opacity: 1, scale: 1 }}
           transition={{ duration: 0.75, delay: 0.2, ease: [0.22, 1, 0.36, 1] }}
           className="relative lg:col-span-7"
         >
-          <div className="relative min-h-[470px] w-full overflow-hidden rounded-3xl border border-[#22C7C0]/20 bg-radial from-[#0D2632]/75 via-[#06131C]/85 to-[#06131C]/95 p-4 shadow-[0_24px_80px_rgba(0,0,0,0.5)] lg:h-[500px] lg:p-0">
+          <div className="relative min-h-[480px] w-full overflow-visible lg:h-[520px]">
+            {/* Soft ambient glow behind anatomy — blends seamlessly with background */}
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute left-1/2 top-1/2 h-[380px] w-[380px] -translate-x-1/2 -translate-y-1/2 rounded-full bg-[#22C7C0]/12 blur-[110px]"
+            />
+
             {/* 3D Fresnel Hologram + Particle Streams */}
-            <div className="h-[340px] w-full lg:h-full">
+            <div className="h-[360px] w-full lg:h-full">
               <HoloScene />
             </div>
 
             {/* Vitals Top-Right Floating Pill */}
-            <div className="pointer-events-none absolute right-4 top-4 hidden rounded-2xl border border-[#22C7C0]/30 bg-[#06131C]/80 px-3.5 py-2 backdrop-blur-md lg:block">
+            <div className="pointer-events-none absolute right-2 top-3 hidden rounded-2xl border border-[#22C7C0]/35 bg-[#06131C]/70 px-3.5 py-2 shadow-[inset_0_1px_0_rgba(232,244,245,0.16),0_16px_36px_rgba(0,0,0,0.45)] backdrop-blur-xl lg:block">
               <div className="flex items-center gap-2 text-[11px] font-medium text-[#8BA9B8]">
                 <HeartPulse className="h-3.5 w-3.5 text-[#F16D83]" />
                 <span>HR</span>
@@ -258,7 +271,7 @@ export function HeroSection({
             </div>
 
             {/* Vitals Bottom-Center-Right Pill */}
-            <div className="pointer-events-none absolute bottom-5 right-[248px] hidden rounded-2xl border border-[#F5B94C]/35 bg-[#06131C]/85 px-3.5 py-2 backdrop-blur-md lg:block">
+            <div className="pointer-events-none absolute bottom-4 right-[250px] hidden rounded-2xl border border-[#F5B94C]/40 bg-[#06131C]/75 px-3.5 py-2 shadow-[inset_0_1px_0_rgba(245,185,76,0.18),0_16px_36px_rgba(0,0,0,0.45)] backdrop-blur-xl lg:block">
               <div className="text-[10px] font-medium uppercase tracking-[0.14em] text-[#8BA9B8]">
                 Renal function
               </div>
@@ -270,7 +283,7 @@ export function HeroSection({
               </div>
             </div>
 
-            {/* Left 3 Floating Prescriptions */}
+            {/* Left 3 Floating 3D-Angled Prescriptions */}
             <div className="mt-3 grid gap-2.5 sm:grid-cols-3 lg:mt-0">
               {RX_CARDS.map((card, idx) => (
                 <motion.div
@@ -281,7 +294,10 @@ export function HeroSection({
                   className={`lg:absolute lg:w-[205px] ${card.posClass}`}
                 >
                   <TiltCard
-                    className={`rounded-2xl border ${card.border} bg-[#06131C]/82 p-3 backdrop-blur-xl shadow-[0_12px_32px_rgba(0,0,0,0.45)]`}
+                    baseRx={idx === 0 ? 3 : idx === 2 ? -3 : 0}
+                    baseRy={11}
+                    baseRz={idx === 0 ? -1.5 : idx === 2 ? 1.5 : 0}
+                    className={`rounded-2xl border ${card.border} bg-gradient-to-br from-[#0D2632]/82 via-[#06131C]/78 to-[#06131C]/88 p-3 shadow-[inset_0_1px_0_rgba(232,244,245,0.2),0_22px_48px_rgba(0,0,0,0.58)] backdrop-blur-xl`}
                   >
                     <div className="flex items-start justify-between gap-2">
                       <div className="flex items-center gap-1.5">
@@ -299,7 +315,7 @@ export function HeroSection({
                       {card.items.map((item) => (
                         <div
                           key={item}
-                          className="truncate rounded-lg border border-[#123C46]/80 bg-[#0D2632]/70 px-2 py-1 text-[11px] font-medium text-[#E8F4F5]"
+                          className="truncate rounded-lg border border-[#123C46]/90 bg-[#06131C]/75 px-2 py-1 text-[11px] font-medium text-[#E8F4F5]"
                         >
                           {item}
                         </div>
@@ -313,14 +329,18 @@ export function HeroSection({
               ))}
             </div>
 
-            {/* Right Consolidated Regimen Output Card */}
+            {/* Right Consolidated Regimen 3D-Angled Output Card */}
             <motion.div
               initial={{ opacity: 0, x: 18 }}
               animate={{ opacity: 1, x: 0 }}
               transition={{ duration: 0.55, delay: 0.5 }}
-              className="mt-3 lg:absolute lg:right-3 lg:top-[132px] lg:mt-0 lg:w-[235px]"
+              className="mt-3 lg:absolute lg:right-2 lg:top-[136px] lg:mt-0 lg:w-[238px]"
             >
-              <TiltCard className="rounded-2xl border border-[#22C7C0]/55 bg-[#06131C]/88 p-3.5 backdrop-blur-xl shadow-[0_16px_44px_rgba(34,199,192,0.22)]">
+              <TiltCard
+                baseRx={2}
+                baseRy={-11}
+                className="rounded-2xl border border-[#22C7C0]/60 bg-gradient-to-bl from-[#10323F]/85 via-[#06131C]/84 to-[#06131C]/92 p-3.5 shadow-[inset_0_1px_0_rgba(105,217,240,0.34),0_26px_60px_rgba(0,0,0,0.62),0_0_40px_rgba(34,199,192,0.2)] backdrop-blur-xl"
+              >
                 <div className="flex items-center gap-2">
                   <div className="flex h-6 w-6 items-center justify-center rounded-full bg-[#22C7C0]/20 text-[#22C7C0]">
                     <Stethoscope className="h-3.5 w-3.5" />
