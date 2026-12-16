@@ -101,6 +101,7 @@ def test_context_uncertainty_staleness_contradictions_and_inactive_dx() -> None:
         ctx = build_clinical_patient_context(db, patient, reference_time=now)
         assert ctx.demographics.egfr == 35.0
         assert [d.condition_name for d in ctx.active_diagnoses] == ["Hypertension"]
+        assert [d.condition_name for d in ctx.unconfirmed_diagnoses] == []
         assert [d.condition_name for d in ctx.inactive_or_resolved_diagnoses] == ["Acute Bronchitis"]
         assert "weight_kg" in ctx.data_quality.missing_context
         assert any("egfr observed" in s for s in ctx.data_quality.stale_observations)
@@ -175,4 +176,55 @@ def test_patient_context_endpoint_enforces_patient_access() -> None:
         assert denied_res.status_code == 404
     finally:
         app.dependency_overrides.clear()
+        db.close()
+
+
+def test_patient_reported_measurement_is_visible_but_not_used_for_clinical_dosing_context() -> None:
+    db = _mem_session_factory()()
+    try:
+        org = OrganizationRow(slug="patient-reported-context", name="Patient Reported Context")
+        db.add(org)
+        db.flush()
+        patient = PatientRow(
+            organization_id=org.id,
+            display_name="Patient Reported Context",
+            age=45,
+            weight_kg=72.0,
+            egfr=88.0,
+            allergy_status="unknown",
+            pregnancy_status="unknown",
+        )
+        db.add(patient)
+        db.flush()
+        db.add(PatientConditionRow(
+            organization_id=org.id,
+            patient_id=patient.id,
+            condition_name="Asthma",
+            clinical_status="active",
+            verification_status="unconfirmed",
+            source="patient_reported",
+        ))
+        db.add(ClinicalObservationRow(
+            organization_id=org.id,
+            patient_id=patient.id,
+            observation_type="weight",
+            value_numeric=42.0,
+            unit="kg",
+            observed_at=datetime(2026, 12, 16, 10, 0, tzinfo=UTC),
+            source="patient_reported",
+            verification_status="unconfirmed",
+        ))
+        db.flush()
+
+        ctx = build_clinical_patient_context(
+            db, patient, reference_time=datetime(2026, 12, 16, 12, 0, tzinfo=UTC)
+        )
+        assert ctx.demographics.weight_kg == 72.0
+        assert [item.condition_name for item in ctx.active_diagnoses] == []
+        assert [item.condition_name for item in ctx.unconfirmed_diagnoses] == ["Asthma"]
+        assert len(ctx.observations) == 1
+        assert ctx.observations[0].value_numeric == 42.0
+        assert ctx.observations[0].source == "patient_reported"
+        assert ctx.observations[0].verification_status == "unconfirmed"
+    finally:
         db.close()

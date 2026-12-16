@@ -6,7 +6,7 @@ from typing import Any, Literal
 from uuid import uuid4
 
 from fastapi import APIRouter, Depends, File, Form, Header, HTTPException, Request, UploadFile, status
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -22,11 +22,14 @@ from ..authorization.permissions import (
 from ..db.models import (
     AlertRow,
     AssessmentRow,
+    ClinicalObservationRow,
     AuditEventRow,
     OperationalNotificationRow,
     OrganizationAccessRequestRow,
     OrganizationMembershipRow,
     OrganizationRow,
+    PatientAllergyRow,
+    PatientConditionRow,
     PatientDocumentRow,
     PatientMedicationRow,
     PatientRow,
@@ -46,6 +49,62 @@ class PatientCorrectionRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
     medication_name: str = Field(min_length=1, max_length=255)
     message: str = Field(min_length=3, max_length=1000)
+
+
+class PatientReportedConditionCreate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    name: str = Field(min_length=1, max_length=255)
+    notes: str | None = Field(default=None, max_length=2000)
+
+    @field_validator("name")
+    @classmethod
+    def clean_name(cls, value: str) -> str:
+        cleaned = value.strip()
+        if not cleaned:
+            raise ValueError("Condition name cannot be blank.")
+        return cleaned
+
+
+class PatientReportedAllergyCreate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    substance: str = Field(min_length=1, max_length=255)
+    reaction: str | None = Field(default=None, max_length=1000)
+    severity: Literal["mild", "moderate", "severe", "unknown"] = "unknown"
+    notes: str | None = Field(default=None, max_length=2000)
+
+    @field_validator("substance")
+    @classmethod
+    def clean_substance(cls, value: str) -> str:
+        cleaned = value.strip()
+        if not cleaned:
+            raise ValueError("Allergen or substance cannot be blank.")
+        return cleaned
+
+
+class PatientReportedObservationCreate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    observation_type: Literal["weight", "height", "blood_pressure", "heart_rate", "temperature", "bmi", "pregnancy_status", "other"]
+    value_numeric: float | None = None
+    value_text: str | None = Field(default=None, max_length=500)
+    unit: str | None = Field(default=None, max_length=64)
+    observed_at: datetime
+    notes: str | None = Field(default=None, max_length=2000)
+
+    @model_validator(mode="after")
+    def validate_value(self) -> "PatientReportedObservationCreate":
+        if (self.value_numeric is None) == (self.value_text is None):
+            raise ValueError("Provide exactly one numeric or text observation value.")
+        if self.observation_type in {"pregnancy_status", "blood_pressure"} and self.value_text is None:
+            raise ValueError("This observation type must be supplied as text.")
+        if self.observation_type not in {"pregnancy_status", "blood_pressure", "other"} and self.value_numeric is None:
+            raise ValueError("This observation type requires a numeric value.")
+        if self.value_numeric is not None and self.value_numeric <= 0:
+            raise ValueError("Measurement values must be greater than zero.")
+        if self.observed_at.tzinfo is not None and self.observed_at > datetime.now(UTC):
+            raise ValueError("Observation date cannot be in the future.")
+        if self.value_text is not None and not self.value_text.strip():
+            raise ValueError("Text observation value cannot be blank.")
+        return self
 
 
 class LinkPatientUserRequest(BaseModel):
@@ -275,8 +334,13 @@ def get_my_patient_record(
         "patient": {
             "id": pat.id,
             "display_name": pat.display_name,
+            "preferred_name": pat.preferred_name,
+            "date_of_birth": pat.date_of_birth.isoformat() if pat.date_of_birth else None,
             "age": pat.age,
             "egfr": pat.egfr,
+            "weight_kg": pat.weight_kg,
+            "allergy_status": pat.allergy_status,
+            "pregnancy_status": pat.pregnancy_status,
         },
         "medications": [
             {
@@ -319,6 +383,170 @@ def get_my_patient_record(
             "no issue found in what was seen does not mean a medication list is safe."
         ),
     }
+
+
+@router.get("/patients/{patient_id}/health-context")
+def get_my_health_context(
+    patient_id: str,
+    user: AuthenticatedUser = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> dict[str, Any]:
+    """Return only the linked patient's longitudinal health context."""
+    link = _require_verified_patient_link(db, user, patient_id)
+    patient = db.get(PatientRow, link.patient_id)
+    if patient is None or patient.archived_at is not None:
+        raise HTTPException(status_code=404, detail="Patient record not found")
+
+    conditions = db.scalars(
+        select(PatientConditionRow)
+        .where(
+            PatientConditionRow.patient_id == patient_id,
+            PatientConditionRow.organization_id == link.organization_id,
+        )
+        .order_by(PatientConditionRow.recorded_at.desc())
+    ).all()
+    allergies = db.scalars(
+        select(PatientAllergyRow)
+        .where(
+            PatientAllergyRow.patient_id == patient_id,
+            PatientAllergyRow.organization_id == link.organization_id,
+        )
+        .order_by(PatientAllergyRow.recorded_at.desc())
+    ).all()
+    observations = db.scalars(
+        select(ClinicalObservationRow)
+        .where(
+            ClinicalObservationRow.patient_id == patient_id,
+            ClinicalObservationRow.organization_id == link.organization_id,
+        )
+        .order_by(ClinicalObservationRow.observed_at.desc())
+        .limit(100)
+    ).all()
+
+    return {
+        "patient_id": patient_id,
+        "allergy_knowledge_status": patient.allergy_status,
+        "conditions": [
+            {
+                "id": row.id, "name": row.condition_name, "clinical_status": row.clinical_status,
+                "verification_status": row.verification_status, "source": row.source,
+                "onset_at": row.onset_at.isoformat() if row.onset_at else None,
+                "recorded_at": row.recorded_at.isoformat(), "notes": row.notes,
+            } for row in conditions
+        ],
+        "allergies": [
+            {
+                "id": row.id, "substance": row.substance, "reaction": row.reaction,
+                "severity": row.severity, "clinical_status": row.clinical_status,
+                "verification_status": row.verification_status, "source": row.source,
+                "onset_at": row.onset_at.isoformat() if row.onset_at else None,
+                "recorded_at": row.recorded_at.isoformat(), "notes": row.notes,
+            } for row in allergies
+        ],
+        "observations": [
+            {
+                "id": row.id, "observation_type": row.observation_type,
+                "value_numeric": row.value_numeric, "value_text": row.value_text,
+                "unit": row.unit, "observed_at": row.observed_at.isoformat(),
+                "verification_status": row.verification_status, "source": row.source,
+                "notes": row.notes,
+            } for row in observations
+        ],
+        "safeguard_notice": "Patient-reported information is not clinically verified. Unknown allergy status does not mean no known allergies.",
+    }
+
+
+def _record_patient_report(
+    db: Session, *, link: PatientUserLinkRow, user: AuthenticatedUser,
+    patient_id: str, record_type: str, record_id: str,
+) -> None:
+    db.add(AuditEventRow(
+        organization_id=link.organization_id,
+        patient_id=patient_id,
+        actor_user_id=str(user.id),
+        action="patient_reported_health_context",
+        target_type=record_type,
+        target_id=record_id,
+        details_json=json.dumps({"source": "patient_reported", "verification_status": "unconfirmed"}),
+    ))
+
+
+@router.post("/patients/{patient_id}/health-context/conditions", status_code=status.HTTP_201_CREATED)
+def add_my_reported_condition(
+    patient_id: str,
+    payload: PatientReportedConditionCreate,
+    user: AuthenticatedUser = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> dict[str, Any]:
+    link = _require_verified_patient_link(db, user, patient_id)
+    patient = db.get(PatientRow, link.patient_id)
+    if patient is None or patient.archived_at is not None:
+        raise HTTPException(status_code=404, detail="Patient record not found")
+    row = PatientConditionRow(
+        organization_id=link.organization_id, patient_id=patient_id,
+        condition_name=payload.name.strip(), clinical_status="active",
+        verification_status="unconfirmed", source="patient_reported",
+        recorded_by=str(user.id), notes=payload.notes.strip() if payload.notes else None,
+    )
+    db.add(row)
+    db.flush()
+    _record_patient_report(db, link=link, user=user, patient_id=patient_id, record_type="patient_condition", record_id=row.id)
+    db.commit()
+    db.refresh(row)
+    return {"id": row.id, "name": row.condition_name, "verification_status": row.verification_status, "source": row.source, "recorded_at": row.recorded_at.isoformat()}
+
+
+@router.post("/patients/{patient_id}/health-context/allergies", status_code=status.HTTP_201_CREATED)
+def add_my_reported_allergy(
+    patient_id: str,
+    payload: PatientReportedAllergyCreate,
+    user: AuthenticatedUser = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> dict[str, Any]:
+    link = _require_verified_patient_link(db, user, patient_id)
+    patient = db.get(PatientRow, link.patient_id)
+    if patient is None or patient.archived_at is not None:
+        raise HTTPException(status_code=404, detail="Patient record not found")
+    row = PatientAllergyRow(
+        organization_id=link.organization_id, patient_id=patient_id,
+        substance=payload.substance.strip(), reaction=payload.reaction.strip() if payload.reaction else None,
+        severity=payload.severity, clinical_status="active", verification_status="unconfirmed",
+        source="patient_reported", recorded_by=str(user.id),
+        notes=payload.notes.strip() if payload.notes else None,
+    )
+    db.add(row)
+    db.flush()
+    _record_patient_report(db, link=link, user=user, patient_id=patient_id, record_type="patient_allergy", record_id=row.id)
+    db.commit()
+    db.refresh(row)
+    return {"id": row.id, "substance": row.substance, "verification_status": row.verification_status, "source": row.source, "recorded_at": row.recorded_at.isoformat()}
+
+
+@router.post("/patients/{patient_id}/health-context/observations", status_code=status.HTTP_201_CREATED)
+def add_my_reported_observation(
+    patient_id: str,
+    payload: PatientReportedObservationCreate,
+    user: AuthenticatedUser = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> dict[str, Any]:
+    link = _require_verified_patient_link(db, user, patient_id)
+    patient = db.get(PatientRow, link.patient_id)
+    if patient is None or patient.archived_at is not None:
+        raise HTTPException(status_code=404, detail="Patient record not found")
+    row = ClinicalObservationRow(
+        organization_id=link.organization_id, patient_id=patient_id,
+        observation_type=payload.observation_type, value_numeric=payload.value_numeric,
+        value_text=payload.value_text.strip() if payload.value_text else None,
+        unit=payload.unit.strip() if payload.unit else None, observed_at=payload.observed_at,
+        source="patient_reported", verification_status="unconfirmed", recorded_by=str(user.id),
+        notes=payload.notes.strip() if payload.notes else None,
+    )
+    db.add(row)
+    db.flush()
+    _record_patient_report(db, link=link, user=user, patient_id=patient_id, record_type="clinical_observation", record_id=row.id)
+    db.commit()
+    db.refresh(row)
+    return {"id": row.id, "observation_type": row.observation_type, "verification_status": row.verification_status, "source": row.source, "recorded_at": row.recorded_at.isoformat()}
 
 
 @router.post("/patients/{patient_id}/documents", status_code=status.HTTP_201_CREATED)

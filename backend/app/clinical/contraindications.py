@@ -110,6 +110,7 @@ def evaluate_patient_contraindications(
     findings: list[UnifiedClinicalFinding] = []
 
     active_dx_lower = [d.condition_name.strip().lower() for d in context.active_diagnoses]
+    unconfirmed_dx_lower = [d.condition_name.strip().lower() for d in context.unconfirmed_diagnoses]
     preg_status = context.demographics.pregnancy_status
     age = context.demographics.age
     weight_kg = context.demographics.weight_kg
@@ -310,14 +311,35 @@ def evaluate_patient_contraindications(
                             rule_code=rcode,
                             rule_version=_RULE_VERSION,
                             title=f"Drug–condition contraindication: {exp.original_name} in {matched_dx}",
-                            explanation=f"Active diagnosis '{matched_dx}' conflicts with '{ing}': {rationale}",
+                            explanation=f"Clinically verified active diagnosis '{matched_dx}' conflicts with '{ing}': {rationale}",
                             suggested_action=f"Review active diagnosis '{matched_dx}' and consider an alternative to {exp.original_name}.",
-                            limitations="Evaluated against active, non-refuted diagnoses only.",
+                            limitations="Evaluated against clinically verified active diagnoses.",
                             involved_medication_names=(exp.original_name,),
                             involved_medication_ids=(med_id,),
                             identity_confidence=exp.identity_confidence,
                             uncertainty=exp.is_ambiguous or exp.identity_confidence < 0.88,
-                            metadata={"matched_diagnosis": matched_dx, "ingredient": ing},
+                            metadata={"matched_diagnosis": matched_dx, "ingredient": ing, "verification_status": "confirmed"},
+                        )
+                    )
+                reported_dx = next((dx for dx in unconfirmed_dx_lower if any(kw in dx for kw in keywords)), None)
+                if reported_dx is not None:
+                    findings.append(
+                        UnifiedClinicalFinding(
+                            finding_id=f"COND-UNVERIFIED:{rcode}:{ing}:{exp.entry_index}",
+                            domain="condition",
+                            issue_type="clinical_review",
+                            severity="low",
+                            rule_code="COND-UNVERIFIED-CONTEXT",
+                            rule_version=_RULE_VERSION,
+                            title=f"Verify reported condition before relying on it: {reported_dx}",
+                            explanation=f"A patient-reported or otherwise unconfirmed condition ('{reported_dx}') may be relevant to {ing}. It is not treated as a verified contraindication.",
+                            suggested_action=f"Confirm whether '{reported_dx}' is current with the patient and care team before making a clinical decision about {exp.original_name}.",
+                            limitations="Patient-reported conditions are retained for review but do not trigger verified-condition contraindication rules.",
+                            involved_medication_names=(exp.original_name,),
+                            involved_medication_ids=(med_id,),
+                            identity_confidence=exp.identity_confidence,
+                            uncertainty=True,
+                            metadata={"matched_diagnosis": reported_dx, "ingredient": ing, "verification_status": "unconfirmed"},
                         )
                     )
 

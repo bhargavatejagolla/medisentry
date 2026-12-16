@@ -390,6 +390,7 @@ def evaluate_renal_safety(
         active_allergies=(),
         inactive_or_unconfirmed_allergies=(),
         active_diagnoses=(),
+        unconfirmed_diagnoses=(),
         inactive_or_resolved_diagnoses=(),
         observations=(),
         medications=ContextMedicationSummary(len(explicit_expanded), 0, 0, 0, 0),

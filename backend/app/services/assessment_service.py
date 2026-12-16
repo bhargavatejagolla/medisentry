@@ -827,13 +827,14 @@ def run_and_persist_assessment(
             for al in (*clinical_ctx.active_allergies, *clinical_ctx.inactive_or_unconfirmed_allergies)
         ],
         "active_diagnoses": [d.condition_name for d in clinical_ctx.active_diagnoses],
+        "unconfirmed_diagnoses": [d.condition_name for d in clinical_ctx.unconfirmed_diagnoses],
         "conditions": [
             {
                 "condition_name": d.condition_name,
                 "clinical_status": d.clinical_status,
                 "verification_status": d.verification_status,
             }
-            for d in (*clinical_ctx.active_diagnoses, *clinical_ctx.inactive_or_resolved_diagnoses)
+            for d in (*clinical_ctx.active_diagnoses, *clinical_ctx.unconfirmed_diagnoses, *clinical_ctx.inactive_or_resolved_diagnoses)
         ],
         "observations": [
             {

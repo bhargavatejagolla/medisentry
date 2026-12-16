@@ -5,6 +5,7 @@ import { z } from "zod";
 import { FileText, MessageSquarePlus, Pill, ShieldCheck, UploadCloud } from "lucide-react";
 import { ApiError, apiRequest } from "@/lib/api";
 import { ErrorPanel } from "@/components/feedback/error-panel";
+import { PatientHealthRecords } from "@/components/patient-health-records";
 
 const LinkedPatientSchema = z.object({
   link_id: z.string(),
@@ -19,8 +20,13 @@ const PortalRecordSchema = z.object({
   patient: z.object({
     id: z.string(),
     display_name: z.string(),
+    preferred_name: z.string().nullable().optional(),
+    date_of_birth: z.string().nullable().optional(),
     age: z.number().nullable().optional(),
     egfr: z.number().nullable().optional(),
+    weight_kg: z.number().nullable().optional(),
+    allergy_status: z.string().nullable().optional(),
+    pregnancy_status: z.string().nullable().optional(),
   }),
   medications: z.array(
     z.object({
@@ -367,6 +373,8 @@ export default function PatientPortalPage() {
           <span>{links[0]!.organization_name}</span>
         </div>
       </div>
+
+      <PatientHealthRecords patient={record.patient} />
 
       <section className="grid gap-3 sm:grid-cols-3">
         {[

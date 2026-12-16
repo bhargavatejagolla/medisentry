@@ -62,6 +62,7 @@ def _fallback_context(patient_row: PatientRow, now: datetime) -> ClinicalPatient
         active_allergies=(),
         inactive_or_unconfirmed_allergies=(),
         active_diagnoses=(),
+        unconfirmed_diagnoses=(),
         inactive_or_resolved_diagnoses=(),
         observations=(),
         medications=ContextMedicationSummary(0, 0, 0, 0, 0),

@@ -58,6 +58,8 @@ class ContextObservation:
     observed_at: str
     age_days: int
     is_stale: bool
+    source: str
+    verification_status: str
 
 
 @dataclass(frozen=True, slots=True)
@@ -83,6 +85,7 @@ class ClinicalPatientContext:
     active_allergies: tuple[ContextAllergy, ...]
     inactive_or_unconfirmed_allergies: tuple[ContextAllergy, ...]
     active_diagnoses: tuple[ContextDiagnosis, ...]
+    unconfirmed_diagnoses: tuple[ContextDiagnosis, ...]
     inactive_or_resolved_diagnoses: tuple[ContextDiagnosis, ...]
     observations: tuple[ContextObservation, ...]
     medications: ContextMedicationSummary
@@ -132,7 +135,10 @@ def build_clinical_patient_context(
         obs_dt = _ensure_utc(o.observed_at)
         age_days = max(0, int((now - obs_dt).total_seconds() // 86400))
         is_stale = (now - obs_dt) > timedelta(days=stale_days)
-        if otype not in latest_obs_by_type:
+        # Patient-submitted measurements remain visible in the longitudinal
+        # record, but are not used as dosing/renal-demographic inputs until a
+        # clinician or pharmacist records a clinical measurement.
+        if otype not in latest_obs_by_type and (o.source != "patient_reported" or o.verification_status == "confirmed"):
             latest_obs_by_type[otype] = o
             if is_stale:
                 stale_notes.append(
@@ -148,6 +154,8 @@ def build_clinical_patient_context(
                 observed_at=obs_dt.isoformat(),
                 age_days=age_days,
                 is_stale=is_stale,
+                source=o.source,
+                verification_status=o.verification_status,
             )
         )
 
@@ -201,6 +209,7 @@ def build_clinical_patient_context(
 
     # 4. Diagnoses / conditions (inactive/resolved separated from active)
     active_dx: list[ContextDiagnosis] = []
+    unconfirmed_dx: list[ContextDiagnosis] = []
     inactive_dx: list[ContextDiagnosis] = []
     seen_dx_names: set[str] = set()
     for c in patient_row.conditions:
@@ -212,8 +221,10 @@ def build_clinical_patient_context(
             source=c.source,
         )
         seen_dx_names.add(c.condition_name.strip().lower())
-        if c.clinical_status == "active" and c.verification_status != "refuted":
+        if c.clinical_status == "active" and c.verification_status == "confirmed":
             active_dx.append(dx)
+        elif c.clinical_status == "active" and c.verification_status in ("unconfirmed", "unknown"):
+            unconfirmed_dx.append(dx)
         else:
             inactive_dx.append(dx)
 
@@ -222,7 +233,7 @@ def build_clinical_patient_context(
             norm_dx = legacy_name.strip().lower()
             if norm_dx not in seen_dx_names:
                 seen_dx_names.add(norm_dx)
-                active_dx.append(
+                unconfirmed_dx.append(
                     ContextDiagnosis(
                         condition_id=None,
                         condition_name=legacy_name.strip(),
@@ -281,6 +292,7 @@ def build_clinical_patient_context(
         active_allergies=tuple(active_allergies),
         inactive_or_unconfirmed_allergies=tuple(inactive_allergies),
         active_diagnoses=tuple(active_dx),
+        unconfirmed_diagnoses=tuple(unconfirmed_dx),
         inactive_or_resolved_diagnoses=tuple(inactive_dx),
         observations=tuple(obs_items),
         medications=med_summary,
