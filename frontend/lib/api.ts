@@ -52,18 +52,29 @@ export class ApiError extends Error {
   }
 }
 
+export type ApiRequestOptions = {
+  /**
+   * Allows explicitly scoped self-service endpoints (currently /portal/*) to run
+   * before a user has an organization membership. The backend must authorize
+   * these routes using the authenticated identity and resource-level checks.
+   */
+  organizationOptional?: boolean;
+};
+
 export async function apiRequest<T>(
   path: string,
   schema: z.ZodSchema<T>,
-  init?: RequestInit
+  init?: RequestInit,
+  options?: ApiRequestOptions
 ): Promise<T> {
-  return req(path, schema, init);
+  return req(path, schema, init, options);
 }
 
 async function req<T>(
   path: string,
   schema: z.ZodSchema<T>,
-  init?: RequestInit
+  init?: RequestInit,
+  options?: ApiRequestOptions
 ): Promise<T> {
   const supabase = createClient();
   const { data: initial, error: sessionError } = await supabase.auth.getSession();
@@ -71,8 +82,12 @@ async function req<T>(
     throw new ApiError(401, "Your session has expired. Please sign in again.");
   }
 
+  if (options?.organizationOptional && !path.startsWith("/portal/")) {
+    throw new ApiError(400, "Organization-free requests are restricted to authenticated patient portal endpoints.");
+  }
+
   const organizationId = getActiveOrganizationId();
-  if (!organizationId) {
+  if (!organizationId && !options?.organizationOptional) {
     throw new ApiError(403, "No active organization selected. Ask your organization administrator for access.");
   }
 
@@ -81,7 +96,7 @@ async function req<T>(
     headers: {
       ...(typeof FormData !== "undefined" && init?.body instanceof FormData ? {} : { "Content-Type": "application/json" }),
       Authorization: `Bearer ${token}`,
-      "X-Organization-ID": organizationId,
+      ...(organizationId ? { "X-Organization-ID": organizationId } : {}),
       ...(init?.headers ?? {}),
     },
     cache: "no-store",

@@ -45,14 +45,14 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   // Global Ctrl+K / Cmd+K shortcut for Command Palette
   useEffect(() => {
     const onShortcut = (e: KeyboardEvent) => {
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
+      if (!pathname.startsWith("/portal") && (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
         e.preventDefault();
         setSearchOpen((prev) => !prev);
       }
     };
     window.addEventListener("keydown", onShortcut);
     return () => window.removeEventListener("keydown", onShortcut);
-  }, []);
+  }, [pathname]);
 
   useEffect(() => {
     try {
@@ -98,6 +98,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   }
 
   const meta = getRouteMeta(pathname);
+  const isPatientPortal = pathname.startsWith("/portal");
 
   return (
     <TooltipProvider delayDuration={200}>
@@ -208,32 +209,42 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               </div>
 
               <div className="flex shrink-0 items-center gap-2">
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  onClick={() => setSearchOpen(true)}
-                  aria-label="Open global search"
-                  className="hidden h-8 gap-2 text-xs text-[var(--foreground-muted)] md:inline-flex"
-                >
-                  <Search className="h-3.5 w-3.5" />
-                  <span>Search patients & meds…</span>
-                  <kbd className="rounded-[var(--radius-xs)] border border-[var(--border)] bg-[var(--surface-sunken)] px-1.5 py-0.5 text-[10px] font-medium text-[var(--foreground-subtle)]">
-                    Ctrl K
-                  </kbd>
-                </Button>
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  onClick={() => setSearchOpen(true)}
-                  aria-label="Open global search"
-                  className="h-8 w-8 md:hidden"
-                >
-                  <Search className="h-4 w-4" />
-                </Button>
-                <Badge variant="info" className="hidden lg:inline-flex">
-                  <ShieldCheck className="h-3.5 w-3.5" />
-                  Decision support only · clinician decides
-                </Badge>
+                {!isPatientPortal && (
+                  <>
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      onClick={() => setSearchOpen(true)}
+                      aria-label="Open global search"
+                      className="hidden h-8 gap-2 text-xs text-[var(--foreground-muted)] md:inline-flex"
+                    >
+                      <Search className="h-3.5 w-3.5" />
+                      <span>Search patients & meds…</span>
+                      <kbd className="rounded-[var(--radius-xs)] border border-[var(--border)] bg-[var(--surface-sunken)] px-1.5 py-0.5 text-[10px] font-medium text-[var(--foreground-subtle)]">
+                        Ctrl K
+                      </kbd>
+                    </Button>
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      onClick={() => setSearchOpen(true)}
+                      aria-label="Open global search"
+                      className="h-8 w-8 md:hidden"
+                    >
+                      <Search className="h-4 w-4" />
+                    </Button>
+                    <Badge variant="info" className="hidden lg:inline-flex">
+                      <ShieldCheck className="h-3.5 w-3.5" />
+                      Decision support only · clinician decides
+                    </Badge>
+                  </>
+                )}
+                {isPatientPortal && (
+                  <Badge variant="success" className="hidden sm:inline-flex">
+                    <ShieldCheck className="h-3.5 w-3.5" />
+                    My secure health space
+                  </Badge>
+                )}
                 <ThemeToggle />
                 <NotificationCenter />
                 <ProfileMenu />
@@ -241,7 +252,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             </div>
           </header>
 
-          <CommandPalette open={searchOpen} onOpenChange={setSearchOpen} />
+          {!isPatientPortal && <CommandPalette open={searchOpen} onOpenChange={setSearchOpen} />}
 
           {/* Route Content */}
           <main

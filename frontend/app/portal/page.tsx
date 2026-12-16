@@ -81,6 +81,19 @@ type PortalRecord = z.infer<typeof PortalRecordSchema>;
 type OnboardingOrg = z.infer<typeof OnboardingOrgSchema>;
 type AccessRequestItem = z.infer<typeof AccessRequestSchema>;
 
+function readableStatus(value: string): string {
+  return value.replace(/[_-]+/g, " ").replace(/\b\w/g, (letter) => letter.toUpperCase());
+}
+
+function processingHelp(value: string): string {
+  const status = value.toLowerCase();
+  if (["queued", "pending"].includes(status)) return "Received · waiting for secure processing";
+  if (["processing", "running"].includes(status)) return "Being processed · staff verification may follow";
+  if (["completed", "complete", "succeeded", "success"].includes(status)) return "Processing complete · check the verified medication list";
+  if (["failed", "error"].includes(status)) return "Processing needs attention · contact your care team";
+  return "Received · status will update when available";
+}
+
 export default function PatientPortalPage() {
   const [links, setLinks] = useState<LinkedPatient[]>([]);
   const [record, setRecord] = useState<PortalRecord | null>(null);
@@ -99,7 +112,6 @@ export default function PatientPortalPage() {
   const [orgs, setOrgs] = useState<OnboardingOrg[]>([]);
   const [myRequests, setMyRequests] = useState<AccessRequestItem[]>([]);
   const [reqOrgId, setReqOrgId] = useState("");
-  const [reqType, setReqType] = useState<"patient_link" | "staff_clinician" | "staff_pharmacist">("patient_link");
   const [reqName, setReqName] = useState("");
   const [reqDob, setReqDob] = useState("");
   const [reqNote, setReqNote] = useState("");
@@ -111,9 +123,9 @@ export default function PatientPortalPage() {
     setError(null);
     try {
       const [myLinks, availOrgs, requests] = await Promise.all([
-        apiRequest("/portal/me", z.array(LinkedPatientSchema)),
-        apiRequest("/portal/organizations", z.array(OnboardingOrgSchema)),
-        apiRequest("/portal/access-requests", z.array(AccessRequestSchema)),
+        apiRequest("/portal/me", z.array(LinkedPatientSchema), undefined, { organizationOptional: true }),
+        apiRequest("/portal/organizations", z.array(OnboardingOrgSchema), undefined, { organizationOptional: true }),
+        apiRequest("/portal/access-requests", z.array(AccessRequestSchema), undefined, { organizationOptional: true }),
       ]);
       setLinks(myLinks);
       setOrgs(availOrgs);
@@ -124,7 +136,9 @@ export default function PatientPortalPage() {
       if (myLinks.length > 0) {
         const rec = await apiRequest(
           `/portal/patients/${encodeURIComponent(myLinks[0]!.patient_id)}`,
-          PortalRecordSchema
+          PortalRecordSchema,
+          undefined,
+          { organizationOptional: true }
         );
         setRecord(rec);
       } else {
@@ -163,7 +177,7 @@ export default function PatientPortalPage() {
       await apiRequest(`/portal/patients/${encodeURIComponent(record.patient.id)}/documents`, z.any(), {
         method: "POST",
         body,
-      });
+      }, { organizationOptional: true });
       setRxPrescriber("");
       setRxSpecialty("");
       setRxFacility("");
@@ -186,7 +200,7 @@ export default function PatientPortalPage() {
       await apiRequest(`/portal/patients/${encodeURIComponent(record.patient.id)}/corrections`, z.any(), {
         method: "POST",
         body: JSON.stringify({ medication_name: medName.trim(), message: correctionMsg.trim() }),
-      });
+      }, { organizationOptional: true });
       setSubmitStatus("Correction request submitted for pharmacist/clinician review.");
       setMedName("");
       setCorrectionMsg("");
@@ -217,12 +231,12 @@ export default function PatientPortalPage() {
         method: "POST",
         body: JSON.stringify({
           organization_id: reqOrgId,
-          request_type: reqType,
+          request_type: "patient_link",
           patient_display_name: reqName.trim() || null,
           patient_dob: reqDob || null,
           note: reqNote.trim() || null,
         }),
-      });
+      }, { organizationOptional: true });
       setReqStatusMsg("Request submitted. The organization administrator has been notified.");
       setReqNote("");
       await loadPortal();
@@ -241,44 +255,42 @@ export default function PatientPortalPage() {
             Patient-First Onboarding
           </div>
           <h1 className="text-xl font-semibold">Welcome to MediSentry</h1>
-          <p className="text-sm text-[var(--foreground-muted)]">
-            New accounts start in Patient Onboarding. Submit a patient-record link request to view your prescriptions and safety notices, or request staff access if you are a clinician or pharmacist.
+          <p className="text-sm leading-6 text-[var(--foreground-muted)]">
+            New accounts start here. Request a secure link to your hospital record. The care team must verify your identity before any clinical information becomes available.
           </p>
         </div>
 
         <form onSubmit={submitOnboardingRequest} className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-6 space-y-4">
-          <h2 className="text-sm font-semibold">Request Organization Access</h2>
+          <div className="flex items-center gap-2">
+            <ShieldCheck className="h-5 w-5 text-[var(--primary)]" />
+            <h2 className="text-sm font-semibold">Connect to your healthcare provider</h2>
+          </div>
+          <p className="text-sm text-[var(--foreground-muted)]">Choose your hospital and provide the details the care team can use to locate your record. Your information stays private until the link is verified.</p>
           <div className="grid gap-3 sm:grid-cols-2">
             <label className="space-y-1 text-xs">
               <span className="font-medium text-[var(--foreground-muted)]">Hospital / Organization</span>
               <select
+                required
+                disabled={orgs.length === 0}
                 value={reqOrgId}
                 onChange={(e) => setReqOrgId(e.target.value)}
                 className="w-full rounded-lg border border-[var(--border)] bg-[var(--background)] px-3 py-2 text-sm"
               >
-                {orgs.map((o) => (
+                {orgs.length === 0 ? (
+                  <option value="">No active organizations available</option>
+                ) : orgs.map((o) => (
                   <option key={o.id} value={o.id}>{o.name}</option>
                 ))}
               </select>
-            </label>
-            <label className="space-y-1 text-xs">
-              <span className="font-medium text-[var(--foreground-muted)]">Account Role Request</span>
-              <select
-                value={reqType}
-                onChange={(e) => setReqType(e.target.value as "patient_link" | "staff_clinician" | "staff_pharmacist")}
-                className="w-full rounded-lg border border-[var(--border)] bg-[var(--background)] px-3 py-2 text-sm"
-              >
-                <option value="patient_link">Patient (Link or Create My Record)</option>
-                <option value="staff_clinician">Clinician / Doctor Access</option>
-                <option value="staff_pharmacist">Pharmacist Access</option>
-              </select>
+              {orgs.length === 0 && <span className="block text-[var(--warning)]">Your hospital may need to activate its MediSentry workspace before you can request a link.</span>}
             </label>
           </div>
 
-          {reqType === "patient_link" && (
-            <div className="grid gap-3 sm:grid-cols-2">
+          <div className="grid gap-3 sm:grid-cols-2">
               <input
                 type="text"
+                required
+                autoComplete="name"
                 value={reqName}
                 onChange={(e) => setReqName(e.target.value)}
                 placeholder="Full name (for record matching)"
@@ -286,13 +298,13 @@ export default function PatientPortalPage() {
               />
               <input
                 type="date"
+                required
                 value={reqDob}
                 onChange={(e) => setReqDob(e.target.value)}
                 aria-label="Date of birth"
                 className="rounded-lg border border-[var(--border)] bg-[var(--background)] px-3 py-2 text-sm"
               />
-            </div>
-          )}
+          </div>
 
           <textarea
             rows={2}
@@ -305,10 +317,10 @@ export default function PatientPortalPage() {
           {reqStatusMsg && <p className="text-xs text-[var(--primary)]">{reqStatusMsg}</p>}
           <button
             type="submit"
-            disabled={submittingReq || !reqOrgId}
+            disabled={submittingReq || !reqOrgId || !reqName.trim() || !reqDob}
             className="rounded-lg bg-[var(--primary)] px-4 py-2 text-sm font-medium text-white disabled:opacity-50"
           >
-            {submittingReq ? "Submitting…" : "Submit Request to Administrator"}
+            {submittingReq ? "Submitting…" : "Request secure record access"}
           </button>
         </form>
 
@@ -335,16 +347,46 @@ export default function PatientPortalPage() {
   }
 
   return (
-    <main className="mx-auto max-w-5xl space-y-6 p-6">
-      <div className="rounded-2xl border border-[var(--glass-border)] bg-[var(--surface)]/80 p-5 backdrop-blur-md">
+    <main className="mx-auto max-w-6xl space-y-6 p-5 sm:p-7">
+      <div className="relative overflow-hidden rounded-3xl border border-[var(--glass-border)] bg-[radial-gradient(ellipse_at_top_right,rgba(32,166,160,0.18),transparent_48%),var(--surface)] p-6 shadow-[var(--shadow-md)] sm:p-8">
         <div className="text-xs font-semibold uppercase tracking-[0.14em] text-[var(--primary)]">
           Patient Portal · {links[0]!.organization_name}
         </div>
-        <h1 className="mt-1 text-2xl font-semibold">{record.patient.display_name}</h1>
-        <p className="mt-1 text-xs text-[var(--foreground-muted)]">{record.safeguard_notice}</p>
+        <div className="mt-3 flex flex-wrap items-end justify-between gap-4">
+          <div>
+            <h1 className="text-3xl font-semibold tracking-tight">Good to see you, {record.patient.display_name.split(" ")[0]}</h1>
+            <p className="mt-2 text-sm text-[var(--foreground-muted)]">Your personal medication and care information, in one place.</p>
+          </div>
+          <div className="rounded-2xl border border-[var(--status-active-border)] bg-[var(--status-active-bg)] px-3 py-2 text-xs font-medium text-[var(--status-active-fg)]">
+            <span className="mr-2 inline-block h-2 w-2 rounded-full bg-[var(--success)]" />Verified patient link
+          </div>
+        </div>
+        <div className="mt-5 flex flex-wrap gap-x-5 gap-y-2 text-xs text-[var(--foreground-muted)]">
+          {record.patient.age != null && <span>Age {record.patient.age}</span>}
+          {record.patient.egfr != null && <span>Latest recorded eGFR: {record.patient.egfr}</span>}
+          <span>{links[0]!.organization_name}</span>
+        </div>
       </div>
 
-      <section className="rounded-xl border border-[var(--border)] bg-[var(--surface)] p-5 space-y-3">
+      <section className="grid gap-3 sm:grid-cols-3">
+        {[
+          { label: "Medications on record", value: record.medications.length, detail: "Current and historical entries", icon: Pill },
+          { label: "Prescription documents", value: record.documents.length, detail: "Uploaded to your care record", icon: FileText },
+          { label: "Reviewed safety notices", value: record.reviewed_safety_notices.length, detail: "Shared after staff review", icon: ShieldCheck },
+        ].map((item) => (
+          <div key={item.label} className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4">
+            <div className="flex items-center justify-between text-[var(--foreground-muted)]"><span className="text-xs font-medium">{item.label}</span><item.icon className="h-4 w-4 text-[var(--primary)]" /></div>
+            <div className="mt-3 text-3xl font-semibold tabular-nums">{item.value}</div>
+            <p className="mt-1 text-xs text-[var(--foreground-subtle)]">{item.detail}</p>
+          </div>
+        ))}
+      </section>
+
+      <div className="rounded-2xl border border-[var(--severity-review-border)] bg-[var(--severity-review-bg)] p-4 text-sm">
+        <div className="flex items-start gap-3"><ShieldCheck className="mt-0.5 h-5 w-5 shrink-0 text-[var(--primary)]" /><div><p className="font-semibold">A note about medication safety</p><p className="mt-1 text-xs leading-5 text-[var(--foreground-muted)]">{record.safeguard_notice}</p></div></div>
+      </div>
+
+      <section className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-5 space-y-3">
         <div className="flex items-center gap-2 text-sm font-semibold">
           <Pill className="h-4 w-4 text-[var(--primary)]" />
           My Medication History ({record.medications.length})
@@ -355,19 +397,23 @@ export default function PatientPortalPage() {
           <div className="space-y-2">
             {record.medications.map((m) => (
               <div key={m.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[var(--border)] p-3 text-sm">
-                <div>
-                  <span className="font-medium">{m.name}</span>
-                  {m.dose_text && <span className="ml-2 text-xs text-[var(--foreground-muted)]">{m.dose_text}</span>}
+                <div className="min-w-0">
+                  <div className="font-medium">{m.name}</div>
+                  <div className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-xs text-[var(--foreground-muted)]">
+                    {m.dose_text && <span>{m.dose_text}</span>}
+                    {m.frequency && <span>{m.frequency}</span>}
+                    {m.source && <span>Source: {readableStatus(m.source)}</span>}
+                  </div>
                 </div>
-                <span className="rounded bg-[var(--surface-sunken)] px-2 py-0.5 text-xs">{m.status}</span>
+                <span className="shrink-0 rounded-full border border-[var(--border)] bg-[var(--surface-sunken)] px-2.5 py-1 text-[11px] font-medium">{readableStatus(m.status)}</span>
               </div>
             ))}
           </div>
         )}
       </section>
 
-      <div className="grid gap-6 md:grid-cols-2">
-        <section className="rounded-xl border border-[var(--border)] bg-[var(--surface)] p-5 space-y-3">
+      <div className="grid gap-5 lg:grid-cols-2">
+        <section className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-5 space-y-3">
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2 text-sm font-semibold">
               <FileText className="h-4 w-4 text-[var(--primary)]" />
@@ -430,8 +476,9 @@ export default function PatientPortalPage() {
                 <li key={d.id} className="flex items-center justify-between gap-2 rounded border border-[var(--border)] p-2.5">
                   <div className="min-w-0">
                     <div className="truncate font-medium">{d.filename}</div>
+                    <div className="mt-1 text-xs text-[var(--foreground-subtle)]">{processingHelp(d.processing_status)}</div>
                     {(d.prescriber_name || d.facility_name || d.prescription_date) && (
-                      <div className="truncate text-xs text-[var(--foreground-muted)]">
+                      <div className="mt-1 truncate text-xs text-[var(--foreground-muted)]">
                         {d.prescriber_name ?? "Prescriber unspecified"}
                         {d.prescriber_specialty ? ` (${d.prescriber_specialty})` : ""}
                         {d.facility_name ? ` · ${d.facility_name}` : ""}
@@ -440,7 +487,7 @@ export default function PatientPortalPage() {
                     )}
                   </div>
                   <span className="shrink-0 rounded bg-[var(--surface-sunken)] px-2 py-0.5 text-xs text-[var(--foreground-muted)]">
-                    {d.processing_status}
+                    {readableStatus(d.processing_status)}
                   </span>
                 </li>
               ))}
@@ -448,7 +495,7 @@ export default function PatientPortalPage() {
           )}
         </section>
 
-        <section className="rounded-xl border border-[var(--border)] bg-[var(--surface)] p-5 space-y-3">
+        <section className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-5 space-y-3">
           <div className="flex items-center gap-2 text-sm font-semibold">
             <ShieldCheck className="h-4 w-4 text-[var(--primary)]" />
             Reviewed Safety Notices ({record.reviewed_safety_notices.length})
@@ -461,7 +508,10 @@ export default function PatientPortalPage() {
             <ul className="space-y-2 text-sm">
               {record.reviewed_safety_notices.map((a) => (
                 <li key={a.id} className="rounded border border-[var(--border)] p-2.5">
-                  <div className="font-medium">{a.title} ({a.severity})</div>
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="font-medium">{a.title}</div>
+                    <span className="rounded-full border border-[var(--border)] px-2 py-0.5 text-[11px] capitalize">{a.severity} · {readableStatus(a.status)}</span>
+                  </div>
                   {a.recommended_action && (
                     <div className="mt-1 text-xs text-[var(--foreground-muted)]">{a.recommended_action}</div>
                   )}
@@ -472,7 +522,7 @@ export default function PatientPortalPage() {
         </section>
       </div>
 
-      <section className="rounded-xl border border-[var(--border)] bg-[var(--surface)] p-5 space-y-3">
+      <section className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-5 space-y-3">
         <div className="flex items-center gap-2 text-sm font-semibold">
           <MessageSquarePlus className="h-4 w-4 text-[var(--primary)]" />
           Request Medication Correction or Clarification
