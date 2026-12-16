@@ -3,6 +3,7 @@
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { ArrowRight, Cpu, Database, Lock, ShieldCheck } from "lucide-react";
+import GradientText from "@/components/ui/gradient-text";
 import { Reveal, SectionHeader } from "./motion-primitives";
 
 const BrandRevealScene = dynamic(
@@ -134,9 +135,16 @@ export function GovernanceAndFinalSections({ isAuthenticated }: { isAuthenticate
 
           {/* Massive Full-Width MEDISENTRY Wordmark */}
           <div className="mt-16 select-none">
-            <div className="font-display bg-gradient-to-r from-[#E8F4F5]/95 via-[#69D9F0] to-[#22C7C0]/85 bg-clip-text text-[clamp(3.2rem,14vw,11.5rem)] font-bold leading-none tracking-[0.06em] text-transparent opacity-95">
+            <GradientText
+              colors={["#E8F4F5", "#69D9F0", "#22C7C0"]}
+              animationSpeed={9}
+              variant="linear"
+              glow={0.26}
+              followPointer
+              className="font-display text-[clamp(3.2rem,14vw,11.5rem)] font-bold leading-none tracking-[0.06em]"
+            >
               MEDISENTRY
-            </div>
+            </GradientText>
             <div className="mt-3 text-xs font-semibold tracking-[0.34em] text-[#8BA9B8]">
               CLINICAL MEDICATION INTELLIGENCE
             </div>

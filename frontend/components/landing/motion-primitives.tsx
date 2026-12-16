@@ -2,6 +2,7 @@
 
 import type { ReactNode } from "react";
 import { motion, useReducedMotion } from "framer-motion";
+import GradientText from "@/components/ui/gradient-text";
 
 export const MOTION_EASE = [0.22, 1, 0.36, 1] as const;
 
@@ -60,9 +61,14 @@ export function SectionHeader({
           {accent ? (
             <>
               {" "}
-              <span className="animate-gradient-x bg-gradient-to-r from-[#22C7C0] via-[#69D9F0] to-[#A99BFF] bg-[length:200%_auto] bg-clip-text text-transparent">
+              <GradientText
+                colors={["#22C7C0", "#69D9F0", "#A99BFF"]}
+                animationSpeed={8}
+                variant="flow"
+                glow={0.22}
+              >
                 {accent}
-              </span>
+              </GradientText>
             </>
           ) : null}
         </h2>

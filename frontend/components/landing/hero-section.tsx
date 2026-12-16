@@ -4,6 +4,7 @@ import { useState } from "react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { motion } from "framer-motion";
+import GradientText from "@/components/ui/gradient-text";
 import {
   AlertTriangle,
   ArrowRight,
@@ -170,9 +171,15 @@ export function HeroSection({
             className="font-display mt-5 text-4xl font-bold leading-[1.06] tracking-tight text-[#E8F4F5] sm:text-5xl lg:text-[3.35rem]"
           >
             From fragmented prescriptions to{" "}
-            <span className="animate-gradient-x bg-gradient-to-r from-[#22C7C0] via-[#69D9F0] to-[#A99BFF] bg-[length:200%_auto] bg-clip-text text-transparent">
+            <GradientText
+              colors={["#22C7C0", "#69D9F0", "#A99BFF"]}
+              animationSpeed={7}
+              variant="flow"
+              glow={0.32}
+              followPointer
+            >
               confident clinical decisions.
-            </span>
+            </GradientText>
           </motion.h1>
 
           <motion.p
