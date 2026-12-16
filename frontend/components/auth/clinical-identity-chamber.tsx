@@ -79,14 +79,20 @@ export function ClinicalIdentityChamber({
   mode,
   focusedField,
   submitting,
+  typingTick = 0,
 }: {
   mode: "login" | "signup";
   focusedField: "none" | "name" | "email" | "password";
   submitting: boolean;
+  typingTick?: number;
 }) {
   const mountRef = useRef<HTMLDivElement>(null);
-  const stateRef = useRef({ mode, focusedField, submitting });
-  stateRef.current = { mode, focusedField, submitting };
+  const stateRef = useRef({ mode, focusedField, submitting, typingTick });
+  const pulseEnergyRef = useRef(0);
+  if (stateRef.current.typingTick !== typingTick) {
+    pulseEnergyRef.current = 1.0;
+  }
+  stateRef.current = { mode, focusedField, submitting, typingTick };
 
   useEffect(() => {
     const container = mountRef.current;
@@ -373,7 +379,9 @@ export function ClinicalIdentityChamber({
       const { mode: curMode, focusedField: curFocus, submitting: curBusy } =
         stateRef.current;
 
-      const speedMult = curBusy ? 2.2 : curFocus !== "none" ? 1.35 : 1.0;
+      pulseEnergyRef.current *= 0.94;
+      const energy = pulseEnergyRef.current;
+      const speedMult = curBusy ? 2.4 : curFocus !== "none" ? 1.55 + energy * 1.1 : 1.0;
 
       if (!reducedMotion) {
         for (const m of streamMats) {
@@ -386,16 +394,18 @@ export function ClinicalIdentityChamber({
 
         const targetRotY = curMode === "signup" ? -0.35 : 0.08;
         shieldGroup.rotation.y +=
-          (targetRotY + Math.sin(t * 0.9) * 0.14 - shieldGroup.rotation.y) *
-          0.06;
+          (targetRotY + Math.sin(t * 0.9) * 0.14 + energy * 0.18 - shieldGroup.rotation.y) *
+          0.08;
         shieldGroup.position.y = 0.08 + Math.sin(t * 1.5) * 0.035;
+        shieldGroup.scale.setScalar(1 + energy * 0.08);
+        shieldMat.emissiveIntensity = 0.85 + energy * 0.9 + (curFocus !== "none" ? 0.25 : 0);
 
         capsule1.position.y = 0.55 + Math.sin(t * 1.4) * 0.06;
-        capsule1.rotation.z = -0.6 + Math.sin(t * 0.8) * 0.12;
+        capsule1.rotation.z = -0.6 + Math.sin(t * 0.8) * 0.12 + energy * 0.2;
         capsule2.position.y = -0.52 + Math.cos(t * 1.6) * 0.05;
 
-        ring1.rotation.z = t * 0.25;
-        ring2.rotation.z = -t * 0.18;
+        ring1.rotation.z = t * (0.25 + energy * 0.45);
+        ring2.rotation.z = -t * (0.18 + energy * 0.35);
         dust.rotation.y = t * 0.025;
       }
 
