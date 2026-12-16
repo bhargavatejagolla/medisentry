@@ -5,6 +5,7 @@ import dynamic from "next/dynamic";
 import Link from "next/link";
 import { motion } from "framer-motion";
 import GradientText from "@/components/ui/gradient-text";
+import Shuffle from "@/components/ui/shuffle";
 import {
   AlertTriangle,
   ArrowRight,
@@ -161,7 +162,16 @@ export function HeroSection({
             className="inline-flex items-center gap-2 rounded-full border border-[#22C7C0]/40 bg-[#0D2632]/85 px-3.5 py-1.5 text-[11px] font-semibold tracking-[0.14em] text-[#69D9F0] shadow-[0_0_24px_rgba(34,199,192,0.16)]"
           >
             <Sparkles className="h-3.5 w-3.5 text-[#22C7C0]" />
-            CLINICAL MEDICATION INTELLIGENCE PLATFORM
+            <Shuffle
+              text="CLINICAL MEDICATION INTELLIGENCE PLATFORM"
+              tag="span"
+              effect="slide"
+              shuffleDirection="right"
+              duration={0.3}
+              stagger={0.018}
+              accentColor="#A99BFF"
+              hoverRadius={50}
+            />
           </motion.div>
 
           <h1 className="font-display mt-5 text-4xl font-bold leading-[1.06] tracking-tight text-[#E8F4F5] sm:text-5xl lg:text-[3.35rem]">
@@ -321,7 +331,7 @@ export function HeroSection({
                     baseRx={idx === 0 ? 3 : idx === 2 ? -3 : 0}
                     baseRy={11}
                     baseRz={idx === 0 ? -1.5 : idx === 2 ? 1.5 : 0}
-                    className={`rounded-2xl border ${card.border} bg-gradient-to-br from-[#0D2632]/82 via-[#06131C]/78 to-[#06131C]/88 p-3 shadow-[inset_0_1px_0_rgba(232,244,245,0.2),0_22px_48px_rgba(0,0,0,0.58)] backdrop-blur-xl`}
+                    className={`rounded-2xl border ${card.border} bg-gradient-to-br from-[#103242]/56 via-[#06131C]/48 to-[#06131C]/62 p-3 shadow-[inset_0_1px_0_rgba(232,244,245,0.24),0_22px_48px_rgba(0,0,0,0.58)] backdrop-blur-2xl backdrop-saturate-150`}
                   >
                     <div className="flex items-start justify-between gap-2">
                       <div className="flex items-center gap-1.5">
@@ -363,7 +373,7 @@ export function HeroSection({
               <TiltCard
                 baseRx={2}
                 baseRy={-11}
-                className="rounded-2xl border border-[#22C7C0]/60 bg-gradient-to-bl from-[#10323F]/85 via-[#06131C]/84 to-[#06131C]/92 p-3.5 shadow-[inset_0_1px_0_rgba(105,217,240,0.34),0_26px_60px_rgba(0,0,0,0.62),0_0_40px_rgba(34,199,192,0.2)] backdrop-blur-xl"
+                className="rounded-2xl border border-[#22C7C0]/60 bg-gradient-to-bl from-[#123848]/58 via-[#06131C]/50 to-[#06131C]/64 p-3.5 shadow-[inset_0_1px_0_rgba(105,217,240,0.36),0_26px_60px_rgba(0,0,0,0.62),0_0_40px_rgba(34,199,192,0.2)] backdrop-blur-2xl backdrop-saturate-150"
               >
                 <div className="flex items-center gap-2">
                   <div className="flex h-6 w-6 items-center justify-center rounded-full bg-[#22C7C0]/20 text-[#22C7C0]">
@@ -415,19 +425,19 @@ export function HeroSection({
         </motion.div>
       </div>
 
-      {/* 4-Column Capability Strip */}
+      {/* 4-Column Glassmorphic Capability Strip */}
       <motion.div
         initial={{ opacity: 0, y: 14 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.55, delay: 0.55 }}
-        className="mt-8 grid gap-3 rounded-2xl border border-[#123C46]/90 bg-[#0D2632]/55 p-3 backdrop-blur-xl sm:grid-cols-2 lg:grid-cols-4"
+        className="glass-optical mt-8 grid gap-3 rounded-2xl p-3 sm:grid-cols-2 lg:grid-cols-4"
       >
         {CAPABILITIES.map((cap) => {
           const Icon = cap.icon;
           return (
             <div
               key={cap.title}
-              className="flex items-center gap-3 rounded-xl border border-[#123C46]/50 bg-[#06131C]/45 px-3.5 py-2.5 transition-colors hover:border-[#22C7C0]/45"
+              className="glass-frosted flex items-center gap-3 rounded-xl px-3.5 py-2.5 transition-all hover:-translate-y-0.5 hover:border-[#22C7C0]/55"
             >
               <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-[#123C46] bg-[#0D2632]">
                 <Icon className={`h-4 w-4 ${cap.tone}`} />

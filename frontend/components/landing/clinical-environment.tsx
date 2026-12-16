@@ -9,6 +9,7 @@ interface MicroParticle {
   vy: number;
   r: number;
   depth: number;
+  life?: number;
 }
 
 export function ClinicalEnvironment({
@@ -36,15 +37,16 @@ export function ClinicalEnvironment({
     let width = (canvas.width = window.innerWidth);
     let height = (canvas.height = window.innerHeight);
 
-    const count = width < 768 ? 18 : 44;
-    const particles: MicroParticle[] = Array.from({ length: count }, () => {
-      const depth = 0.4 + Math.random() * 0.6;
+    const baseCount = width < 768 ? 16 : 36;
+    const maxTotal = width < 768 ? 56 : 120;
+    const particles: MicroParticle[] = Array.from({ length: baseCount }, () => {
+      const depth = 0.45 + Math.random() * 0.55;
       return {
         x: Math.random() * width,
         y: Math.random() * height,
-        vx: (Math.random() - 0.5) * 0.2 * depth,
-        vy: (Math.random() - 0.5) * 0.2 * depth,
-        r: (0.9 + Math.random() * 1.3) * depth,
+        vx: (Math.random() - 0.5) * 0.24 * depth,
+        vy: (Math.random() - 0.5) * 0.24 * depth,
+        r: (1.0 + Math.random() * 1.4) * depth,
         depth,
       };
     });
@@ -56,12 +58,29 @@ export function ClinicalEnvironment({
     window.addEventListener("resize", onResize);
 
     let rafId = 0;
-    const ripples: Array<{ x: number; y: number; r: number; alpha: number }> = [];
 
+    // Clicking anywhere spawns a cluster of interactive constellation nodes & connecting sticks
     const onPointerDown = (e: PointerEvent) => {
       if (reducedMotion || pausedRef.current) return;
-      ripples.push({ x: e.clientX, y: e.clientY, r: 4, alpha: 0.65 });
-      if (ripples.length > 6) ripples.shift();
+      const spawnCount = width < 768 ? 4 : 7;
+      for (let i = 0; i < spawnCount; i += 1) {
+        const angle = (Math.PI * 2 * i) / spawnCount + (Math.random() - 0.5) * 0.6;
+        const speed = 0.35 + Math.random() * 0.55;
+        const depth = 0.65 + Math.random() * 0.35;
+        particles.push({
+          x: e.clientX + Math.cos(angle) * (6 + Math.random() * 14),
+          y: e.clientY + Math.sin(angle) * (6 + Math.random() * 14),
+          vx: Math.cos(angle) * speed,
+          vy: Math.sin(angle) * speed,
+          r: (1.2 + Math.random() * 1.2) * depth,
+          depth,
+          life: 1.0,
+        });
+      }
+      while (particles.length > maxTotal) {
+        const idx = particles.findIndex((p) => p.life !== undefined);
+        particles.splice(idx >= 0 ? idx : 0, 1);
+      }
     };
     window.addEventListener("pointerdown", onPointerDown, { passive: true });
 
@@ -71,55 +90,49 @@ export function ClinicalEnvironment({
         return;
       }
       ctx.clearRect(0, 0, width, height);
-      const alphaScale = Math.max(0.2, intensityRef.current);
+      const alphaScale = Math.max(0.25, intensityRef.current);
 
-      for (let i = 0; i < particles.length; i += 1) {
+      for (let i = particles.length - 1; i >= 0; i -= 1) {
         const a = particles[i]!;
         if (!reducedMotion && !pausedRef.current) {
           a.x += a.vx;
           a.y += a.vy;
+          // Gentle damping on user-spawned burst particles
+          if (a.life !== undefined) {
+            a.vx *= 0.992;
+            a.vy *= 0.992;
+            a.life -= 0.0012;
+            if (a.life <= 0.02) {
+              particles.splice(i, 1);
+              continue;
+            }
+          }
           if (a.x < 0 || a.x > width) a.vx *= -1;
           if (a.y < 0 || a.y > height) a.vy *= -1;
         }
+      }
+
+      for (let i = 0; i < particles.length; i += 1) {
+        const a = particles[i]!;
+        const lifeA = a.life ?? 1;
         ctx.beginPath();
         ctx.arc(a.x, a.y, a.r, 0, Math.PI * 2);
-        ctx.fillStyle = `rgba(105, 217, 240, ${(0.18 + a.depth * 0.2) * alphaScale})`;
+        ctx.fillStyle = `rgba(105, 217, 240, ${(0.24 + a.depth * 0.24) * alphaScale * lifeA})`;
         ctx.fill();
 
         for (let j = i + 1; j < particles.length; j += 1) {
           const b = particles[j]!;
           const dist = Math.hypot(a.x - b.x, a.y - b.y);
-          if (dist < 165) {
+          if (dist < 175) {
+            const lifeFade = Math.min(lifeA, b.life ?? 1);
             ctx.beginPath();
             ctx.moveTo(a.x, a.y);
             ctx.lineTo(b.x, b.y);
-            ctx.strokeStyle = `rgba(34, 199, 192, ${(1 - dist / 165) * 0.14 * alphaScale})`;
-            ctx.lineWidth = 0.8;
+            ctx.strokeStyle = `rgba(34, 199, 192, ${(1 - dist / 175) * 0.22 * alphaScale * lifeFade})`;
+            ctx.lineWidth = 0.95;
             ctx.stroke();
           }
         }
-      }
-
-      // Expanding telemetry click ripples
-      for (let k = ripples.length - 1; k >= 0; k -= 1) {
-        const rp = ripples[k]!;
-        rp.r += 4.2;
-        rp.alpha *= 0.94;
-        if (rp.alpha < 0.015) {
-          ripples.splice(k, 1);
-          continue;
-        }
-        ctx.beginPath();
-        ctx.arc(rp.x, rp.y, rp.r, 0, Math.PI * 2);
-        ctx.strokeStyle = `rgba(105, 217, 240, ${rp.alpha * 0.55})`;
-        ctx.lineWidth = 1.25;
-        ctx.stroke();
-
-        ctx.beginPath();
-        ctx.arc(rp.x, rp.y, rp.r * 0.58, 0, Math.PI * 2);
-        ctx.strokeStyle = `rgba(169, 155, 255, ${rp.alpha * 0.35})`;
-        ctx.lineWidth = 0.9;
-        ctx.stroke();
       }
 
       if (!reducedMotion) {

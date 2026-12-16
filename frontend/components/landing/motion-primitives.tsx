@@ -3,6 +3,7 @@
 import type { ReactNode } from "react";
 import { motion, useReducedMotion } from "framer-motion";
 import GradientText from "@/components/ui/gradient-text";
+import Shuffle from "@/components/ui/shuffle";
 
 export const MOTION_EASE = [0.22, 1, 0.36, 1] as const;
 
@@ -51,11 +52,17 @@ export function SectionHeader({
   return (
     <Reveal>
       <div className="max-w-2xl">
-        <div
+        <Shuffle
+          text={eyebrow}
+          tag="div"
+          effect="slide"
+          shuffleDirection="up"
+          duration={0.32}
+          stagger={0.02}
+          accentColor={tone === "violet" ? "#69D9F0" : "#22C7C0"}
           className={`text-[11px] font-semibold uppercase tracking-[0.18em] ${eyebrowColor}`}
-        >
-          {eyebrow}
-        </div>
+          hoverRadius={55}
+        />
         <h2 className="font-display mt-2.5 text-3xl font-semibold tracking-tight text-[#E8F4F5] sm:text-4xl">
           {title}
           {accent ? (

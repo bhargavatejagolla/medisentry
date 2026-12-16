@@ -55,8 +55,8 @@ export function LandingNavbar({ isAuthenticated }: { isAuthenticated: boolean })
       <div
         className={`mx-auto flex max-w-7xl items-center justify-between gap-4 rounded-full border px-4 py-2.5 transition-all duration-300 sm:px-6 ${
           scrolled
-            ? "border-[#22C7C0]/30 bg-[#06131C]/86 shadow-[0_16px_48px_rgba(0,0,0,0.55),inset_0_1px_0_rgba(232,244,245,0.12)] backdrop-blur-2xl"
-            : "border-[#22C7C0]/20 bg-[#06131C]/58 shadow-[0_10px_36px_rgba(0,0,0,0.35),inset_0_1px_0_rgba(232,244,245,0.08)] backdrop-blur-xl"
+            ? "border-[#69D9F0]/30 bg-gradient-to-b from-[#0E2B3A]/62 via-[#06131C]/52 to-[#06131C]/62 shadow-[0_16px_48px_rgba(0,0,0,0.52),inset_0_1px_0_rgba(232,244,245,0.24)] backdrop-blur-2xl backdrop-saturate-150"
+            : "border-[#69D9F0]/22 bg-gradient-to-b from-[#0E2B3A]/44 via-[#06131C]/34 to-[#06131C]/44 shadow-[0_10px_36px_rgba(0,0,0,0.35),inset_0_1px_0_rgba(232,244,245,0.16)] backdrop-blur-2xl backdrop-saturate-150"
         }`}
       >
         <Link href="/welcome" className="group flex items-center gap-2.5">

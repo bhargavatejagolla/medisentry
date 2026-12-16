@@ -140,6 +140,7 @@ function createFresnelMaterial(
   rimPower = 2.2,
   opacity = 0.86,
   bottomFade = 1.0,
+  useAdditive = true,
 ): THREE.ShaderMaterial {
   return new THREE.ShaderMaterial({
     uniforms: {
@@ -156,7 +157,7 @@ function createFresnelMaterial(
     transparent: true,
     depthWrite: false,
     side: THREE.DoubleSide,
-    blending: THREE.AdditiveBlending,
+    blending: useAdditive ? THREE.AdditiveBlending : THREE.NormalBlending,
   });
 }
 
@@ -283,7 +284,7 @@ export function HoloScene({ className = "" }: { className?: string }) {
       renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
       renderer.setSize(width, height);
       renderer.toneMapping = THREE.ACESFilmicToneMapping;
-      renderer.toneMappingExposure = 0.86;
+      renderer.toneMappingExposure = 0.94;
       container.appendChild(renderer.domElement);
 
       const scene = new THREE.Scene();
@@ -300,9 +301,9 @@ export function HoloScene({ className = "" }: { className?: string }) {
       composer.addPass(new RenderPass(scene, camera));
       const bloomPass = new UnrealBloomPass(
         new THREE.Vector2(width, height),
-        0.14,
-        0.28,
-        0.8,
+        0.16,
+        0.3,
+        0.78,
       );
       composer.addPass(bloomPass);
       composer.addPass(new OutputPass());
@@ -310,11 +311,11 @@ export function HoloScene({ className = "" }: { className?: string }) {
       const stageGroup = new THREE.Group();
       scene.add(stageGroup);
 
-      // System-specific Fresnel holographic shaders tuned for ultra-sharp anatomical clarity
-      const bodyMat = createFresnelMaterial(0x1eb8b2, 0x69d9f0, 4.5, 0.42, 1.0);
-      const lungMat = createFresnelMaterial(0x3cb4d9, 0x9b8cff, 2.2, 0.66, 1.0);
-      const heartMat = createFresnelMaterial(0xf16d83, 0xa99bff, 1.9, 0.76, 0.0);
-      const renalMat = createFresnelMaterial(0xf5b94c, 0xf16d83, 1.9, 0.8, 0.0);
+      // Brighter crisp outer silhouette + darker, deeply saturated internal organs (NormalBlending prevents white washout)
+      const bodyMat = createFresnelMaterial(0x2ee0d8, 0x7be8ff, 4.7, 0.58, 1.0, true);
+      const lungMat = createFresnelMaterial(0x1e6f99, 0x5248b8, 2.2, 0.64, 1.0, false);
+      const heartMat = createFresnelMaterial(0xb8294a, 0x6b4ce6, 1.85, 0.84, 0.0, false);
+      const renalMat = createFresnelMaterial(0xb86e18, 0xb83850, 1.85, 0.82, 0.0, false);
       disposables.push(bodyMat, lungMat, heartMat, renalMat);
 
       const systemMaterials: Record<TargetSystem, THREE.ShaderMaterial> = {

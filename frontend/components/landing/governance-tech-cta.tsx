@@ -4,6 +4,7 @@ import dynamic from "next/dynamic";
 import Link from "next/link";
 import { ArrowRight, Cpu, Database, Lock, ShieldCheck } from "lucide-react";
 import GradientText from "@/components/ui/gradient-text";
+import Shuffle from "@/components/ui/shuffle";
 import { Reveal, SectionHeader } from "./motion-primitives";
 
 const BrandRevealScene = dynamic(
@@ -50,13 +51,21 @@ export function GovernanceAndFinalSections({ isAuthenticated }: { isAuthenticate
               title="Every decision has evidence,"
               accent="provenance, and accountability."
             />
-            <div className="rounded-2xl border border-[#22C7C0]/40 bg-[#0D2632]/75 px-5 py-3 text-right backdrop-blur-md">
+            <div className="glass-optical rounded-2xl px-5 py-3 text-right">
               <div className="text-[10px] font-semibold uppercase tracking-wider text-[#8BA9B8]">
                 HC-04 Train Primary Score
               </div>
-              <div className="font-mono text-2xl font-semibold text-[#69D9F0]">
-                0.9423
-              </div>
+              <Shuffle
+                text="0.9423"
+                tag="div"
+                effect="blur"
+                shuffleDirection="up"
+                duration={0.45}
+                stagger={0.04}
+                textAlign="right"
+                accentColor="#A99BFF"
+                className="font-mono text-2xl font-semibold text-[#69D9F0]"
+              />
             </div>
           </div>
 
@@ -78,9 +87,9 @@ export function GovernanceAndFinalSections({ isAuthenticated }: { isAuthenticate
           </div>
 
           <Reveal delay={0.14}>
-            <div className="mt-6 grid gap-3 rounded-2xl border border-[#123C46]/80 bg-[#0D2632]/55 p-4 backdrop-blur-xl sm:grid-cols-2 lg:grid-cols-4">
+            <div className="glass-optical mt-6 grid gap-3 rounded-2xl p-4 sm:grid-cols-2 lg:grid-cols-4">
               {TECH_STACK.map((item) => (
-                <div key={item.label} className="rounded-xl border border-[#123C46]/70 bg-[#06131C]/75 p-3.5">
+                <div key={item.label} className="glass-frosted rounded-xl p-3.5 transition-transform hover:-translate-y-0.5">
                   <div className="flex items-center gap-1.5 text-[11px] font-semibold text-[#69D9F0]">
                     <Cpu className="h-3.5 w-3.5" />
                     {item.label}
