@@ -166,6 +166,24 @@ export function getRouteMeta(pathname: string): {
       breadcrumbs: [{ label: "MediSentry", href: "/" }, { label: "Overview" }],
     };
   }
+  if (pathname === "/clinical") {
+    return {
+      title: "Clinician Workspace",
+      breadcrumbs: [
+        { label: "MediSentry", href: "/" },
+        { label: "Clinician Workspace" },
+      ],
+    };
+  }
+  if (pathname === "/settings") {
+    return {
+      title: "Organization Administration",
+      breadcrumbs: [
+        { label: "MediSentry", href: "/" },
+        { label: "Administration" },
+      ],
+    };
+  }
   if (pathname === "/medications") {
     return {
       title: "Medication Intelligence",
