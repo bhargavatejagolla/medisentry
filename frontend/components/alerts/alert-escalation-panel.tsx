@@ -37,14 +37,7 @@ export function AlertEscalationPanel({
     enabled: canEscalate,
   });
 
-  const eligibleClinicians =
-    cliniciansQ.data ??
-    members.map((m) => ({
-      user_id: m.user_id,
-      display_name: m.display_name,
-      email: m.email,
-      role: m.role_name,
-    }));
+  const eligibleClinicians = cliniciansQ.data ?? [];
 
   const escalationsQ = useQuery({
     queryKey: ["alerts", "escalations", alertId],
@@ -140,10 +133,17 @@ export function AlertEscalationPanel({
             <select
               aria-label="Assign clinician"
               value={clinicianId}
+              disabled={cliniciansQ.isLoading || Boolean(cliniciansQ.error)}
               onChange={(e) => setClinicianId(e.target.value)}
-              className="w-full rounded-md border border-[var(--border)] bg-[var(--surface)] px-3 py-1.5 text-xs"
+              className="w-full rounded-md border border-[var(--border)] bg-[var(--surface)] px-3 py-1.5 text-xs disabled:opacity-60"
             >
-              <option value="">Any authorized clinician (unassigned)</option>
+              <option value="">
+                {cliniciansQ.isLoading
+                  ? "Loading eligible clinicians…"
+                  : cliniciansQ.error
+                    ? "Could not load eligible clinicians (unassigned only)"
+                    : "Any authorized clinician (unassigned)"}
+              </option>
               {eligibleClinicians.map((m) => (
                 <option key={m.user_id} value={m.user_id}>
                   {m.display_name || m.email || m.user_id}
@@ -151,6 +151,18 @@ export function AlertEscalationPanel({
                 </option>
               ))}
             </select>
+            {cliniciansQ.error && (
+              <div className="flex items-center justify-between text-[11px] text-[var(--severity-high-fg)]">
+                <span>Eligible clinician list unavailable; you can still escalate unassigned or retry.</span>
+                <button
+                  type="button"
+                  onClick={() => void cliniciansQ.refetch()}
+                  className="underline hover:no-underline"
+                >
+                  Retry
+                </button>
+              </div>
+            )}
             <Button
               type="button"
               size="sm"
