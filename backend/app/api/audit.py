@@ -6,7 +6,11 @@ from fastapi import APIRouter, Depends, Query
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from ..authorization.permissions import AuthorizationContext, require_permission
+from ..authorization.permissions import (
+    AuthorizationContext,
+    bind_rls_context,
+    require_permission,
+)
 from ..db.models import AuditEventRow
 from ..db.session import get_db
 
@@ -20,6 +24,7 @@ def list_audit_events(
     limit: int = Query(default=50, ge=1, le=200),
     before_id: str | None = None,
 ) -> list[dict[str, Any]]:
+    bind_rls_context(db, context, "audit.read")
     stmt = (
         select(AuditEventRow)
         .where(AuditEventRow.organization_id == str(context.organization_id))

@@ -15,6 +15,7 @@ from .medications import router as medications_router
 from .medication_intelligence import router as medication_intelligence_router
 from .monitoring import router as monitoring_router
 from .observability import router as observability_router
+from .organization import router as organization_router
 from .reconciliation import consolidated_router as consolidated_reconciliation_router, router as reconciliation_router
 from .clinical import router as clinical_router
 from .clinical_intelligence import router as clinical_intelligence_router
@@ -42,5 +43,6 @@ router.include_router(documents_router)
 router.include_router(prescriptions_router)
 router.include_router(prescription_queue_router)
 router.include_router(audit_router)
+router.include_router(organization_router)
 router.include_router(roles_router)
 router.include_router(workqueue_router)

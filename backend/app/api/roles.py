@@ -25,6 +25,7 @@ from ..authorization.role_service import (
     update_membership_status,
 )
 from ..db.models import (
+    AuditEventRow,
     OperationalNotificationRow,
     OrganizationAccessRequestRow,
     OrganizationMembershipRow,
@@ -357,6 +358,18 @@ def reject_org_access_request(
             body=req.review_note or "Your organization access request was not approved.",
             resource_type="organization_access_request",
             resource_id=str(req.id),
+        )
+    )
+    db.add(
+        AuditEventRow(
+            id=str(uuid4()),
+            organization_id=str(context.organization_id),
+            actor_user_id=str(context.user_id),
+            action="access_request_rejected",
+            target_type="organization_access_request",
+            target_id=str(req.id),
+            outcome="success",
+            details_json="{}",
         )
     )
     db.commit()
