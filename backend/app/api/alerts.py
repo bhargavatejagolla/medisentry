@@ -5,7 +5,7 @@ import json
 from typing import Any, Literal
 from uuid import uuid4
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import select, update
 from sqlalchemy.orm import Session
@@ -20,7 +20,9 @@ from ..db.models import (
     OperationalNotificationRow,
     OrganizationMembershipRow,
     PatientRow,
+    PermissionRow,
     ProfileRow,
+    RolePermissionRow,
 )
 from ..db.session import get_db
 from ..services import assessment_service
@@ -45,11 +47,12 @@ class AlertAssignRequest(BaseModel):
 
 @router.get("/assignable-members")
 def list_assignable_members(
+    permission: Literal["alert.review", "assessment.run"] = Query(default="alert.review"),
     context: AuthorizationContext = Depends(require_permission("alert.review")),
     db: Session = Depends(get_db),
 ) -> list[dict[str, Any]]:
     bind_rls_context(db, context, "alert.review")
-    return assessment_service.list_assignable_members(db, context)
+    return assessment_service.list_assignable_members(db, context, required_permission=permission)
 
 
 @router.post("/{alert_id}/review")
@@ -268,17 +271,26 @@ def create_alert_escalation(
     assert patient_id is not None
 
     if payload.assigned_clinician_user_id:
-        member = db.scalar(
-            select(OrganizationMembershipRow.id).where(
+        eligible_clinician = db.scalar(
+            select(OrganizationMembershipRow.id)
+            .join(ProfileRow, ProfileRow.id == OrganizationMembershipRow.user_id)
+            .join(
+                RolePermissionRow,
+                RolePermissionRow.role_id == OrganizationMembershipRow.role_id,
+            )
+            .join(PermissionRow, PermissionRow.id == RolePermissionRow.permission_id)
+            .where(
                 OrganizationMembershipRow.organization_id == str(context.organization_id),
                 OrganizationMembershipRow.user_id == payload.assigned_clinician_user_id,
                 OrganizationMembershipRow.status == "active",
+                ProfileRow.status == "active",
+                PermissionRow.code == "assessment.run",
             )
         )
-        if member is None:
+        if eligible_clinician is None:
             raise HTTPException(
                 status_code=422,
-                detail="Assigned clinician must be an active member of this organization",
+                detail="Assigned user must hold active clinician authority (assessment.run) in this organization",
             )
 
     if alert_row.review_status in {"open", "under_investigation"}:

@@ -19,14 +19,32 @@ export function AlertEscalationPanel({
 }) {
   const qc = useQueryClient();
   const { toast } = useToast();
-  const { activePermissions } = useAuth();
+  const { user, activePermissions } = useAuth();
   const canEscalate = activePermissions.includes("alert.review");
   const canRespondAsClinician = activePermissions.includes("assessment.run");
+  const isSupervisor =
+    activePermissions.includes("organization.manage") ||
+    activePermissions.includes("platform.manage");
 
   const [reason, setReason] = useState("");
   const [summary, setSummary] = useState("");
   const [clinicianId, setClinicianId] = useState("");
   const [responseNotes, setResponseNotes] = useState<Record<string, string>>({});
+
+  const cliniciansQ = useQuery({
+    queryKey: ["alerts", "assignable-clinicians"],
+    queryFn: () => pharmacyApi.listAssignableClinicians(),
+    enabled: canEscalate,
+  });
+
+  const eligibleClinicians =
+    cliniciansQ.data ??
+    members.map((m) => ({
+      user_id: m.user_id,
+      display_name: m.display_name,
+      email: m.email,
+      role: m.role_name,
+    }));
 
   const escalationsQ = useQuery({
     queryKey: ["alerts", "escalations", alertId],
@@ -126,10 +144,10 @@ export function AlertEscalationPanel({
               className="w-full rounded-md border border-[var(--border)] bg-[var(--surface)] px-3 py-1.5 text-xs"
             >
               <option value="">Any authorized clinician (unassigned)</option>
-              {members.map((m) => (
+              {eligibleClinicians.map((m) => (
                 <option key={m.user_id} value={m.user_id}>
                   {m.display_name || m.email || m.user_id}
-                  {m.role_name ? ` (${m.role_name})` : ""}
+                  {m.role ? ` (${m.role})` : ""}
                 </option>
               ))}
             </select>
@@ -149,10 +167,21 @@ export function AlertEscalationPanel({
           <p className="text-xs text-[var(--foreground-muted)]">No escalations recorded for this alert.</p>
         ) : (
           <div className="space-y-2">
-            {escalations.map((esc) => (
+            {escalations.map((esc) => {
+              const isAssignedClinician =
+                !esc.assigned_clinician_user_id ||
+                esc.assigned_clinician_user_id === user?.id;
+              const canRespondToThis =
+                canRespondAsClinician && (isAssignedClinician || isSupervisor);
+
+              return (
               <div key={esc.id} className="space-y-2 rounded-lg border border-[var(--border)] p-3 text-xs">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="font-semibold">Escalated by {esc.escalated_by_name}</span>
+                  <span className="font-semibold">
+                    Escalated by {esc.escalated_by_name}
+                    {" · "}
+                    Owner: {esc.assigned_clinician_name || "Any authorized clinician"}
+                  </span>
                   <Badge variant={esc.status === "closed" || esc.status === "responded" ? "success" : "info"}>
                     {esc.status}
                   </Badge>
@@ -167,8 +196,16 @@ export function AlertEscalationPanel({
                     Clinician response ({esc.responded_by_name || "Clinician"}): {esc.clinician_response}
                   </div>
                 )}
-                {canRespondAsClinician && esc.status !== "closed" && (
+                {canRespondAsClinician && esc.status !== "closed" && !canRespondToThis && (
+                  <p className="rounded border border-[var(--border)] bg-[var(--surface-1)] p-2 text-[var(--foreground-muted)]">
+                    Assigned to {esc.assigned_clinician_name || "another clinician"}. Only the assigned clinician or an organization supervisor can respond.
+                  </p>
+                )}
+                {canRespondToThis && esc.status !== "closed" && (
                   <div className="space-y-2 border-t border-[var(--border)] pt-2">
+                    {!isAssignedClinician && isSupervisor && (
+                      <Badge variant="warning">Supervisor override</Badge>
+                    )}
                     <Input
                       aria-label="Clinician response note"
                       value={responseNotes[esc.id] ?? ""}
@@ -232,7 +269,8 @@ export function AlertEscalationPanel({
                   </div>
                 )}
               </div>
-            ))}
+              );
+            })}
           </div>
         )}
       </CardContent>

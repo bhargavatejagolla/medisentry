@@ -631,3 +631,162 @@ def test_phase2_6_clinical_safety_hardening_identity_vs_verification_and_escalat
         assert r_close.json()["version"] == 3
     finally:
         app.dependency_overrides.clear()
+
+
+def test_phase3_1_clinician_assignment_validation_and_escalation_splits() -> None:
+    db = _mem_db()
+    org_a = str(uuid4())
+    db.add(OrganizationRow(id=org_a, name="Phase3.1 Hospital", slug=f"p31-{org_a[:8]}", status="active"))
+
+    perm_ids: dict[str, str] = {}
+    for code, desc in PERMISSIONS.items():
+        pid = str(uuid4())
+        perm_ids[code] = pid
+        db.add(PermissionRow(id=pid, code=code, description=desc))
+
+    def _role(name: str, perms: tuple[str, ...] | frozenset[str]) -> str:
+        rid = str(uuid4())
+        db.add(RoleRow(id=rid, name=name, description=name))
+        for p in perms:
+            db.add(RolePermissionRow(role_id=rid, permission_id=perm_ids[p]))
+        return rid
+
+    pharma_role = _role("pharmacist", ROLE_PERMISSIONS["pharmacist"])
+    clinician_role = _role("clinician", ROLE_PERMISSIONS["clinician"] | {"alert.review"})
+
+    pharma_uid = uuid4()
+    clin_uid = uuid4()
+    pat_uid = uuid4()
+    for uid, email, name, rid in (
+        (pharma_uid, "pharma@p31.org", "Pharm P31", pharma_role),
+        (clin_uid, "clin@p31.org", "Dr. P31", clinician_role),
+    ):
+        db.add(ProfileRow(id=str(uid), email=email, display_name=name, status="active"))
+        db.add(
+            OrganizationMembershipRow(
+                id=str(uuid4()),
+                organization_id=org_a,
+                user_id=str(uid),
+                role_id=rid,
+                status="active",
+            )
+        )
+    db.add(ProfileRow(id=str(pat_uid), email="pat@p31.org", display_name="Pat P31", status="active"))
+
+    patient = PatientRow(
+        id=str(uuid4()),
+        organization_id=org_a,
+        created_by=str(clin_uid),
+        display_name="Phase 3.1 Patient",
+        age=58,
+    )
+    db.add(patient)
+    db.flush()
+    for uid in (pharma_uid, clin_uid):
+        db.add(
+            PatientAccessRow(
+                id=str(uuid4()),
+                organization_id=org_a,
+                patient_id=patient.id,
+                user_id=str(uid),
+                access_level="write",
+                granted_by=str(clin_uid),
+            )
+        )
+    assm = AssessmentRow(
+        id=str(uuid4()),
+        patient_id=patient.id,
+        reference_version="1.0",
+        completeness_status="complete",
+        summary_json='{"highest_severity": "high", "total_alerts": 1}',
+        disclaimer="Decision support only.",
+        no_issue_statement="Issues detected.",
+        triggered_by=str(clin_uid),
+    )
+    db.add(assm)
+    db.flush()
+    alert = AlertRow(
+        id=str(uuid4()),
+        assessment_id=assm.id,
+        issue_type="renal",
+        severity="high",
+        rule_id="REN001",
+        reference_version="1.0",
+        med_ids_json="[]",
+        med_names_json='["Metformin"]',
+        match_confidences_json="[1.0]",
+        suggested_action="Adjust dose",
+        score=0.9,
+        title="Renal Alert",
+        review_status="open",
+        version=1,
+    )
+    db.add(alert)
+    db.commit()
+
+    current = {"user": AuthenticatedUser(id=pharma_uid, email="pharma@p31.org", role="authenticated")}
+
+    def _override_db():
+        yield db
+
+    def _override_user():
+        return current["user"]
+
+    app.dependency_overrides[get_db] = _override_db
+    app.dependency_overrides[get_current_user] = _override_user
+    try:
+        client = TestClient(app)
+
+        # 1. Assignable clinicians list excludes pharmacist, includes clinician
+        r_members = client.get("/alerts/assignable-members?permission=assessment.run", headers={"X-Organization-ID": org_a})
+        assert r_members.status_code == 200
+        member_ids = [m["user_id"] for m in r_members.json()]
+        assert str(clin_uid) in member_ids
+        assert str(pharma_uid) not in member_ids
+
+        # 2. Assigning pharmacist or patient as responding clinician fails with 422
+        assert (
+            client.post(
+                f"/alerts/{alert.id}/escalations",
+                headers={"X-Organization-ID": org_a},
+                json={"reason": "Invalid assignee", "assigned_clinician_user_id": str(pharma_uid)},
+            ).status_code
+            == 422
+        )
+        assert (
+            client.post(
+                f"/alerts/{alert.id}/escalations",
+                headers={"X-Organization-ID": org_a},
+                json={"reason": "Invalid patient assignee", "assigned_clinician_user_id": str(pat_uid)},
+            ).status_code
+            == 422
+        )
+
+        # 3. Unassigned escalation -> appears in status=active, not in status=completed
+        r_esc = client.post(
+            f"/alerts/{alert.id}/escalations",
+            headers={"X-Organization-ID": org_a},
+            json={"reason": "Needs any clinician review", "expected_alert_version": 1},
+        )
+        assert r_esc.status_code == 201
+        esc_id = r_esc.json()["id"]
+
+        r_act = client.get("/pharmacy/escalations?status=active", headers={"X-Organization-ID": org_a})
+        assert r_act.status_code == 200 and len(r_act.json()) == 1
+        r_comp = client.get("/pharmacy/escalations?status=completed", headers={"X-Organization-ID": org_a})
+        assert r_comp.status_code == 200 and len(r_comp.json()) == 0
+
+        # 4. Clinician responds -> moves from status=active to status=completed
+        current["user"] = AuthenticatedUser(id=clin_uid, email="clin@p31.org", role="authenticated")
+        assert (
+            client.post(
+                f"/alerts/escalations/{esc_id}/respond",
+                headers={"X-Organization-ID": org_a},
+                json={"action": "respond", "response_note": "Dose adjusted", "expected_version": 1},
+            ).status_code
+            == 200
+        )
+        assert len(client.get("/pharmacy/escalations?status=active", headers={"X-Organization-ID": org_a}).json()) == 0
+        assert len(client.get("/pharmacy/escalations?status=completed", headers={"X-Organization-ID": org_a}).json()) == 1
+    finally:
+        app.dependency_overrides.clear()

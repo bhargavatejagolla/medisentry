@@ -452,7 +452,11 @@ def list_pharmacy_escalations(
         .order_by(ClinicalEscalationRow.created_at.desc())
         .limit(limit)
     )
-    if status_filter:
+    if status_filter == "active":
+        stmt = stmt.where(ClinicalEscalationRow.status.in_(("open", "acknowledged")))
+    elif status_filter == "completed":
+        stmt = stmt.where(ClinicalEscalationRow.status.in_(("responded", "closed")))
+    elif status_filter:
         stmt = stmt.where(ClinicalEscalationRow.status == status_filter)
     rows = db.execute(stmt).all()
     user_ids = {

@@ -1048,8 +1048,9 @@ def _profile_name_map(db: Session, user_ids: set[str]) -> dict[str, str]:
 def list_assignable_members(
     db: Session,
     context: AuthorizationContext,
+    required_permission: str = "alert.review",
 ) -> list[dict[str, Any]]:
-    """Return active organization members eligible to be assigned safety alerts."""
+    """Return active organization members eligible for alert assignment or clinician escalation."""
     rows = db.execute(
         select(
             ProfileRow.id,
@@ -1065,7 +1066,7 @@ def list_assignable_members(
             OrganizationMembershipRow.organization_id == str(context.organization_id),
             OrganizationMembershipRow.status == "active",
             ProfileRow.status == "active",
-            PermissionRow.code == "alert.review",
+            PermissionRow.code == required_permission,
         )
         .order_by(ProfileRow.display_name.asc(), ProfileRow.email.asc())
     ).all()

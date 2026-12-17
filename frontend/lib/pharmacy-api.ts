@@ -317,6 +317,19 @@ export const pharmacyApi = {
       z.array(ClinicalEscalationSchema)
     ),
 
+  listAssignableClinicians: () =>
+    apiRequest(
+      "/alerts/assignable-members?permission=assessment.run",
+      z.array(
+        z.object({
+          user_id: z.string(),
+          display_name: z.string().nullable().optional(),
+          email: z.string().nullable().optional(),
+          role: z.string().nullable().optional(),
+        })
+      )
+    ),
+
   createAlertEscalation: (
     alertId: string,
     payload: {

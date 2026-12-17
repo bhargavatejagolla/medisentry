@@ -54,9 +54,16 @@ export default function ClinicalWorkspacePage() {
     staleTime: 10_000,
     refetchInterval: 30_000,
   });
-  const escalationsQ = useQuery({
-    queryKey: ["clinical-escalations", activeOrganization?.id ?? "none"],
-    queryFn: () => pharmacyApi.getEscalations(undefined, 12),
+  const activeEscalationsQ = useQuery({
+    queryKey: ["clinical-escalations-active", activeOrganization?.id ?? "none"],
+    queryFn: () => pharmacyApi.getEscalations("active", 20),
+    enabled: Boolean(activeOrganization) && canReadAlerts,
+    staleTime: 15_000,
+    refetchInterval: 30_000,
+  });
+  const completedEscalationsQ = useQuery({
+    queryKey: ["clinical-escalations-completed", activeOrganization?.id ?? "none"],
+    queryFn: () => pharmacyApi.getEscalations("completed", 20),
     enabled: Boolean(activeOrganization) && canReadAlerts,
     staleTime: 15_000,
     refetchInterval: 30_000,
@@ -98,9 +105,21 @@ export default function ClinicalWorkspacePage() {
     return true;
   }), [alerts, queueFilter]);
 
+  const totalMatchingAlerts = workqueueQ.data?.total_matching ?? 0;
+  const isQueueTruncated = totalMatchingAlerts > alerts.length;
+  const loadedScopeLabel = isQueueTruncated
+    ? `In loaded ${alerts.length} of ${totalMatchingAlerts}`
+    : "In active queue";
   const highCount = alerts.filter((alert) => alert.severity === "high").length;
   const moderateCount = alerts.filter((alert) => alert.severity === "moderate").length;
   const unassignedCount = alerts.filter((alert) => !alert.assigned_to_user_id).length;
+
+  const activeEscalations = activeEscalationsQ.data ?? [];
+  const completedEscalations = completedEscalationsQ.data ?? [];
+  const openEscCount = activeEscalations.filter((e) => e.status === "open").length;
+  const ackEscCount = activeEscalations.filter((e) => e.status === "acknowledged").length;
+  const respondedEscCount = completedEscalations.filter((e) => e.status === "responded").length;
+  const closedEscCount = completedEscalations.filter((e) => e.status === "closed").length;
 
   if (authLoading) {
     return <div className="mx-auto max-w-7xl space-y-5 p-4 sm:p-6">
@@ -138,10 +157,11 @@ export default function ClinicalWorkspacePage() {
               if (canReadPatients) void patientsQ.refetch();
               if (canReadAlerts) {
                 void workqueueQ.refetch();
-                void escalationsQ.refetch();
+                void activeEscalationsQ.refetch();
+                void completedEscalationsQ.refetch();
               }
-            }} disabled={patientsQ.isFetching || workqueueQ.isFetching || escalationsQ.isFetching}>
-              <RefreshCw className={`h-3.5 w-3.5 ${(patientsQ.isFetching || workqueueQ.isFetching || escalationsQ.isFetching) ? "animate-spin" : ""}`} /> Refresh
+            }} disabled={patientsQ.isFetching || workqueueQ.isFetching || activeEscalationsQ.isFetching || completedEscalationsQ.isFetching}>
+              <RefreshCw className={`h-3.5 w-3.5 ${(patientsQ.isFetching || workqueueQ.isFetching || activeEscalationsQ.isFetching || completedEscalationsQ.isFetching) ? "animate-spin" : ""}`} /> Refresh
             </Button>
           </div>
         </div>
@@ -154,10 +174,10 @@ export default function ClinicalWorkspacePage() {
 
       {canReadAlerts && (
         <section aria-label="Active safety queue metrics" className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-          <Metric icon={<Activity className="h-4 w-4" />} label="Active findings" value={workqueueQ.data?.total_matching ?? (workqueueQ.isLoading ? "…" : "—")} detail="Current authorized queue" />
-          <Metric icon={<AlertTriangle className="h-4 w-4" />} label="High severity" value={workqueueQ.isLoading ? "…" : highCount} detail="Requires prompt review" />
-          <Metric icon={<Clock3 className="h-4 w-4" />} label="Moderate severity" value={workqueueQ.isLoading ? "…" : moderateCount} detail="Review in clinical context" />
-          <Metric icon={<Users className="h-4 w-4" />} label="Unassigned" value={workqueueQ.isLoading ? "…" : unassignedCount} detail="No reviewer currently assigned" />
+          <Metric icon={<Activity className="h-4 w-4" />} label="Active findings" value={workqueueQ.error ? "—" : (workqueueQ.data?.total_matching ?? (workqueueQ.isLoading ? "…" : "—"))} detail="Server-side total in queue" />
+          <Metric icon={<AlertTriangle className="h-4 w-4" />} label="High severity (loaded)" value={workqueueQ.error ? "—" : (workqueueQ.isLoading ? "…" : highCount)} detail={loadedScopeLabel} />
+          <Metric icon={<Clock3 className="h-4 w-4" />} label="Moderate severity (loaded)" value={workqueueQ.error ? "—" : (workqueueQ.isLoading ? "…" : moderateCount)} detail={loadedScopeLabel} />
+          <Metric icon={<Users className="h-4 w-4" />} label="Unassigned (loaded)" value={workqueueQ.error ? "—" : (workqueueQ.isLoading ? "…" : unassignedCount)} detail={loadedScopeLabel} />
         </section>
       )}
 
@@ -252,50 +272,103 @@ export default function ClinicalWorkspacePage() {
       </div>
 
       {canReadAlerts && (
-        <section className="rounded-xl border border-[var(--border)] bg-[var(--surface)] p-5 space-y-3" aria-label="Pharmacist escalations">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-2 text-sm font-semibold">
-              <AlertTriangle className="h-4 w-4 text-[var(--warning)]" />
-              Pharmacist Escalations Requiring Clinician Review ({escalationsQ.error || escalationsQ.isLoading ? "—" : (escalationsQ.data?.length ?? 0)})
+        <div className="grid gap-5 lg:grid-cols-2">
+          <section className="rounded-xl border border-[var(--border)] bg-[var(--surface)] p-5 space-y-3" aria-label="Active pharmacist escalations">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <div className="flex items-center gap-2 text-sm font-semibold">
+                  <AlertTriangle className="h-4 w-4 text-[var(--warning)]" />
+                  Active Escalations Requiring Clinician Review ({activeEscalationsQ.error || activeEscalationsQ.isLoading ? "—" : activeEscalations.length})
+                </div>
+                {!activeEscalationsQ.isLoading && !activeEscalationsQ.error && (
+                  <p className="mt-0.5 text-[11px] text-[var(--foreground-muted)]">
+                    Open: {openEscCount} · Acknowledged: {ackEscCount}
+                  </p>
+                )}
+              </div>
+              <Link href="/workqueue" className="text-xs font-medium text-[var(--link)] hover:underline">
+                Open review queue →
+              </Link>
             </div>
-            <Link href="/workqueue" className="text-xs font-medium text-[var(--link)] hover:underline">
-              Open review queue →
-            </Link>
-          </div>
-          {escalationsQ.error ? (
-            <ErrorPanel error={escalationsQ.error} onRetry={() => escalationsQ.refetch()} />
-          ) : escalationsQ.isLoading ? (
-            <div className="space-y-2">
-              <Skeleton className="h-14 w-full" />
-              <Skeleton className="h-14 w-full" />
-            </div>
-          ) : (escalationsQ.data?.length ?? 0) === 0 ? (
-            <p className="text-sm text-[var(--foreground-muted)]">No pharmacist escalations recorded in this organization.</p>
-          ) : (
-            <div className="grid gap-2 md:grid-cols-2">
-              {(escalationsQ.data ?? []).map((esc) => (
-                <Link
-                  key={esc.id}
-                  href={`/alerts/${esc.alert_id}`}
-                  className="flex items-center justify-between gap-3 rounded-lg border border-[var(--border)] p-3 text-sm hover:border-[var(--primary)]/50"
-                >
-                  <div className="min-w-0">
-                    <div className="truncate font-medium">
-                      {esc.patient_display_name || "Patient"} · {esc.alert_title || "Safety Alert"}
+            {activeEscalationsQ.error ? (
+              <ErrorPanel error={activeEscalationsQ.error} onRetry={() => activeEscalationsQ.refetch()} />
+            ) : activeEscalationsQ.isLoading ? (
+              <div className="space-y-2">
+                <Skeleton className="h-14 w-full" />
+                <Skeleton className="h-14 w-full" />
+              </div>
+            ) : activeEscalations.length === 0 ? (
+              <p className="text-sm text-[var(--foreground-muted)]">No open or acknowledged escalations requiring review.</p>
+            ) : (
+              <div className="space-y-2">
+                {activeEscalations.map((esc) => (
+                  <Link
+                    key={esc.id}
+                    href={`/alerts/${esc.alert_id}`}
+                    className="flex items-center justify-between gap-3 rounded-lg border border-[var(--border)] p-3 text-sm hover:border-[var(--primary)]/50"
+                  >
+                    <div className="min-w-0">
+                      <div className="truncate font-medium">
+                        {esc.patient_display_name || "Patient"} · {esc.alert_title || "Safety Alert"}
+                      </div>
+                      <div className="truncate text-xs text-[var(--foreground-muted)]">
+                        {esc.reason} · Escalated by {esc.escalated_by_name}
+                        {esc.assigned_clinician_name ? ` → ${esc.assigned_clinician_name}` : " (Unassigned)"}
+                      </div>
                     </div>
-                    <div className="truncate text-xs text-[var(--foreground-muted)]">
-                      {esc.reason} · Escalated by {esc.escalated_by_name}
-                      {esc.assigned_clinician_name ? ` → ${esc.assigned_clinician_name}` : ""}
-                    </div>
-                  </div>
-                  <Badge variant={esc.status === "closed" || esc.status === "responded" ? "success" : "info"}>
-                    {esc.status}
-                  </Badge>
-                </Link>
-              ))}
+                    <Badge variant="info">{esc.status}</Badge>
+                  </Link>
+                ))}
+              </div>
+            )}
+          </section>
+
+          <section className="rounded-xl border border-[var(--border)] bg-[var(--surface)] p-5 space-y-3" aria-label="Completed escalation history">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <div className="flex items-center gap-2 text-sm font-semibold">
+                  <CheckCircle2 className="h-4 w-4 text-[var(--primary)]" />
+                  Completed Escalation History ({completedEscalationsQ.error || completedEscalationsQ.isLoading ? "—" : completedEscalations.length})
+                </div>
+                {!completedEscalationsQ.isLoading && !completedEscalationsQ.error && (
+                  <p className="mt-0.5 text-[11px] text-[var(--foreground-muted)]">
+                    Responded: {respondedEscCount} · Closed: {closedEscCount}
+                  </p>
+                )}
+              </div>
             </div>
-          )}
-        </section>
+            {completedEscalationsQ.error ? (
+              <ErrorPanel error={completedEscalationsQ.error} onRetry={() => completedEscalationsQ.refetch()} />
+            ) : completedEscalationsQ.isLoading ? (
+              <div className="space-y-2">
+                <Skeleton className="h-14 w-full" />
+              </div>
+            ) : completedEscalations.length === 0 ? (
+              <p className="text-sm text-[var(--foreground-muted)]">No completed escalations yet.</p>
+            ) : (
+              <div className="space-y-2">
+                {completedEscalations.map((esc) => (
+                  <Link
+                    key={esc.id}
+                    href={`/alerts/${esc.alert_id}`}
+                    className="flex items-center justify-between gap-3 rounded-lg border border-[var(--border)] p-3 text-sm hover:border-[var(--primary)]/50"
+                  >
+                    <div className="min-w-0">
+                      <div className="truncate font-medium">
+                        {esc.patient_display_name || "Patient"} · {esc.alert_title || "Safety Alert"}
+                      </div>
+                      <div className="truncate text-xs text-[var(--foreground-muted)]">
+                        {esc.clinician_response || esc.reason}
+                        {esc.responded_by_name ? ` · ${esc.responded_by_name}` : ""}
+                      </div>
+                    </div>
+                    <Badge variant="success">{esc.status}</Badge>
+                  </Link>
+                ))}
+              </div>
+            )}
+          </section>
+        </div>
       )}
 
       {!canReadPatients && !canReadAlerts && canRunAssessment && (
