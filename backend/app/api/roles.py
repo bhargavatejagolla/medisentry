@@ -116,10 +116,12 @@ def list_all_registered_logins(
 
 @router.get("/members")
 def list_organization_members(
+    include_revoked: bool = False,
     context: AuthorizationContext = Depends(require_permission("membership.read")),
     db: Session = Depends(get_db),
 ) -> list[dict[str, Any]]:
-    rows = db.execute(
+    bind_rls_context(db, context, "membership.read")
+    stmt = (
         select(
             ProfileRow.id,
             ProfileRow.email,
@@ -130,8 +132,10 @@ def list_organization_members(
         .join(OrganizationMembershipRow, OrganizationMembershipRow.user_id == ProfileRow.id)
         .join(RoleRow, RoleRow.id == OrganizationMembershipRow.role_id)
         .where(OrganizationMembershipRow.organization_id == str(context.organization_id))
-        .order_by(ProfileRow.display_name, ProfileRow.email)
-    ).all()
+    )
+    if not include_revoked:
+        stmt = stmt.where(OrganizationMembershipRow.status != "revoked")
+    rows = db.execute(stmt.order_by(ProfileRow.display_name, ProfileRow.email)).all()
     grouped: dict[str, dict[str, Any]] = {}
     for uid, email, display_name, m_status, role_key in rows:
         item = grouped.setdefault(
@@ -155,6 +159,7 @@ def add_organization_member(
     context: AuthorizationContext = Depends(require_permission("membership.role.assign")),
     db: Session = Depends(get_db),
 ) -> dict[str, str]:
+    bind_rls_context(db, context, "membership.role.assign")
     return onboard_member_by_email(db, context, payload.email, payload.role_key)
 
 
@@ -165,6 +170,7 @@ def add_member_role(
     context: AuthorizationContext = Depends(require_permission("membership.role.assign")),
     db: Session = Depends(get_db),
 ) -> None:
+    bind_rls_context(db, context, "membership.role.assign")
     assign_role(db, context, user_id, payload.role_key)
 
 
@@ -175,6 +181,7 @@ def patch_member_status(
     context: AuthorizationContext = Depends(require_permission("membership.role.assign")),
     db: Session = Depends(get_db),
 ) -> dict[str, str]:
+    bind_rls_context(db, context, "membership.role.assign")
     return update_membership_status(db, context, user_id, payload.status)
 
 
@@ -185,6 +192,7 @@ def remove_member_role(
     context: AuthorizationContext = Depends(require_permission("membership.role.assign")),
     db: Session = Depends(get_db),
 ) -> None:
+    bind_rls_context(db, context, "membership.role.assign")
     revoke_role(db, context, user_id, role_key)
 
 
@@ -318,6 +326,18 @@ def approve_org_access_request(
             body=notif_body,
             resource_type="organization_access_request",
             resource_id=str(req.id),
+        )
+    )
+    db.add(
+        AuditEventRow(
+            id=str(uuid4()),
+            organization_id=str(context.organization_id),
+            actor_user_id=str(context.user_id),
+            action="access_request_approved",
+            target_type="organization_access_request",
+            target_id=str(req.id),
+            outcome="success",
+            details_json="{}",
         )
     )
     db.commit()

@@ -9,6 +9,7 @@ import {
   Building2,
   ClipboardCheck,
   RefreshCw,
+  Search,
   ShieldCheck,
   UserCheck,
   UserPlus,
@@ -62,6 +63,7 @@ type MemberItem = z.infer<typeof MemberItemSchema>;
 type DirectoryUser = z.infer<typeof DirectoryUserSchema>;
 type AccessRequestItem = z.infer<typeof AccessRequestItemSchema>;
 type MemberStatusFilter = "all" | "active" | "suspended";
+type AccessRequestFilter = "all" | "pending" | "approved" | "rejected";
 
 const PRIMARY_STAFF_ROLE_KEYS = new Set(["clinician", "pharmacist"]);
 
@@ -78,7 +80,7 @@ function formatTimestamp(value: string | null | undefined): string {
 
 export default function AdministrationPage() {
   const queryClient = useQueryClient();
-  const { activeOrganization, activeRoles, activePermissions, hasPermission } = useAuth();
+  const { user, activeOrganization, activeRoles, activePermissions, hasPermission } = useAuth();
   const [roles, setRoles] = useState<RoleItem[]>([]);
   const [members, setMembers] = useState<MemberItem[]>([]);
   const [directory, setDirectory] = useState<DirectoryUser[]>([]);
@@ -89,6 +91,9 @@ export default function AdministrationPage() {
   const [selectedRole, setSelectedRole] = useState("clinician");
   const [actionMessage, setActionMessage] = useState<string | null>(null);
   const [memberStatusFilter, setMemberStatusFilter] = useState<MemberStatusFilter>("all");
+  const [memberSearch, setMemberSearch] = useState("");
+  const [requestFilter, setRequestFilter] = useState<AccessRequestFilter>("all");
+  const [reviewNotes, setReviewNotes] = useState<Record<string, string>>({});
   const membersSectionRef = useRef<HTMLElement | null>(null);
 
   const canAssign = hasPermission("membership.role.assign");
@@ -150,10 +155,16 @@ export default function AdministrationPage() {
 
   async function handleAccessRequest(requestId: string, decision: "approve" | "reject") {
     setActionMessage(null);
+    const note = reviewNotes[requestId]?.trim();
     try {
       await apiRequest(`/roles/access-requests/${encodeURIComponent(requestId)}/${decision}`, z.any(), {
         method: "POST",
-        body: JSON.stringify({}),
+        body: JSON.stringify(note ? { review_note: note } : {}),
+      });
+      setReviewNotes((prev) => {
+        const next = { ...prev };
+        delete next[requestId];
+        return next;
       });
       setActionMessage(`Request ${decision === "approve" ? "approved" : "declined"}.`);
       await Promise.all([loadAdminData(), invalidateOverview()]);
@@ -211,9 +222,24 @@ export default function AdministrationPage() {
   }
 
   const filteredMembers = useMemo(() => {
-    if (memberStatusFilter === "all") return members;
-    return members.filter((m) => m.status === memberStatusFilter);
-  }, [members, memberStatusFilter]);
+    const q = memberSearch.trim().toLowerCase();
+    return members.filter((m) => {
+      if (memberStatusFilter !== "all" && m.status !== memberStatusFilter) {
+        return false;
+      }
+      if (!q) return true;
+      return (
+        m.display_name.toLowerCase().includes(q) ||
+        m.email.toLowerCase().includes(q) ||
+        m.roles.some((r) => r.toLowerCase().includes(q))
+      );
+    });
+  }, [members, memberStatusFilter, memberSearch]);
+
+  const filteredRequests = useMemo(() => {
+    if (requestFilter === "all") return accessRequests;
+    return accessRequests.filter((r) => r.status === requestFilter);
+  }, [accessRequests, requestFilter]);
 
   if (error) {
     return (
@@ -490,48 +516,84 @@ export default function AdministrationPage() {
 
       {canAssign && accessRequests.length > 0 && (
         <section className="rounded-xl border border-[var(--border)] bg-[var(--surface)] p-5 space-y-3">
-          <div className="flex items-center justify-between">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2 text-sm font-semibold">
               <ClipboardCheck className="h-4 w-4 text-[var(--primary)]" />
               Access &amp; Patient-Linking Requests ({accessRequests.filter((r) => r.status === "pending").length} pending)
             </div>
+            <div className="flex flex-wrap gap-1.5 text-xs">
+              {(["all", "pending", "approved", "rejected"] as const).map((tab) => (
+                <button
+                  key={tab}
+                  type="button"
+                  onClick={() => setRequestFilter(tab)}
+                  className={`rounded-lg border px-2.5 py-1 capitalize ${
+                    requestFilter === tab
+                      ? "border-[var(--primary)] bg-[var(--primary)]/10 font-medium text-[var(--primary)]"
+                      : "border-[var(--border)] hover:bg-[var(--surface-sunken)]"
+                  }`}
+                >
+                  {tab === "rejected" ? "Declined" : tab}
+                </button>
+              ))}
+            </div>
           </div>
-          <div className="space-y-2">
-            {accessRequests.map((req) => (
-              <div key={req.id} className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-[var(--border)] p-3 text-xs">
-                <div>
-                  <div className="text-sm font-medium">
-                    {req.requester_name || req.requester_email} · <span className="text-[var(--primary)]">{req.request_type.replace("_", " ")}</span>
+          {filteredRequests.length === 0 ? (
+            <p className="text-xs text-[var(--foreground-muted)]">
+              No {requestFilter === "rejected" ? "declined" : requestFilter} access requests.
+            </p>
+          ) : (
+            <div className="space-y-2">
+              {filteredRequests.map((req) => (
+                <div key={req.id} className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-[var(--border)] p-3 text-xs">
+                  <div className="space-y-0.5">
+                    <div className="text-sm font-medium">
+                      {req.requester_name || req.requester_email} · <span className="text-[var(--primary)]">{req.request_type.replace("_", " ")}</span>
+                    </div>
+                    <div className="text-[var(--foreground-muted)]">
+                      {req.requester_email}
+                      {req.patient_display_name ? ` · Patient: ${req.patient_display_name}` : ""}
+                      {req.note ? ` · "${req.note}"` : ""}
+                    </div>
+                    {req.review_note && (
+                      <div className="text-[var(--foreground-subtle)]">
+                        Review note: {req.review_note}
+                      </div>
+                    )}
                   </div>
-                  <div className="text-[var(--foreground-muted)]">
-                    {req.requester_email}
-                    {req.patient_display_name ? ` · Patient: ${req.patient_display_name}` : ""}
-                    {req.note ? ` · "${req.note}"` : ""}
-                  </div>
+                  {req.status === "pending" ? (
+                    <div className="flex flex-wrap items-center gap-2">
+                      <input
+                        type="text"
+                        value={reviewNotes[req.id] ?? ""}
+                        onChange={(e) =>
+                          setReviewNotes((prev) => ({ ...prev, [req.id]: e.target.value }))
+                        }
+                        placeholder="Optional review note"
+                        className="w-44 rounded-lg border border-[var(--border)] bg-[var(--background)] px-2.5 py-1 text-xs"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => void handleAccessRequest(req.id, "approve")}
+                        className="rounded-lg bg-[var(--primary)] px-3 py-1.5 font-medium text-white"
+                      >
+                        Approve
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => void handleAccessRequest(req.id, "reject")}
+                        className="rounded-lg border border-[var(--border)] px-3 py-1.5 font-medium hover:bg-[var(--surface-sunken)]"
+                      >
+                        Decline
+                      </button>
+                    </div>
+                  ) : (
+                    <span className="rounded bg-[var(--surface-sunken)] px-2.5 py-1 capitalize">{req.status}</span>
+                  )}
                 </div>
-                {req.status === "pending" ? (
-                  <div className="flex gap-2">
-                    <button
-                      type="button"
-                      onClick={() => void handleAccessRequest(req.id, "approve")}
-                      className="rounded-lg bg-[var(--primary)] px-3 py-1.5 font-medium text-white"
-                    >
-                      Approve
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => void handleAccessRequest(req.id, "reject")}
-                      className="rounded-lg border border-[var(--border)] px-3 py-1.5 font-medium hover:bg-[var(--surface-sunken)]"
-                    >
-                      Decline
-                    </button>
-                  </div>
-                ) : (
-                  <span className="rounded bg-[var(--surface-sunken)] px-2.5 py-1 capitalize">{req.status}</span>
-                )}
-              </div>
-            ))}
-          </div>
+              ))}
+            </div>
+          )}
         </section>
       )}
 
@@ -644,21 +706,33 @@ export default function AdministrationPage() {
       )}
 
       <section ref={membersSectionRef} className="rounded-xl border border-[var(--border)] bg-[var(--surface)] p-5 space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2 text-sm font-semibold">
             <Users className="h-4 w-4 text-[var(--primary)]" />
             Organization Members ({filteredMembers.length}
-            {memberStatusFilter !== "all" ? ` ${memberStatusFilter} of ${members.length}` : ""})
+            {memberStatusFilter !== "all" || memberSearch.trim() ? ` of ${members.length}` : ""})
           </div>
-          {memberStatusFilter !== "all" && (
-            <button
-              type="button"
-              onClick={() => setMemberStatusFilter("all")}
-              className="rounded-lg border border-[var(--border)] px-2.5 py-1 text-xs hover:bg-[var(--surface-sunken)]"
-            >
-              Clear filter ({memberStatusFilter})
-            </button>
-          )}
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="relative">
+              <Search className="pointer-events-none absolute left-2.5 top-2 h-3.5 w-3.5 text-[var(--foreground-muted)]" />
+              <input
+                type="search"
+                value={memberSearch}
+                onChange={(e) => setMemberSearch(e.target.value)}
+                placeholder="Search name, email, role…"
+                className="w-52 rounded-lg border border-[var(--border)] bg-[var(--background)] py-1.5 pl-8 pr-2.5 text-xs"
+              />
+            </div>
+            {memberStatusFilter !== "all" && (
+              <button
+                type="button"
+                onClick={() => setMemberStatusFilter("all")}
+                className="rounded-lg border border-[var(--border)] px-2.5 py-1 text-xs hover:bg-[var(--surface-sunken)]"
+              >
+                Clear filter ({memberStatusFilter})
+              </button>
+            )}
+          </div>
         </div>
         {loading ? (
           <p className="text-sm text-[var(--foreground-muted)]">Loading members…</p>
@@ -708,13 +782,17 @@ export default function AdministrationPage() {
                     </td>
                     <td className="py-2.5 text-xs text-[var(--foreground-muted)]">
                       {canAssign ? (
-                        <button
-                          type="button"
-                          onClick={() => void toggleMemberStatus(m.user_id, m.status)}
-                          className="rounded border border-[var(--border)] px-2.5 py-1 text-xs hover:bg-[var(--surface-sunken)]"
-                        >
-                          {m.status === "active" ? "Suspend" : "Reactivate"}
-                        </button>
+                        m.user_id === user?.id ? (
+                          <span className="text-[var(--foreground-subtle)]">Current session</span>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => void toggleMemberStatus(m.user_id, m.status)}
+                            className="rounded border border-[var(--border)] px-2.5 py-1 text-xs hover:bg-[var(--surface-sunken)]"
+                          >
+                            {m.status === "active" ? "Suspend" : "Reactivate"}
+                          </button>
+                        )
                       ) : (
                         "Read-only"
                       )}

@@ -107,10 +107,11 @@ def update_membership_status(
         select(OrganizationMembershipRow).where(
             OrganizationMembershipRow.organization_id == str(context.organization_id),
             OrganizationMembershipRow.user_id == str(target_user_id),
+            OrganizationMembershipRow.status != "revoked",
         )
     ).all()
     if not memberships:
-        raise HTTPException(status_code=404, detail="Target membership not found")
+        raise HTTPException(status_code=404, detail="Active or suspended target membership not found")
     for m in memberships:
         m.status = new_status
     db.add(
