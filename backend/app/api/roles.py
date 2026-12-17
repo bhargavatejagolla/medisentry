@@ -1,12 +1,12 @@
 from __future__ import annotations
 
 from datetime import UTC, datetime
-from typing import Any
+from typing import Annotated, Any
 from uuid import UUID, uuid4
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 from pydantic import BaseModel, ConfigDict, Field
-from sqlalchemy import select
+from sqlalchemy import exists, or_, select
 from sqlalchemy.orm import Session
 
 from ..auth.dependencies import get_current_user
@@ -19,7 +19,8 @@ from ..authorization.permissions import (
 )
 from ..authorization.role_service import (
     assign_role,
-    list_assignable_roles,
+    get_role_permissions_detail,
+    list_role_catalogue,
     onboard_member_by_email,
     revoke_role,
     update_membership_status,
@@ -63,26 +64,83 @@ class AccessRequestDecision(BaseModel):
 
 @router.get("/catalogue")
 def get_role_catalogue(
-    _context: AuthorizationContext = Depends(require_permission("membership.read")),
+    include_reserved: bool = False,
+    context: AuthorizationContext = Depends(require_permission("membership.read")),
     db: Session = Depends(get_db),
-) -> list[dict[str, str]]:
-    return list_assignable_roles(db)
+) -> list[dict[str, Any]]:
+    bind_rls_context(db, context, "membership.read")
+    return list_role_catalogue(
+        db,
+        include_reserved=include_reserved,
+        include_platform="platform.manage" in context.permissions,
+    )
+
+
+@router.get("/catalogue/{role_key}/permissions")
+def get_role_permissions(
+    role_key: str,
+    context: AuthorizationContext = Depends(require_permission("membership.read")),
+    db: Session = Depends(get_db),
+) -> dict[str, Any]:
+    bind_rls_context(db, context, "membership.read")
+    return get_role_permissions_detail(db, context, role_key)
 
 
 @router.get("/directory")
-def list_all_registered_logins(
+def list_organization_directory(
+    q: Annotated[str | None, Query(max_length=120)] = None,
+    limit: Annotated[int, Query(ge=1, le=200)] = 100,
+    offset: Annotated[int, Query(ge=0)] = 0,
     context: AuthorizationContext = Depends(require_permission("membership.role.assign")),
     db: Session = Depends(get_db),
 ) -> list[dict[str, Any]]:
+    """Return organization-scoped directory profiles (never global platform profiles)."""
+    bind_rls_context(db, context, "membership.role.assign")
+    org_id = str(context.organization_id)
+
+    has_org_membership = exists(
+        select(OrganizationMembershipRow.id).where(
+            OrganizationMembershipRow.organization_id == org_id,
+            OrganizationMembershipRow.user_id == ProfileRow.id,
+            OrganizationMembershipRow.status != "revoked",
+        )
+    )
+    has_pending_request = exists(
+        select(OrganizationAccessRequestRow.id).where(
+            OrganizationAccessRequestRow.organization_id == org_id,
+            OrganizationAccessRequestRow.requester_user_id == ProfileRow.id,
+            OrganizationAccessRequestRow.status == "pending",
+        )
+    )
+    has_verified_patient_link = exists(
+        select(PatientUserLinkRow.id).where(
+            PatientUserLinkRow.organization_id == org_id,
+            PatientUserLinkRow.user_id == ProfileRow.id,
+            PatientUserLinkRow.verification_status == "verified",
+            PatientUserLinkRow.revoked_at.is_(None),
+        )
+    )
+
+    stmt = select(ProfileRow).where(
+        or_(has_org_membership, has_pending_request, has_verified_patient_link)
+    )
+    if q and q.strip():
+        pattern = f"%{q.strip()}%"
+        stmt = stmt.where(
+            or_(
+                ProfileRow.display_name.ilike(pattern),
+                ProfileRow.email.ilike(pattern),
+            )
+        )
     profiles = db.scalars(
-        select(ProfileRow).order_by(ProfileRow.display_name, ProfileRow.email)
+        stmt.order_by(ProfileRow.display_name, ProfileRow.email).offset(offset).limit(limit)
     ).all()
 
     memberships = db.execute(
         select(OrganizationMembershipRow.user_id, RoleRow.name)
         .join(RoleRow, RoleRow.id == OrganizationMembershipRow.role_id)
         .where(
-            OrganizationMembershipRow.organization_id == str(context.organization_id),
+            OrganizationMembershipRow.organization_id == org_id,
             OrganizationMembershipRow.status == "active",
         )
     ).all()
@@ -93,7 +151,8 @@ def list_all_registered_logins(
 
     links = db.scalars(
         select(PatientUserLinkRow).where(
-            PatientUserLinkRow.organization_id == str(context.organization_id),
+            PatientUserLinkRow.organization_id == org_id,
+            PatientUserLinkRow.verification_status == "verified",
             PatientUserLinkRow.revoked_at.is_(None),
         )
     ).all()
@@ -112,6 +171,9 @@ def list_all_registered_logins(
         }
         for p in profiles
     ]
+
+
+list_all_registered_logins = list_organization_directory
 
 
 @router.get("/members")

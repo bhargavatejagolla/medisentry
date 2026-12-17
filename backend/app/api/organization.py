@@ -91,14 +91,14 @@ def get_organization_overview(
     ).all()
     req_counts = {str(status_val): int(cnt) for status_val, cnt in req_rows}
 
-    # Alert & escalation workload (permission-gated: alert.read)
+    # Alert & escalation workload (non-PHI aggregate counts: alert.read or organization.manage)
     active_escalations: int | None = None
     unassigned_escalations: int | None = None
     open_safety_findings: int | None = None
     high_severity_findings: int | None = None
     moderate_severity_findings: int | None = None
 
-    if "alert.read" in context.permissions:
+    if "alert.read" in context.permissions or "organization.manage" in context.permissions:
         alert_agg = db.execute(
             select(
                 func.count(AlertRow.id).label("open_total"),

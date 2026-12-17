@@ -9,7 +9,12 @@ from sqlalchemy.orm import Session
 
 from ..audit.service import record_event
 from ..authorization.patient_access import require_patient_access
-from ..authorization.permissions import AuthorizationContext, bind_rls_context, require_permission
+from ..authorization.permissions import (
+    AuthorizationContext,
+    bind_rls_context,
+    require_any_permission,
+    require_permission,
+)
 from ..db.models import PrescriptionProcessingJobRow
 from ..db.session import get_db
 from ..intelligence.prescription_explainer import generate_prescription_explanation
@@ -164,12 +169,19 @@ def enqueue_prescription_resolution(
     job_id: str,
     request: Request,
     payload: ResolvePrescriptionJobRequest | None = None,
-    context: AuthorizationContext = Depends(require_permission("patient.update")),
+    context: AuthorizationContext = Depends(
+        require_any_permission("prescription.reconcile", "prescription.review")
+    ),
     db: Session = Depends(get_db),
     x_request_id: str | None = Header(default=None),
 ) -> dict[str, Any]:
     """Queue asynchronous re-resolution for an extracted job without blocking the HTTP request."""
-    bind_rls_context(db, context, "patient.update")
+    effective_perm = (
+        "prescription.reconcile"
+        if "prescription.reconcile" in context.permissions
+        else "prescription.review"
+    )
+    bind_rls_context(db, context, effective_perm)
     patient = require_patient_access(db, context, patient_id, "write")
     if patient.archived_at is not None:
         raise HTTPException(

@@ -63,18 +63,18 @@ def test_phase_4_20_e2e_workflow_rbac_failure_and_latency() -> None:
         r_rev = RoleRow(name="reviewer", description="Reviewer")
 
         p_read = PermissionRow(code="patient.read", description="Read")
-        p_write = PermissionRow(code="patient.write", description="Write")
-        p_manage = PermissionRow(code="organization.manage", description="Manage")
-        db.add_all([org, admin_user, clinician_user, viewer_user, r_admin, r_clin, r_rev, p_read, p_write, p_manage])
+        p_resolve = PermissionRow(code="medication.identity.resolve", description="Resolve identity")
+        p_manage = PermissionRow(code="governance.manage", description="Governance")
+        db.add_all([org, admin_user, clinician_user, viewer_user, r_admin, r_clin, r_rev, p_read, p_resolve, p_manage])
         db.flush()
 
         db.add_all(
             [
                 RolePermissionRow(role_id=r_admin.id, permission_id=p_read.id),
-                RolePermissionRow(role_id=r_admin.id, permission_id=p_write.id),
+                RolePermissionRow(role_id=r_admin.id, permission_id=p_resolve.id),
                 RolePermissionRow(role_id=r_admin.id, permission_id=p_manage.id),
                 RolePermissionRow(role_id=r_clin.id, permission_id=p_read.id),
-                RolePermissionRow(role_id=r_clin.id, permission_id=p_write.id),
+                RolePermissionRow(role_id=r_clin.id, permission_id=p_resolve.id),
                 RolePermissionRow(role_id=r_rev.id, permission_id=p_read.id),
                 OrganizationMembershipRow(organization_id=org.id, user_id=admin_user.id, role_id=r_admin.id, status="active"),
                 OrganizationMembershipRow(organization_id=org.id, user_id=clinician_user.id, role_id=r_clin.id, status="active"),

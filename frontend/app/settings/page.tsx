@@ -19,6 +19,7 @@ import { ApiError, apiRequest } from "@/lib/api";
 import { useAuth } from "@/lib/auth-context";
 import { organizationApi } from "@/lib/organization-api";
 import { ErrorPanel } from "@/components/feedback/error-panel";
+import { PermissionInspector } from "@/components/settings/permission-inspector";
 
 const RoleItemSchema = z.object({
   key: z.string(),
@@ -110,7 +111,11 @@ export default function AdministrationPage() {
   });
 
   const invalidateOverview = useCallback(async () => {
-    await queryClient.invalidateQueries({ queryKey: ["organization-overview"] });
+    await Promise.all([
+      queryClient.invalidateQueries({ queryKey: ["organization-overview"] }),
+      queryClient.invalidateQueries({ queryKey: ["role-catalogue-inspector"] }),
+      queryClient.invalidateQueries({ queryKey: ["role-permissions-detail"] }),
+    ]);
   }, [queryClient]);
 
   const loadAdminData = useCallback(async () => {
@@ -804,6 +809,11 @@ export default function AdministrationPage() {
           </div>
         )}
       </section>
+
+      <PermissionInspector
+        organizationId={activeOrganization?.id}
+        canInspect={hasPermission("membership.read")}
+      />
     </main>
   );
 }

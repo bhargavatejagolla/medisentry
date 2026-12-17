@@ -423,7 +423,7 @@ def test_phase2_6_clinical_safety_hardening_identity_vs_verification_and_escalat
 
     reconcile_only_role = _role("reconcile_only", ("patient.read", "prescription.reconcile"))
     clinician_role = _role("clinician", ROLE_PERMISSIONS["clinician"] | {"alert.review"})
-    admin_role = _role("org_admin", ROLE_PERMISSIONS["organization_administrator"])
+    admin_role = _role("clinical_supervisor", ROLE_PERMISSIONS["clinician"] | {"organization.manage"})
     pharma_role = _role("pharmacist", ROLE_PERMISSIONS["pharmacist"])
 
     rec_uid = uuid4()

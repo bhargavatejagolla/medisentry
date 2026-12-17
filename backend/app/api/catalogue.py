@@ -156,10 +156,10 @@ def get_catalogue_versions(
 @router.post("/governance/versions/{version_id}/publish")
 def publish_version(
     version_id: str,
-    context: AuthorizationContext = Depends(require_permission("organization.manage")),
+    context: AuthorizationContext = Depends(require_permission("governance.manage")),
     db: Session = Depends(get_db),
 ) -> dict[str, Any]:
-    bind_rls_context(db, context, "organization.manage")
+    bind_rls_context(db, context, "governance.manage")
     try:
         ver = publish_catalogue_version(db, version_id, reviewed_by=str(context.user_id))
         db.commit()
@@ -209,10 +209,10 @@ def list_alias_suggestions(
 def approve_suggestion(
     suggestion_id: str,
     catalogue_version_id: str | None = Query(default=None),
-    context: AuthorizationContext = Depends(require_permission("patient.write")),
+    context: AuthorizationContext = Depends(require_permission("medication.identity.resolve")),
     db: Session = Depends(get_db),
 ) -> dict[str, Any]:
-    bind_rls_context(db, context, "patient.write")
+    bind_rls_context(db, context, "medication.identity.resolve")
     alias = approve_alias_suggestion(
         db,
         suggestion_id,
@@ -232,10 +232,10 @@ def approve_suggestion(
 def reject_suggestion(
     suggestion_id: str,
     body: RejectAliasSuggestionRequest,
-    context: AuthorizationContext = Depends(require_permission("patient.write")),
+    context: AuthorizationContext = Depends(require_permission("medication.identity.resolve")),
     db: Session = Depends(get_db),
 ) -> dict[str, Any]:
-    bind_rls_context(db, context, "patient.write")
+    bind_rls_context(db, context, "medication.identity.resolve")
     row = reject_alias_suggestion(
         db,
         suggestion_id,

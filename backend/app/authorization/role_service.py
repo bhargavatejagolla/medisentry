@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+from typing import Any
 from uuid import UUID
 
 from fastapi import HTTPException, status
@@ -10,9 +11,12 @@ from sqlalchemy.orm import Session
 from ..db.models import (
     AuditEventRow,
     OrganizationMembershipRow,
+    PermissionRow,
     ProfileRow,
+    RolePermissionRow,
     RoleRow,
 )
+from .catalogue import PERMISSION_METADATA, ROLE_CATALOGUE_META
 from .permissions import AuthorizationContext
 
 # Organization administrators may manage day-to-day staff, but cannot grant
@@ -27,14 +31,128 @@ ASSIGNABLE_ROLE_KEYS = frozenset({
 })
 
 
-def list_assignable_roles(db: Session) -> list[dict[str, str]]:
-    roles = db.scalars(
-        select(RoleRow).where(RoleRow.name.in_(ASSIGNABLE_ROLE_KEYS)).order_by(RoleRow.name)
-    ).all()
-    return [
-        {"key": role.name, "name": role.name.replace("_", " ").title(), "description": role.description or ""}
-        for role in roles
-    ]
+def _serialize_role_metadata(role: RoleRow) -> dict[str, Any]:
+    meta = ROLE_CATALOGUE_META.get(role.name)
+    assignable = role.name in ASSIGNABLE_ROLE_KEYS
+    return {
+        "key": role.name,
+        "name": meta.display_name if meta else role.name.replace("_", " ").title(),
+        "description": role.description or (meta.description if meta else ""),
+        "category": meta.category if meta else "Unclassified",
+        "audience": meta.audience if meta else "staff",
+        "assignable": assignable,
+        "reserved": not assignable,
+    }
+
+
+def list_role_catalogue(
+    db: Session,
+    *,
+    include_reserved: bool = False,
+    include_platform: bool = False,
+) -> list[dict[str, Any]]:
+    stmt = select(RoleRow).order_by(RoleRow.name)
+    if not include_reserved:
+        stmt = stmt.where(RoleRow.name.in_(ASSIGNABLE_ROLE_KEYS))
+    roles = db.scalars(stmt).all()
+    items: list[dict[str, Any]] = []
+    for role in roles:
+        if role.name == "platform_administrator" and not include_platform:
+            continue
+        items.append(_serialize_role_metadata(role))
+    return items
+
+
+def list_assignable_roles(db: Session) -> list[dict[str, Any]]:
+    return list_role_catalogue(db, include_reserved=False, include_platform=False)
+
+
+def get_role_permissions_detail(
+    db: Session,
+    context: AuthorizationContext,
+    role_key: str,
+) -> dict[str, Any]:
+    """Return PostgreSQL-backed effective role permissions enriched with canonical metadata."""
+    clean_key = role_key.strip()
+    if clean_key == "platform_administrator" and "platform.manage" not in context.permissions:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Platform role inspection requires platform.manage permission",
+        )
+
+    role = db.scalar(select(RoleRow).where(RoleRow.name == clean_key))
+    if role is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Role not found")
+
+    all_permissions = db.scalars(select(PermissionRow).order_by(PermissionRow.code)).all()
+    granted_perm_ids = {
+        str(pid)
+        for pid in db.scalars(
+            select(RolePermissionRow.permission_id).where(RolePermissionRow.role_id == role.id)
+        ).all()
+    }
+
+    permission_items: list[dict[str, Any]] = []
+    effective_granted = 0
+    critical_count = 0
+    high_or_critical_count = 0
+    sensitive_count = 0
+    unclassified_count = 0
+
+    for perm in all_permissions:
+        granted = str(perm.id) in granted_perm_ids
+        meta = PERMISSION_METADATA.get(perm.code)
+        classified = meta is not None
+        if not classified:
+            unclassified_count += 1
+
+        risk_level = meta.risk_level if meta else "medium"
+        protected = meta.protected if meta else True
+        category = meta.category if meta else "Unclassified"
+        intended_action = meta.intended_action if meta else "unknown"
+        api_areas = list(meta.api_areas) if meta else []
+        description = (perm.description or "").strip() or (meta.description if meta else "")
+
+        if granted:
+            effective_granted += 1
+            if risk_level == "critical":
+                critical_count += 1
+            if risk_level in ("critical", "high"):
+                high_or_critical_count += 1
+            if protected:
+                sensitive_count += 1
+
+        permission_items.append(
+            {
+                "key": perm.code,
+                "description": description,
+                "category": category,
+                "risk_level": risk_level,
+                "protected": protected,
+                "intended_action": intended_action,
+                "api_areas": api_areas,
+                "granted": granted,
+                "active_in_registry": True,
+                "classified": classified,
+            }
+        )
+
+    total_registered = len(permission_items)
+    return {
+        "role": _serialize_role_metadata(role),
+        "permissions": permission_items,
+        "summary": {
+            "total_registered_permissions": total_registered,
+            "effective_granted_permissions": effective_granted,
+            "ungranted_permissions": total_registered - effective_granted,
+            "critical_risk_permission_count": critical_count,
+            "high_risk_permission_count": high_or_critical_count,
+            "sensitive_permission_count": sensitive_count,
+            "unclassified_permission_count": unclassified_count,
+        },
+        "source_of_truth": "postgresql",
+        "scope": "global_role_template",
+    }
 
 
 def onboard_member_by_email(

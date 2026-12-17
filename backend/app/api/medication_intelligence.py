@@ -6,7 +6,12 @@ from fastapi import APIRouter, Depends, HTTPException, Query, status
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.orm import Session
 
-from ..authorization.permissions import AuthorizationContext, bind_rls_context, require_permission
+from ..authorization.permissions import (
+    AuthorizationContext,
+    bind_rls_context,
+    require_any_permission,
+    require_permission,
+)
 from ..db.session import get_db
 from ..intelligence.evidence import EvidenceRegistry, SourceStatus
 from ..medications.burden import analyze_patient_medication_burden
@@ -245,10 +250,10 @@ def get_evidence_source_history(
 @router.post("/medications/intelligence/evidence/sources", status_code=status.HTTP_201_CREATED)
 def post_register_evidence_source(
     payload: EvidenceRegisterRequest,
-    context: AuthorizationContext = Depends(require_permission("organization.manage")),
+    context: AuthorizationContext = Depends(require_permission("governance.manage")),
     db: Session = Depends(get_db),
 ) -> dict[str, Any]:
-    bind_rls_context(db, context, "organization.manage")
+    bind_rls_context(db, context, "governance.manage")
     reg = EvidenceRegistry(db=db)
     try:
         src, chunks = reg.register_and_ingest(
@@ -279,10 +284,10 @@ def post_register_evidence_source(
 def post_review_evidence_source(
     source_id: str,
     payload: EvidenceReviewRequest,
-    context: AuthorizationContext = Depends(require_permission("organization.manage")),
+    context: AuthorizationContext = Depends(require_permission("governance.manage")),
     db: Session = Depends(get_db),
 ) -> dict[str, Any]:
-    bind_rls_context(db, context, "organization.manage")
+    bind_rls_context(db, context, "governance.manage")
     reg = EvidenceRegistry(db=db)
     try:
         updated = reg.set_source_status(
@@ -316,10 +321,17 @@ def get_feedback_events(
 @router.post("/medications/intelligence/feedback", status_code=status.HTTP_201_CREATED)
 def post_submit_feedback(
     payload: FeedbackSubmitRequest,
-    context: AuthorizationContext = Depends(require_permission("patient.write")),
+    context: AuthorizationContext = Depends(
+        require_any_permission("medication.identity.resolve", "prescription.review")
+    ),
     db: Session = Depends(get_db),
 ) -> dict[str, Any]:
-    bind_rls_context(db, context, "patient.write")
+    effective_perm = (
+        "medication.identity.resolve"
+        if "medication.identity.resolve" in context.permissions
+        else "prescription.review"
+    )
+    bind_rls_context(db, context, effective_perm)
     store = FeedbackIntelligenceStore(db=db, organization_id=str(context.organization_id))
     try:
         saved = store.record_feedback(
@@ -347,10 +359,10 @@ def post_submit_feedback(
 def post_approve_feedback(
     feedback_id: str,
     payload: FeedbackDecisionRequest,
-    context: AuthorizationContext = Depends(require_permission("organization.manage")),
+    context: AuthorizationContext = Depends(require_permission("governance.manage")),
     db: Session = Depends(get_db),
 ) -> dict[str, Any]:
-    bind_rls_context(db, context, "organization.manage")
+    bind_rls_context(db, context, "governance.manage")
     store = FeedbackIntelligenceStore(db=db, organization_id=str(context.organization_id))
     try:
         updated = store.review_feedback_approval(
@@ -373,10 +385,10 @@ def post_approve_feedback(
 def post_dispute_feedback(
     feedback_id: str,
     payload: FeedbackDecisionRequest,
-    context: AuthorizationContext = Depends(require_permission("organization.manage")),
+    context: AuthorizationContext = Depends(require_permission("governance.manage")),
     db: Session = Depends(get_db),
 ) -> dict[str, Any]:
-    bind_rls_context(db, context, "organization.manage")
+    bind_rls_context(db, context, "governance.manage")
     store = FeedbackIntelligenceStore(db=db, organization_id=str(context.organization_id))
     try:
         updated = store.review_feedback_approval(
@@ -399,10 +411,10 @@ def post_dispute_feedback(
 def get_export_feedback_dataset(
     dataset_version: str = Query(default="fb-export-v1", min_length=1, max_length=64),
     task_type: FeedbackTaskType = Query(default="candidate_ranking"),
-    context: AuthorizationContext = Depends(require_permission("organization.manage")),
+    context: AuthorizationContext = Depends(require_permission("governance.manage")),
     db: Session = Depends(get_db),
 ) -> dict[str, Any]:
-    bind_rls_context(db, context, "organization.manage")
+    bind_rls_context(db, context, "governance.manage")
     store = FeedbackIntelligenceStore(db=db, organization_id=str(context.organization_id))
     ds = store.export_governed_dataset(dataset_version=dataset_version, task_type=task_type)
     return ds.model_dump()
@@ -435,10 +447,10 @@ def get_model_audits(
 @router.post("/medications/intelligence/models/register", status_code=status.HTTP_201_CREATED)
 def post_register_model(
     payload: ModelRegisterRequest,
-    context: AuthorizationContext = Depends(require_permission("organization.manage")),
+    context: AuthorizationContext = Depends(require_permission("governance.manage")),
     db: Session = Depends(get_db),
 ) -> dict[str, Any]:
-    bind_rls_context(db, context, "organization.manage")
+    bind_rls_context(db, context, "governance.manage")
     reg = ModelGovernanceRegistry(db=db)
     try:
         entry = reg.register_trained_model(
@@ -470,10 +482,10 @@ def post_evaluate_model(
     model_id: str,
     version: str,
     payload: ModelEvaluateRequest,
-    context: AuthorizationContext = Depends(require_permission("organization.manage")),
+    context: AuthorizationContext = Depends(require_permission("governance.manage")),
     db: Session = Depends(get_db),
 ) -> dict[str, Any]:
-    bind_rls_context(db, context, "organization.manage")
+    bind_rls_context(db, context, "governance.manage")
     reg = ModelGovernanceRegistry(db=db)
     try:
         entry = reg.record_evaluation(
@@ -494,10 +506,10 @@ def post_evaluate_model(
 def post_submit_model(
     model_id: str,
     version: str,
-    context: AuthorizationContext = Depends(require_permission("organization.manage")),
+    context: AuthorizationContext = Depends(require_permission("governance.manage")),
     db: Session = Depends(get_db),
 ) -> dict[str, Any]:
-    bind_rls_context(db, context, "organization.manage")
+    bind_rls_context(db, context, "governance.manage")
     reg = ModelGovernanceRegistry(db=db)
     try:
         entry = reg.submit_for_approval(model_id, version, actor_id=str(context.user_id))
@@ -515,10 +527,10 @@ def post_submit_model(
 def post_approve_model(
     model_id: str,
     version: str,
-    context: AuthorizationContext = Depends(require_permission("organization.manage")),
+    context: AuthorizationContext = Depends(require_permission("governance.manage")),
     db: Session = Depends(get_db),
 ) -> dict[str, Any]:
-    bind_rls_context(db, context, "organization.manage")
+    bind_rls_context(db, context, "governance.manage")
     reg = ModelGovernanceRegistry(db=db)
     try:
         entry = reg.approve_model(model_id, version, approver_id=str(context.user_id))
@@ -536,10 +548,10 @@ def post_approve_model(
 def post_deploy_model(
     model_id: str,
     version: str,
-    context: AuthorizationContext = Depends(require_permission("organization.manage")),
+    context: AuthorizationContext = Depends(require_permission("governance.manage")),
     db: Session = Depends(get_db),
 ) -> dict[str, Any]:
-    bind_rls_context(db, context, "organization.manage")
+    bind_rls_context(db, context, "governance.manage")
     reg = ModelGovernanceRegistry(db=db)
     try:
         entry = reg.deploy_model(model_id, version, actor_id=str(context.user_id))
@@ -555,10 +567,10 @@ def post_deploy_model(
 
 @router.post("/medications/intelligence/models/rollback")
 def post_rollback_model(
-    context: AuthorizationContext = Depends(require_permission("organization.manage")),
+    context: AuthorizationContext = Depends(require_permission("governance.manage")),
     db: Session = Depends(get_db),
 ) -> dict[str, Any]:
-    bind_rls_context(db, context, "organization.manage")
+    bind_rls_context(db, context, "governance.manage")
     reg = ModelGovernanceRegistry(db=db)
     try:
         entry = reg.rollback_deployed_model(actor_id=str(context.user_id))

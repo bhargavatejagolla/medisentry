@@ -82,11 +82,11 @@ def get_evidence_list(
 
 @router.post("/demo-seed")
 def seed_demo_fixtures(
-    context: AuthorizationContext = Depends(require_permission("organization.manage")),
+    context: AuthorizationContext = Depends(require_permission("governance.manage")),
     db: Session = Depends(get_db),
 ) -> dict[str, Any]:
     """Explicitly seed draft demonstration clinical sources/evidence/rules (never auto-approved)."""
-    bind_rls_context(db, context, "organization.manage")
+    bind_rls_context(db, context, "governance.manage")
     seed_default_clinical_evidence_and_interactions(db, auto_approve=False)
     db.commit()
     return {"status": "seeded_draft", "auto_approved": False}
@@ -108,10 +108,10 @@ def get_evidence(
 @router.post("/evidence/{evidence_id}/approve")
 def approve_evidence(
     evidence_id: str,
-    context: AuthorizationContext = Depends(require_permission("patient.write")),
+    context: AuthorizationContext = Depends(require_permission("governance.manage")),
     db: Session = Depends(get_db),
 ) -> dict[str, Any]:
-    bind_rls_context(db, context, "patient.write")
+    bind_rls_context(db, context, "governance.manage")
     try:
         item = approve_evidence_record(
             db,
@@ -128,10 +128,10 @@ def approve_evidence(
 @router.post("/evidence/{evidence_id}/retire")
 def retire_evidence(
     evidence_id: str,
-    context: AuthorizationContext = Depends(require_permission("organization.manage")),
+    context: AuthorizationContext = Depends(require_permission("governance.manage")),
     db: Session = Depends(get_db),
 ) -> dict[str, Any]:
-    bind_rls_context(db, context, "organization.manage")
+    bind_rls_context(db, context, "governance.manage")
     try:
         item = retire_evidence_record(
             db,
