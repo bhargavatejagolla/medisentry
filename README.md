@@ -32,6 +32,18 @@
 
 ---
 
+## 🖥 Product Preview
+
+<div align="center">
+
+![MediSentry Clinical Command Centre](screenshots/image.png)
+
+*MediSentry 2.0 — Frosted glassmorphism clinical workspace with live patient context, safety alerts, and role-based navigation.*
+
+</div>
+
+---
+
 ## 🎯 What It Does & Problem Solved
 
 **Track:** ZENITH '26 · **HC-04 (Healthcare H4 — The Medication Safety Second Pair of Eyes)**
