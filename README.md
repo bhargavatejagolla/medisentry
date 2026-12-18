@@ -6,10 +6,11 @@
 [![Frontend](https://img.shields.io/badge/Frontend-Next.js_16_%7C_React_19-0D2632?style=for-the-badge&logo=nextdotjs&logoColor=69D9F0)](frontend/)
 [![Database](https://img.shields.io/badge/Database-PostgreSQL_%2B_RLS-0D2632?style=for-the-badge&logo=postgresql&logoColor=22C7C0)](backend/alembic/)
 [![HC-04 Score](https://img.shields.io/badge/HC--04_Score-0.9540-0D2632?style=for-the-badge&logo=scikit-learn&logoColor=22C7C0)](reports/PHASE_5_2_H4_ML_VERIFICATION.md)
+[![Mypy](https://img.shields.io/badge/Mypy-189_Files_Clean-0D2632?style=for-the-badge&logo=python&logoColor=A99BFF)](backend/pyproject.toml)
 
-**Bringing fragmented multi-doctor prescriptions together, resolving medication identities with calibrated ML, detecting clinical safety risks deterministically, and keeping clinicians in control.**
+**A neuro-symbolic medication safety platform that consolidates fragmented multi-doctor prescriptions, resolves messy brand/generic/typo entries with calibrated ML, enforces deterministic clinical safety rules, and keeps clinicians in control.**
 
-[Problem & Solution](#-what-it-does--problem-solved) · [Architecture](#-architecture--separation-of-concerns) · [Security](#-security--data-protection) · [How to Run](#-how-to-run-it) · [Tests](#-how-to-run-tests) · [AI & Licences](#-ai-usage-open-source--originality-declaration) · [Limitations](#-limitations--known-issues)
+[At a Glance](#-at-a-glance) · [Problem & Solution](#-what-it-does--problem-solved) · [Architecture](#-architecture--separation-of-concerns) · [Provenance & Safety Flow](#-provenance--clinical-safety-lifecycle) · [Security](#-security--data-protection) · [How to Run](#-how-to-run-it) · [Tests](#-how-to-run-tests) · [AI & Licences](#-ai-usage-open-source--originality-declaration) · [Limitations](#-limitations--known-issues)
 
 </div>
 
@@ -20,19 +21,29 @@
 
 ---
 
+## ⚡ At a Glance
+
+| Pillar | What MediSentry Delivers | Verified Evidence |
+|---|---|---|
+| **HC-04 Benchmark Performance** | Hybrid Calibrated ML + Deterministic Clinical Rules | **`0.9540`** Primary Score · **`1.0000`** Near-Miss Recall · **`0.9981`** Misspelled Resolution |
+| **Unseen-Patient ML Generalization** | 80/20 `GroupShuffleSplit` + 5-fold `GroupKFold(patient_id)` + Platt Scaling | **`0.9893`** Unseen Holdout Accuracy · **`0.0045`** ECE · **`0.0085`** Brier |
+| **Multi-Tenant Clinical Security** | 4 Role-Based Portals · 9 Roles · 24 Permissions · PostgreSQL RLS | `patient_access_exists` + `NOBYPASSRLS` isolation tests |
+| **Engineering Quality** | Strict separation of Interface, Core Logic, Data + AI, and Tests | `mypy app` (`189` files, 0 issues) · `tsc` + `next build` (`17/17` static pages) |
+
+---
+
 ## 🎯 What It Does & Problem Solved
 
 **Track:** ZENITH '26 · **HC-04 (Healthcare H4 — The Medication Safety Second Pair of Eyes)**
 
 At **Chandrapuri District Hospital**, patients often take medicines prescribed by up to three different doctors over two years (primary physician, specialists, and private/OPD clinics). Ward nurses consolidate handwritten slips, strips, and bottles mixing brand names (e.g., *Glycomet-GP 1*), generics (*metformin*), Indian clinical abbreviations (*PCM*, *Amoxyclav*, *L-thyroxine*), and misspellings—allowing dangerous drug–drug interactions, duplicate therapies, renal-unsafe doses, and contraindications to slip through, especially in elderly patients on 8+ medications.
 
-MediSentry solves this end-to-end across **four connected role-based portals** plus an **HC-04 ML + Deterministic Safety Pipeline**:
-
-| Challenge | MediSentry Solution |
+| Clinical Failure Mode | MediSentry Solution |
 |---|---|
 | **Fragmented Medication Lists** | Consolidates patient-reported, OCR-extracted, and clinician-prescribed medications with explicit provenance (`verified` vs `unconfirmed`) and lifecycle states (`active`, `discontinued`, `historical`). |
-| **Brand / Generic / Typo Ambiguity** | Multi-tier NLP resolver + **calibrated ML model** (`TF-IDF char_wb + LogisticRegression + LinearSVC + Platt Scaling`) achieving **`0.9893`** exact resolution accuracy on unseen holdout patients (`0.0045` ECE) and **`0.9981`** on misspelled HC-04 entries. |
-| **Missed Clinical Hazards** | Deterministic dual-evaluator safety core checking **drug–drug interactions**, **duplicate therapy & conflicting strengths**, **renal eGFR thresholds & daily ceilings**, **pregnancy / allergy / age / condition contraindications**, and **polypharmacy (8+ active meds)**. |
+| **Brand / Generic / Typo Ambiguity** | Multi-tier NLP resolver + **Platt-calibrated ML model** (`TF-IDF char_wb + LogisticRegression + LinearSVC`) achieving **`0.9893`** exact resolution accuracy on unseen patients and **`0.9981`** on misspelled HC-04 entries. |
+| **Combination-Drug Traps** | Expands combination products (e.g., `Glycomet-GP 1` -> `metformin + glimepiride`, `budesonide/formoterol`, `carbidopa-levodopa`) at the ingredient level so combination components **never self-interact**. |
+| **Discontinued Med False Alarms** | Explicitly excludes `STOP`, `d/c`, `hold`, and `historical` entries from active interaction, renal, contraindication, and polypharmacy rules. |
 | **Alert Fatigue** | 6-dimension prioritization (`priority_tier`, `urgency`, `patient_applicability`, `context_completeness`, `evidence_quality`, `policy_rationale`), deduplication, optimistic-concurrency review, and pharmacist-to-clinician escalation. |
 
 ---
@@ -81,17 +92,38 @@ flowchart TB
     ENG --> DB
 ```
 
-### Four-Portal Role-Based Ecosystem
-- **Patient Portal (`/portal`)**: View personal health profile, verified vs patient-reported medications, upload prescriptions for OCR, track processing status, inspect safety notices, submit record correction requests.
-- **Pharmacist Workspace (`/pharmacy`, `/medications`)**: Review OCR extraction drafts, resolve brand/generic & combination products against canonical catalogue, run medication reconciliation, escalate concerns to clinicians.
-- **Clinician Workspace (`/clinical`, `/patients`, `/patients/[id]`, `/safety`, `/assessments/[id]`, `/alerts/[id]`, `/workqueue`, `/monitoring`)**: Manage authorized patient registry (`MS-...` MRN), run deterministic assessments, inspect prioritized alerts & `RelationshipGraph`, compare longitudinal assessments, respond to escalations.
-- **Administrator Workspace (`/settings`)**: Organization overview, staff onboarding & role management, approve/reject `patient_link` and staff access requests (with automatic `MS-...` identifier & `care_lead` access provisioning), live PostgreSQL Permission Inspector (`9 roles · 24 permissions`), and audit logs.
+---
+
+## 🔄 Provenance & Clinical Safety Lifecycle
+
+MediSentry enforces strict separation between **unconfirmed intake/OCR** and **clinically verified medication history**:
+
+```mermaid
+stateDiagram-v2
+    [*] --> UnconfirmedDraft: Patient Upload (OCR) / Self-Reported
+    UnconfirmedDraft --> PharmacistReview: Needs Verification
+    PharmacistReview --> VerifiedHistory: Pharmacist Confirms Identity & Dose
+    PharmacistReview --> EscalatedToClinician: Safety Concern / Ambiguity
+    VerifiedHistory --> SafetyAssessment: Clinician Runs Deterministic Engine
+    SafetyAssessment --> AlertOpen: Interaction / Renal / Duplicate / Contraindication
+    AlertOpen --> UnderInvestigation: Clinician Acknowledges / Investigates
+    UnderInvestigation --> ResolvedOrEscalated: Optimistic-Concurrency Review (version check)
+    VerifiedHistory --> Discontinued: Stopped / Hold (excluded from active alerts)
+```
+
+### Four-Portal Role-Based Ecosystem & Key Routes
+| Portal | Frontend Routes | Backend API Routers | Core Workflow |
+|---|---|---|---|
+| **Patient Portal** | `/portal` | `portal.py`, `prescriptions.py`, `documents.py` | Personal health profile, verified vs reported meds, prescription upload & OCR status, safety notices, correction requests |
+| **Pharmacist Workspace** | `/pharmacy`, `/medications` | `pharmacy.py`, `reconciliation.py`, `catalogue.py`, `medication_intelligence.py` | OCR draft queue, brand/generic & combination resolution, reconciliation sessions, clinician escalation |
+| **Clinician Workspace** | `/clinical`, `/patients`, `/patients/[id]`, `/safety`, `/assessments/[id]`, `/alerts/[id]`, `/workqueue`, `/monitoring` | `clinical.py`, `patients.py`, `assessments.py`, `alerts.py`, `workqueue.py`, `monitoring.py`, `clinical_intelligence.py` | Patient registry (`MS-...` MRN), safety assessments, 6-dim prioritized alerts, `RelationshipGraph`, longitudinal comparison, escalation response |
+| **Administrator Workspace** | `/settings` | `roles.py`, `organization.py`, `audit.py`, `dashboard.py` | Organization overview, staff onboarding, `patient_link` & staff approvals (auto-provisioning `MS-...` MRN & `care_lead` access), live RBAC Permission Inspector, audit logs |
 
 ---
 
 ## 🔒 Security & Data Protection
 
-- **Secrets & Configuration**: All secrets live in environment variables; `.env` is excluded via `.gitignore`, while dummy templates are committed at [`backend/.env.example`](backend/.env.example), [`frontend/.env.example`](frontend/.env.example), and [`frontend/.env.local.example`](frontend/.env.local.example). No database files or credential dumps are committed.
+- **Secrets & Configuration**: All secrets live in environment variables; `.env` is excluded via `.gitignore`, while dummy templates are committed at [`backend/.env.example`](backend/.env.example), [`frontend/.env.example`](frontend/.env.example), and [`frontend/.env.local.example`](frontend/.env.local.example). Zero `.db`, `.sqlite`, or credential files are committed.
 - **Access Control & Tenant Isolation**: Server-side RBAC (`organization_memberships → roles → role_permissions → permissions`) paired with Supabase JWT authentication, `patient_access_exists` grants, and PostgreSQL Row-Level Security (RLS) policies.
 - **Input Validation & Query Safety**: Strict Pydantic v2 schemas (`extra="forbid"`, length/range bounds) and SQLAlchemy parameterized ORM queries throughout.
 - **No Unsafe Execution**: Zero `eval`, `exec`, shell interpolation, or unsafe deserialization on user inputs or LLM outputs; Groq prose output is validated deterministically by [`safety_validator.py`](backend/app/intelligence/safety_validator.py).
@@ -101,22 +133,25 @@ flowchart TB
 ## 🚀 How to Run It
 
 ### 1. Environment Variables & Data Location
-- Copy templates and configure local credentials:
-  - Backend: `backend/.env.example` -> `backend/.env` (`DATABASE_URL`, `SUPABASE_URL`, `SUPABASE_JWT_SECRET`, `GROQ_ENABLED=false`, `GROQ_API_KEY`)
-  - Frontend: `frontend/.env.local.example` -> `frontend/.env.local` (`NEXT_PUBLIC_API_BASE_URL`, `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`)
-- Reference & benchmark data locations:
-  - Runtime clinical reference data: `backend/data/reference/`
-  - Official HC-04 dataset & evaluator: `dataset/new/H4_Medication_Safety_Checker/data/`
-  - Frozen ML artifact & metadata: `backend/app/h4/artifacts/h4_ml_resolver.joblib` & `model_metadata.json`
+<details>
+<summary><strong>Click to expand exact environment files and data paths</strong></summary>
+
+- **Backend env (`backend/.env` from `backend/.env.example`)**: `DATABASE_URL`, `SUPABASE_URL`, `SUPABASE_JWT_SECRET`, `GROQ_ENABLED=false`, `GROQ_API_KEY`, `CORS_ORIGINS`.
+- **Frontend env (`frontend/.env.local` from `frontend/.env.local.example`)**: `NEXT_PUBLIC_API_BASE_URL`, `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`.
+- **Runtime clinical reference data**: `backend/data/reference/`
+- **Official HC-04 dataset & evaluator**: `dataset/new/H4_Medication_Safety_Checker/data/`
+- **Frozen ML artifact & metadata**: `backend/app/h4/artifacts/h4_ml_resolver.joblib` & `model_metadata.json`
+
+</details>
 
 ### 2. Start Backend & Frontend
 ```powershell
-# Backend (from backend/)
+# Terminal 1 — Backend API (from backend/)
 cd backend
 .\.venv\Scripts\python.exe -m uvicorn app.main:app --reload
 # API Docs -> http://localhost:8000/docs
 
-# Frontend (from frontend/)
+# Terminal 2 — Frontend App (from frontend/)
 cd frontend
 npm install
 npm run dev
@@ -125,7 +160,7 @@ npm run dev
 
 ### 3. Run the HC-04 ML + Safety Pipeline & Generate Submission
 ```powershell
-# Optional: Retrain & calibrate ML resolver with 80/20 patient-grouped split + 5-fold GroupKFold CV
+# Optional: Retrain & calibrate ML resolver (80/20 GroupShuffleSplit + 5-fold GroupKFold CV + Platt)
 backend\.venv\Scripts\python.exe -u backend\scripts\train_h4_ml.py
 
 # Evaluate on train split with official HC-04 scorer
@@ -141,7 +176,7 @@ backend\.venv\Scripts\python.exe backend\scripts\run_h4.py --split test --out su
 ## 🧪 How to Run Tests
 
 ```powershell
-# Backend strict static typecheck & tests
+# Backend strict static typecheck & verification suites
 cd backend
 .\.venv\Scripts\python.exe -m mypy app
 .\.venv\Scripts\python.exe -m pytest tests/clinical tests/unit/test_h4_pipeline.py tests/unit/test_h4_ml_verification.py -q
@@ -154,31 +189,36 @@ npm run build
 ```
 
 ### Measured HC-04 Benchmark Performance (`train`, 1,500 patients / 9,087 entries)
-| Metric | Score | Notes |
-|---|---:|---|
-| **Primary Score** | **`0.9540`** | Official `evaluate.py` composite score |
-| **Resolution Accuracy** | **`0.9981`** | `0.9981` on misspelled entries |
-| **Serious-Issue Recall / Near-Miss Recall** | **`0.9727` / `1.0000`** | 100% of 90 seeded near-misses caught |
-| **Precision / Graded Recall** | **`0.9684` / `0.9828`** | Alert-fatigue multiplier: `0.9720` |
-| **Unseen 20% Patient Holdout (ML Only)** | **`0.9893` Acc** | `GroupShuffleSplit(300 patients)` · ECE `0.0045` · Brier `0.0085` |
+| Metric | Rules-Only Baseline | Fine-Tuned ML + Rules | Notes |
+|---|---:|---:|---|
+| **Primary Score** | `0.9423` | **`0.9540`** | Official `evaluate.py` composite score |
+| **Resolution Accuracy** | `0.9882` | **`0.9981`** | `0.9981` on misspelled entries |
+| **Serious-Issue Recall** | `0.9595` | **`0.9727`** | Weight `0.40` |
+| **Near-Miss Recall** | `0.9778` | **`1.0000`** | 90 / 90 seeded near-misses caught |
+| **Precision / Graded Recall** | `0.9677` / `0.9725` | **`0.9684` / `0.9828`** | Alert-fatigue multiplier: `0.9720` |
+| **Unseen 20% Patient Holdout (ML Only)** | — | **`0.9893` Acc** | `300` unseen patients (`1,771` entries) · ECE `0.0045` · Brier `0.0085` |
 
 ---
 
 ## 🤖 AI Usage, Open-Source & Originality Declaration
 
 ### AI Models, APIs & Assistants Used
-1. **In-Product ML Medication Resolver (`backend/app/h4/ml_resolver.py`)**:
-   - `scikit-learn` (`TfidfVectorizer` char_wb 2–5 + word 1–2, `LogisticRegression` non-drug gate, `LinearSVC` multi-class classifier with `LogisticRegression` Platt confidence calibration) trained strictly on HC-04 `train_resolution.csv` using `GroupShuffleSplit` & `GroupKFold(patient_id)`.
+1. **In-Product ML Medication Resolver ([`ml_resolver.py`](backend/app/h4/ml_resolver.py), [`train_h4_ml.py`](backend/scripts/train_h4_ml.py))**:
+   - `scikit-learn` (`TfidfVectorizer` char_wb 2–5 + word 1–2, `LogisticRegression` non-drug gate, `LinearSVC` multi-class classifier with `LogisticRegression` Platt confidence calibration) trained strictly on HC-04 `train_resolution.csv` using patient-grouped splits (`GroupShuffleSplit` & `GroupKFold`).
 2. **Prescription OCR Extraction (`backend/app/prescriptions/`)**:
    - `PaddleOCR` / `Tesseract` optical text extraction routed through a mandatory human-in-the-loop pharmacist verification gate.
-3. **Optional LLM Prose Formatter (`backend/app/intelligence/groq_client.py`)**:
-   - Off by default (`GROQ_ENABLED=false`). When enabled, formats clinician-facing explanation prose only, guarded by [`safety_validator.py`](backend/app/intelligence/safety_validator.py) and deterministic fallbacks.
+3. **Optional LLM Prose Formatter ([`groq_client.py`](backend/app/intelligence/groq_client.py))**:
+   - Off by default (`GROQ_ENABLED=false`). Formats clinician-facing explanation prose only, guarded by [`safety_validator.py`](backend/app/intelligence/safety_validator.py) and deterministic fallbacks.
 4. **AI Coding Assistants**:
-   - AI coding assistants (Antigravity / LLM assistants) were used during the ZENITH '26 hackathon for architecture design, code generation, test authoring, and documentation; all code, ML evaluations, and security boundaries were verified by test and build suites.
+   - AI coding assistants (Antigravity / LLM assistants) were used during ZENITH '26 for architecture design, code generation, test authoring, and documentation; all code, ML evaluations, and security boundaries were verified by test and build suites.
 
-### Pre-Built Code, Open-Source Libraries & Licences
+<details>
+<summary><strong>Pre-Built Code, Open-Source Libraries & Licences</strong></summary>
+
 - **Backend**: `FastAPI` (MIT), `Uvicorn` (BSD-3), `Pydantic` (MIT), `SQLAlchemy` (MIT), `Alembic` (MIT), `psycopg` (LGPL-3.0), `scikit-learn` (BSD-3), `pandas` (BSD-3), `numpy` (BSD-3), `scipy` (BSD-3), `rapidfuzz` (MIT), `jellyfish` (BSD-2), `joblib` (BSD-3), `supabase-py` (MIT), `groq` (Apache-2.0), `PaddleOCR` / `Tesseract` (Apache-2.0).
 - **Frontend**: `Next.js` (MIT), `React` (MIT), `Tailwind CSS` (MIT), `Framer Motion` (MIT), `GSAP` (Standard No-Charge License), `Three.js` (MIT), `Radix UI` (MIT), `TanStack Query` (MIT), `Lucide React` (ISC), `Zod` (MIT); UI interaction primitives adapted from **React Bits** (`GradientText`, `CursorGrid`, `BorderGlow`, `Shuffle`, MIT) and anatomical atlas assets (`ashemag-human-atlas-1c38bf3`, MIT).
+
+</details>
 
 ---
 
