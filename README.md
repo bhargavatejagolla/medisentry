@@ -4,7 +4,7 @@
 
 [![Backend](https://img.shields.io/badge/Backend-FastAPI_%7C_Python_3.12-0D2632?style=for-the-badge&logo=fastapi&logoColor=22C7C0)](backend/)
 [![Frontend](https://img.shields.io/badge/Frontend-Next.js_16_%7C_React_19-0D2632?style=for-the-badge&logo=nextdotjs&logoColor=69D9F0)](frontend/)
-[![Database](https://img.shields.io/badge/Database-PostgreSQL_%2B_RLS-0D2632?style=for-the-badge&logo=postgresql&logoColor=22C7C0)](backend/alembic/)
+[![Database](https://img.shields.io/badge/Database-PostgreSQL_%2B_RLS-0D2632?style=for-the-badge&logo=postgresql&logoColor=22C7C0)](backend/migrations/)
 [![HC-04 Score](https://img.shields.io/badge/HC--04_Score-0.9540-0D2632?style=for-the-badge&logo=scikit-learn&logoColor=22C7C0)](reports/PHASE_5_2_H4_ML_VERIFICATION.md)
 [![Mypy](https://img.shields.io/badge/Mypy-189_Files_Clean-0D2632?style=for-the-badge&logo=python&logoColor=A99BFF)](backend/pyproject.toml)
 
@@ -68,7 +68,7 @@ MediSentry separates **Interface**, **Core Logic**, **Data + AI**, and **Tests**
 |---|---|---|
 | **Interface** | Next.js 16 App Router UI (Light/Dark glassmorphism), FastAPI HTTP routers, Pydantic v2 request/response schemas | `frontend/app/`, `frontend/components/`, `backend/app/api/` |
 | **Core Logic** | Pure-Python deterministic clinical safety rules, reconciliation, prioritization, and isolated HC-04 evaluator (no web framework dependency) | `backend/app/engine/`, `backend/app/clinical/`, `backend/app/h4/` |
-| **Data + AI** | SQLAlchemy 2.0 ORM, Alembic migrations, PostgreSQL RLS/RBAC, calibrated ML resolver (`h4_ml_resolver.joblib`), PaddleOCR/Tesseract, optional Groq prose boundary | `backend/app/db/`, `backend/alembic/`, `backend/app/authorization/`, `backend/app/prescriptions/`, `backend/app/intelligence/` |
+| **Data + AI** | SQLAlchemy 2.0 ORM, Alembic migrations, PostgreSQL RLS/RBAC, calibrated ML resolver (`h4_ml_resolver.joblib`), PaddleOCR/Tesseract, optional Groq prose boundary | `backend/app/db/`, `backend/migrations/`, `backend/app/authorization/`, `backend/app/prescriptions/`, `backend/app/intelligence/` |
 | **Tests** | Clinical safety matrix, ML holdout & calibration verification, migration tests, RBAC/RLS integration tests, frontend typecheck & build | `backend/tests/unit/`, `backend/tests/clinical/`, `backend/tests/integration/`, `backend/tests/migrations/` |
 
 ```mermaid
@@ -92,7 +92,7 @@ flowchart TB
         ML["Calibrated ML Resolver (h4/ml_resolver.py · LinearSVC + Platt)"]
         OCR["OCR Pipeline (PaddleOCR / Tesseract)"]
         LLM["Optional Groq Prose Boundary (intelligence/groq_client.py + safety_validator.py)"]
-        DB[("PostgreSQL + RLS + Alembic (backend/alembic)")]
+        DB[("PostgreSQL + RLS + Alembic (backend/migrations)")]
     end
 
     Interface --> API
@@ -144,9 +144,30 @@ stateDiagram-v2
 
 ## 🚀 How to Run It
 
-### 1. Environment Variables & Data Location
+### Option A — Standalone HC-04 Pipeline Only (No Database or Supabase Required)
+Judges can run and score the HC-04 ML + Deterministic Safety pipeline directly in two commands:
+
+**Linux / macOS (bash):**
+```bash
+cd backend && python3 -m pip install -e . && cd ..
+python3 backend/scripts/run_h4.py --split test --out submission
+```
+
+**Windows (PowerShell):**
+```powershell
+backend\.venv\Scripts\python.exe backend\scripts\run_h4.py --split test --out submission
+```
+
+To evaluate on the training split with the official scorer (`evaluate.py`):
+```bash
+python3 backend/scripts/run_h4.py --split train --out submission_train
+python3 dataset/new/H4_Medication_Safety_Checker/evaluate.py --submission submission_train/H4_predictions.csv --truth dataset/new/H4_Medication_Safety_Checker/data/train_labels.csv --out score_train.json
+```
+
+### Option B — Full Four-Portal Clinical Platform (FastAPI + PostgreSQL + Next.js)
+
 <details>
-<summary><strong>Click to expand exact environment files and data paths</strong></summary>
+<summary><strong>Environment Variables, Database Migrations & Full-Stack Setup</strong></summary>
 
 - **Backend env (`backend/.env` from `backend/.env.example`)**: `DATABASE_URL`, `SUPABASE_URL`, `SUPABASE_JWT_SECRET`, `GROQ_ENABLED=false`, `GROQ_API_KEY`, `CORS_ORIGINS`.
 - **Frontend env (`frontend/.env.local` from `frontend/.env.local.example`)**: `NEXT_PUBLIC_API_BASE_URL`, `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`.
@@ -154,33 +175,26 @@ stateDiagram-v2
 - **Official HC-04 dataset & evaluator**: `dataset/new/H4_Medication_Safety_Checker/data/`
 - **Frozen ML artifact & metadata**: `backend/app/h4/artifacts/h4_ml_resolver.joblib` & `model_metadata.json`
 
-</details>
-
-### 2. Start Backend & Frontend
-```powershell
-# Terminal 1 — Backend API (from backend/)
+```bash
+# 1. Install backend dependencies & apply migrations (from backend/)
 cd backend
-.\.venv\Scripts\python.exe -m uvicorn app.main:app --reload
+python3 -m pip install -e .
+alembic upgrade head
+uvicorn app.main:app --reload
 # API Docs -> http://localhost:8000/docs
 
-# Terminal 2 — Frontend App (from frontend/)
+# 2. Install & run frontend (from frontend/)
 cd frontend
-npm install
+npm ci
 npm run dev
 # App -> http://localhost:3000
 ```
 
-### 3. Run the HC-04 ML + Safety Pipeline & Generate Submission
-```powershell
-# Optional: Retrain & calibrate ML resolver (80/20 GroupShuffleSplit + 5-fold GroupKFold CV + Platt)
-backend\.venv\Scripts\python.exe -u backend\scripts\train_h4_ml.py
+</details>
 
-# Evaluate on train split with official HC-04 scorer
-backend\.venv\Scripts\python.exe backend\scripts\run_h4.py --split train --out submission_train
-backend\.venv\Scripts\python.exe dataset\new\H4_Medication_Safety_Checker\evaluate.py --submission submission_train\H4_predictions.csv --truth dataset\new\H4_Medication_Safety_Checker\data\train_labels.csv --out score_train.json
-
-# Generate official test submission (writes submission/H4_predictions.csv & submission/H4_resolution.csv)
-backend\.venv\Scripts\python.exe backend\scripts\run_h4.py --split test --out submission
+### Retrain & Calibrate the HC-04 ML Resolver
+```bash
+python3 -u backend/scripts/train_h4_ml.py
 ```
 
 ---
@@ -232,7 +246,7 @@ npm run build
 3. **Optional LLM Prose Formatter ([`groq_client.py`](backend/app/intelligence/groq_client.py))**:
    - Off by default (`GROQ_ENABLED=false`). Formats clinician-facing explanation prose only, guarded by [`safety_validator.py`](backend/app/intelligence/safety_validator.py) and deterministic fallbacks.
 4. **AI Coding Assistants**:
-   - AI coding assistants (Antigravity / LLM assistants) were used during ZENITH '26 for architecture design, code generation, test authoring, and documentation; all code, ML evaluations, and security boundaries were verified by test and build suites.
+   - **Google Antigravity** (AI coding assistant) was used during ZENITH '26 for architecture design, code generation, test authoring, and documentation; all code, ML evaluations, and security boundaries were verified by automated test and build suites.
 
 <details>
 <summary><strong>Pre-Built Code, Open-Source Libraries & Licences</strong></summary>
@@ -246,10 +260,11 @@ npm run build
 
 ## ⚠️ Limitations & Known Issues
 
-- **Decision Support Scope**: MediSentry assists clinicians and pharmacists; it does not replace clinical judgment, nor does an empty alert list certify a regimen as safe ([CLINICAL_LIMITATIONS.md](CLINICAL_LIMITATIONS.md)).
+- **Decision Support Scope & Limitations Visibility**: MediSentry assists clinicians and pharmacists; it does not replace clinical judgment, nor does an empty alert list certify a regimen as safe ([CLINICAL_LIMITATIONS.md](CLINICAL_LIMITATIONS.md)). In the web app and API, `"Decision support only · clinician decides"` and `"No issue found in what was seen — never that a medication list is safe"` appear in the global header, Clinician Workspace, and `AssessmentResponse.disclaimer` / `no_issue_statement` (whereas `submission/H4_predictions.csv` uses the official 6-column competition schema).
+- **Train vs. Unseen Holdout Metrics**: The `0.9540` Primary Score is measured on the 1,500-patient training split; the honest unseen-patient generalization estimate for the ML resolver is **`0.9893`** exact resolution accuracy on the 20% `GroupShuffleSplit` holdout (`300` unseen patients).
 - **Clinical Governance**: Built-in demonstration rules and curated product rules require formal clinical governance approval prior to live hospital deployment.
 - **OCR Accuracy Bounds**: Benchmark OCR accuracy is `94.44%` medication-name accuracy on 12 synthetic fixtures (`PHASE_8_8_OCR_REPORT.md`); the OCR worker defaults to disabled unless configured, and OCR outputs never auto-verify into patient medication history.
-- **Pending Live DB Migration**: Alembic migration `0037` (approved RBAC reconciliation) is verified in isolated PostgreSQL/SQLite upgrade–downgrade tests and ready in `backend/alembic/`, while live Supabase remains at `0036` until scheduled rollout.
+- **Pending Live DB Migration**: Alembic migration `0037` (approved RBAC reconciliation) is verified in isolated PostgreSQL/SQLite upgrade–downgrade tests and ready in `backend/migrations/`, while live Supabase remains at `0036` until scheduled rollout.
 - **Planned Modules**: `Analytics` in the sidebar is marked `Planned` and intentionally disabled until backed by real aggregated endpoints.
 
 ---

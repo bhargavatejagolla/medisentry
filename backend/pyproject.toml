@@ -21,6 +21,9 @@ dependencies = [
   "sqlalchemy>=2.0",
   "alembic>=1.13",
   "python-multipart>=0.0.20",
+  "scikit-learn==1.5.1",
+  "joblib>=1.4.2",
+  "scipy>=1.15",
 ]
 
 [dependency-groups]

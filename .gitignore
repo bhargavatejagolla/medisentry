@@ -19,3 +19,5 @@ evaluation/metrics.json
 test-results/
 playwright-report/
 dataset/*.csv
+dataset/new/**/submission/
+testing_appp/*.zip
