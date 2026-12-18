@@ -15,7 +15,7 @@
 | **C** | Medication Resolution & Calibration | **PASS** | `reports/MEDICATION_RESOLUTION_EXCELLENCE_AUDIT.md` (`0.9988 ± 0.0010` 5-seed; `0` false non-drug matches) |
 | **D–E** | Four-Portal & Cross-Portal Workflows | **PASS WITH LIMITATIONS** | `reports/CROSS_PORTAL_WORKFLOW_VALIDATION.md` (`12 passed`, `1` live-Postgres test deselected offline) |
 | **F** | Security, RBAC, & Reliability | **PASS WITH LIMITATIONS** | `reports/SECURITY_AND_RELIABILITY_RELEASE_GATE.md` (in-process RBAC passes; live Supabase RLS needs network) |
-| **G** | Frontend Quality & 3D Assets | **PASS WITH LIMITATIONS** | `reports/FRONTEND_QUALITY_AUDIT.md` (`0` lint/TS/build errors; `34` R3F/hydration warnings; all 8 atlas chunks + licenses verified) |
+| **G** | Frontend Quality & 3D Assets | **PASS** | `reports/FRONTEND_QUALITY_AUDIT.md` (`0` lint errors, `0` warnings, `0` TS/build errors; all 8 atlas chunks + licenses verified) |
 | **H** | Performance & Full Testing | **PASS WITH LIMITATIONS** | `reports/PERFORMANCE_AND_TESTING_REPORT.md` (`30.18 ms/patient`, `214 MB` peak; `234 passed, 9 offline-DNS failed`) |
 | **I** | Hackathon Demonstration | **PASS** | `reports/HACKATHON_DEMONSTRATION_GUIDE.md` |
 

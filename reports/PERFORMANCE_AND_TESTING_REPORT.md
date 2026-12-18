@@ -22,4 +22,4 @@
 | **Clinical & H4 Unit + Adversarial** | `pytest tests/clinical tests/unit/test_h4_pipeline.py tests/unit/test_h4_ml_verification.py -q` | **34 passed in 23.84s** |
 | **Four-Portal, RBAC, & Reliability** | `pytest tests/integration/... -k "not live_postgres" -q` | **12 passed, 1 deselected** in `27.22s` |
 | **Full Backend Suite** | `pytest -q` | **234 passed, 1 skipped, 9 failed** in `49.94s` *(0 offline/code failures; all 9 are offline Supabase DNS errors)* |
-| **Frontend Lint / Typecheck / Build** | `npm run lint; npm run typecheck; npm run build` | **0 errors** (`34` lint warnings, `17/17` pages built) |
+| **Frontend Lint / Typecheck / Build** | `npm run lint; npm run typecheck; npm run build` | **0 errors, 0 warnings** (`17/17` pages built) |

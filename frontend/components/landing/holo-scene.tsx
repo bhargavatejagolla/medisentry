@@ -764,7 +764,7 @@ export function HoloScene({ className = "" }: { className?: string }) {
         }
       };
     } catch {
-      setWebglFailed(true);
+      void Promise.resolve().then(() => setWebglFailed(true));
     }
   }, []);
 

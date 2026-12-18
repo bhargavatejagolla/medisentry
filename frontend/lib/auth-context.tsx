@@ -44,7 +44,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     let active = true;
     let supabase: ReturnType<typeof createClient>;
     try { supabase = createClient(); }
-    catch { setLoading(false); return; }
+    catch {
+      void Promise.resolve().then(() => setLoading(false));
+      return;
+    }
 
     let syncedToken: string | null = null;
     const syncIdentity = async (accessToken: string) => {

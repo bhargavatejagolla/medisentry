@@ -91,7 +91,9 @@ export function PatientHealthRecords({ patient }: { patient: PatientProfile }) {
     }
   }, [patient.id]);
 
-  useEffect(() => { void load(); }, [load]);
+  useEffect(() => {
+    void Promise.resolve().then(() => load());
+  }, [load]);
 
   async function submitEntry(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();

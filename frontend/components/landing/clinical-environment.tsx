@@ -24,8 +24,10 @@ export function ClinicalEnvironment({
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const intensityRef = useRef(intensity);
   const pausedRef = useRef(motionPaused);
-  intensityRef.current = intensity;
-  pausedRef.current = motionPaused;
+  useEffect(() => {
+    intensityRef.current = intensity;
+    pausedRef.current = motionPaused;
+  }, [intensity, motionPaused]);
 
   useEffect(() => {
     const canvas = canvasRef.current;

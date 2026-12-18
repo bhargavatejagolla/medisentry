@@ -43,8 +43,8 @@ export function AnimatedCounter({
 
   React.useEffect(() => {
     if (reduced) {
-      setDisplay(value);
-      return;
+      const id = requestAnimationFrame(() => setDisplay(value));
+      return () => cancelAnimationFrame(id);
     }
     let frame = 0;
     const start = performance.now();

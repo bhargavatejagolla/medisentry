@@ -13,8 +13,10 @@ export function PharmaceuticalLabScene({
   const mountRef = useRef<HTMLDivElement>(null);
   const splitRef = useRef(splitCount);
   const ambigRef = useRef(ambiguous);
-  splitRef.current = splitCount;
-  ambigRef.current = ambiguous;
+  useEffect(() => {
+    splitRef.current = splitCount;
+    ambigRef.current = ambiguous;
+  }, [splitCount, ambiguous]);
 
   useEffect(() => {
     const container = mountRef.current;

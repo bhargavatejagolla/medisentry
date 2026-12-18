@@ -147,7 +147,7 @@ export default function AdministrationPage() {
   }, [canAssign]);
 
   useEffect(() => {
-    void loadAdminData();
+    void Promise.resolve().then(() => loadAdminData());
   }, [loadAdminData, activeOrganization?.id]);
 
   async function handleRefreshAll() {

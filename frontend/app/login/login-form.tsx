@@ -3,7 +3,7 @@
 import dynamic from "next/dynamic";
 import { useMemo, useState } from "react";
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { motion } from "framer-motion";
 import {
   Activity,
@@ -70,6 +70,7 @@ const PORTAL_META: Record<string, { title: string; subtitle: string }> = {
 };
 
 export function LoginForm({ portal }: { portal?: string }) {
+  const router = useRouter();
   const search = useSearchParams();
   const portalInfo = portal ? PORTAL_META[portal.toLowerCase()] : undefined;
   const [mode, setMode] = useState<"login" | "signup">("login");
@@ -153,7 +154,8 @@ export function LoginForm({ portal }: { portal?: string }) {
         setMessage("Account created. Check your email to confirm your address, then sign in.");
       } else {
         setAuthSuccess(true);
-        window.location.assign("/");
+        router.push("/");
+        router.refresh();
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : "Registration failed. Please try again.");

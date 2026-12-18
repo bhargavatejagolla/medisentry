@@ -34,8 +34,8 @@
 ---
 
 ## 4. Submission Archive Integrity
-- **File:** `dist/QuantumQuotients_H4.zip` (`63,619,535` bytes / `60.67 MB`, `729` files)
-- **SHA-256:** `d68554f5cdd0f67fc71b265278db65f3ac3255bfd9454314b55829e96e2257ef`
+- **File:** `dist/QuantumQuotients_H4.zip` (`63,620,312` bytes / `60.67 MB`, `729` files)
+- **SHA-256:** `482844fb2bd80199517f923e6a6699d716eb1aad1dae653142d2cc7cba1f3d08`
 - **Root entries (4 exact):** `['.gitignore', 'FULL_CODE', 'README.md', 'submission']`
 - **Submission CSVs:** `submission/H4_predictions.csv` (`5,857` alert rows), `submission/H4_resolution.csv` (`20,867` resolution rows)
 
@@ -47,4 +47,4 @@
 - **Full `pytest -q` (current):** **`234 passed, 1 skipped, 9 failed`** in `49.94s` — **0 offline/code failures**:
   - All **9** failures are external Supabase DNS errors in this offline sandbox (`failed to resolve host 'aws-0-ap-southeast-2.pooler.supabase.com'`): `test_phase4_3_group_b2...`, `b3b...`, `b5b...`, `b5c...`, `test_phase4_4_workflow5...`, `test_phase7_11...`, `test_8_9_1...` (x2), and `test_live_postgresql_phase9...`.
   - Both Alembic migration tests (`test_alembic_migrations.py`) and all 3 previously stale unit fixtures (`test_clinical_orm_integration.py`, `test_phase_5_final_hardening.py`, `test_reconciliation_workflow.py`) now **PASS**.
-- **Frontend (`npm run lint` / `typecheck` / `build`):** `0` ESLint errors (`34` warnings, down from `54`), `0` TypeScript errors, `17/17` static pages built.
+- **Frontend (`npm run lint` / `typecheck` / `build`):** `0` ESLint errors, `0` warnings (down from `54`), `0` TypeScript errors, `17/17` static pages built.

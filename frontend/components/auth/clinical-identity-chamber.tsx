@@ -86,7 +86,9 @@ export function ClinicalIdentityChamber({
 }) {
   const mountRef = useRef<HTMLDivElement>(null);
   const stateRef = useRef({ mode, focusedField, submitting });
-  stateRef.current = { mode, focusedField, submitting };
+  useEffect(() => {
+    stateRef.current = { mode, focusedField, submitting };
+  }, [mode, focusedField, submitting]);
 
   useEffect(() => {
     const container = mountRef.current;

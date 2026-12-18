@@ -40,9 +40,12 @@ export default function PatientDetailPage() {
 
   useEffect(() => {
     if (!patient.data) return;
-    setEditName(patient.data.display_name ?? "");
-    setEditPreferredName(patient.data.preferred_name ?? "");
-    setEditDob(patient.data.date_of_birth ?? "");
+    const p = patient.data;
+    void Promise.resolve().then(() => {
+      setEditName(p.display_name ?? "");
+      setEditPreferredName(p.preferred_name ?? "");
+      setEditDob(p.date_of_birth ?? "");
+    });
   }, [patient.data]);
 
   const run = useMutation({

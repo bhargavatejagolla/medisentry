@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { Search, UserPlus, Users } from "lucide-react";
 import { api } from "@/lib/api";
 import { queryKeys } from "@/lib/query/keys";
@@ -23,6 +24,7 @@ export default function PatientsPage() {
   const [localIdentifier, setLocalIdentifier] = useState("");
   const [possibleDuplicate, setPossibleDuplicate] = useState(false);
   const qc = useQueryClient();
+  const router = useRouter();
   const { toast } = useToast();
 
   useEffect(() => {
@@ -51,7 +53,7 @@ export default function PatientsPage() {
       await qc.invalidateQueries({ queryKey: queryKeys.patients.all });
       await qc.invalidateQueries({ queryKey: queryKeys.dashboard.summary });
       toast({ tone: "success", title: "Patient registered", description: "The patient record and creator access have been saved." });
-      window.location.assign(`/patients/${patient.id}`);
+      router.push(`/patients/${patient.id}`);
     },
     onError: (error) => {
       const detail = (error as Error).message;

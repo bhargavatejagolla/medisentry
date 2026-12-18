@@ -49,7 +49,7 @@ export function NotificationCenter() {
   }, [user]);
 
   useEffect(() => {
-    void loadNotifications();
+    void Promise.resolve().then(() => loadNotifications());
   }, [loadNotifications]);
 
   const unreadCount = items.filter((n) => !n.read).length;

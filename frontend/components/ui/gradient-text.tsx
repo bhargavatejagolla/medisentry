@@ -1,6 +1,6 @@
 "use client";
 
-import { type CSSProperties, type ReactNode, useEffect, useRef } from "react";
+import { type CSSProperties, type ReactNode, useEffect, useMemo, useRef } from "react";
 import "./gradient-text.css";
 
 const VARIANTS = ["linear", "flow", "conic"] as const;
@@ -66,21 +66,23 @@ export default function GradientText({
   const rootRef = useRef<HTMLSpanElement>(null);
   const settingsRef = useRef<GradientSettings | null>(null);
   const wakeRef = useRef<(() => void) | null>(null);
-  const palette =
-    colors.length > 1
-      ? colors
-      : [colors[0] ?? "#ffffff", colors[0] ?? "#ffffff"];
+  const palette = useMemo(
+    () => (colors.length > 1 ? colors : [colors[0] ?? "#ffffff", colors[0] ?? "#ffffff"]),
+    [colors]
+  );
 
-  settingsRef.current = {
-    colors: palette,
-    speed: Math.max(0.2, animationSpeed),
-    variant: VARIANTS.includes(variant) ? variant : "linear",
-    angle: direction ? (ANGLES[direction] ?? angle) : angle,
-    scale: clamp(scale, 1, 6),
-    yoyo,
-    pauseOnHover,
-    followPointer,
-  };
+  useEffect(() => {
+    settingsRef.current = {
+      colors: palette,
+      speed: Math.max(0.2, animationSpeed),
+      variant: VARIANTS.includes(variant) ? variant : "linear",
+      angle: direction ? (ANGLES[direction] ?? angle) : angle,
+      scale: clamp(scale, 1, 6),
+      yoyo,
+      pauseOnHover,
+      followPointer,
+    };
+  }, [palette, animationSpeed, variant, direction, angle, scale, yoyo, pauseOnHover, followPointer]);
 
   useEffect(() => {
     wakeRef.current?.();

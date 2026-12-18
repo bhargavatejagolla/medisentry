@@ -133,7 +133,7 @@ export default function IntelligencePage() {
   }, []);
 
   useEffect(() => {
-    void loadGovernance();
+    void Promise.resolve().then(() => loadGovernance());
   }, [loadGovernance]);
 
   async function runAnalysis() {

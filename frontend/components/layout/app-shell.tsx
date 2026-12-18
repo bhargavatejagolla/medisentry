@@ -59,7 +59,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     try {
       const saved = window.localStorage.getItem(STORAGE_KEY);
-      if (saved === "true") setCollapsed(true);
+      if (saved === "true") {
+        void Promise.resolve().then(() => setCollapsed(true));
+      }
     } catch {
       // ignore storage errors
     }
@@ -78,7 +80,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   };
 
   useEffect(() => {
-    setMobileOpen(false);
+    void Promise.resolve().then(() => setMobileOpen(false));
   }, [pathname]);
 
   useEffect(() => {

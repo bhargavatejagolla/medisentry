@@ -64,12 +64,14 @@ export function AnatomicalIntelligenceScene({
     lastX: 0,
     lastY: 0,
   });
-  stateRef.current.scrollProgress = scrollProgress;
-  stateRef.current.intensity = intensity;
-  stateRef.current.paused = paused;
-  stateRef.current.visualMode = visualMode;
-  stateRef.current.motionStyle = motionStyle;
-  stateRef.current.consolidated = consolidated;
+  useEffect(() => {
+    stateRef.current.scrollProgress = scrollProgress;
+    stateRef.current.intensity = intensity;
+    stateRef.current.paused = paused;
+    stateRef.current.visualMode = visualMode;
+    stateRef.current.motionStyle = motionStyle;
+    stateRef.current.consolidated = consolidated;
+  }, [scrollProgress, intensity, paused, visualMode, motionStyle, consolidated]);
 
   useEffect(() => {
     const container = mountRef.current;

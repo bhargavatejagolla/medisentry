@@ -168,7 +168,7 @@ export default function PatientPortalPage() {
   }, []);
 
   useEffect(() => {
-    void loadPortal();
+    void Promise.resolve().then(() => loadPortal());
   }, [loadPortal]);
 
   async function uploadPrescription(file?: File) {

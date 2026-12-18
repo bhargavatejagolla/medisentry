@@ -13,8 +13,10 @@ export function AuthGatewayScene({
   const mountRef = useRef<HTMLDivElement>(null);
   const modeRef = useRef(mode);
   const focusRef = useRef(focusedField);
-  modeRef.current = mode;
-  focusRef.current = focusedField;
+  useEffect(() => {
+    modeRef.current = mode;
+    focusRef.current = focusedField;
+  }, [mode, focusedField]);
 
   useEffect(() => {
     const container = mountRef.current;

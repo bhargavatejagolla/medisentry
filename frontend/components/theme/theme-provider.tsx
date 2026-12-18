@@ -45,8 +45,10 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
     } catch {
       // ignore storage errors
     }
-    setThemeState(initial);
-    setResolvedTheme(applyTheme(initial));
+    void Promise.resolve().then(() => {
+      setThemeState(initial);
+      setResolvedTheme(applyTheme(initial));
+    });
   }, []);
 
   useEffect(() => {

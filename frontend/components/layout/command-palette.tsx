@@ -56,8 +56,10 @@ export function CommandPalette({
   // Reset state when dialog opens/closes
   useEffect(() => {
     if (!open) {
-      setQuery("");
-      setActiveIndex(0);
+      void Promise.resolve().then(() => {
+        setQuery("");
+        setActiveIndex(0);
+      });
     }
   }, [open]);
 
@@ -134,7 +136,7 @@ export function CommandPalette({
 
   // Keep activeIndex in bounds
   useEffect(() => {
-    setActiveIndex(0);
+    void Promise.resolve().then(() => setActiveIndex(0));
   }, [query, results.length]);
 
   const selectItem = (item: SearchResultItem) => {

@@ -1,8 +1,8 @@
 # MediSentry — Release Verification Report
 
 **Archive:** `dist/QuantumQuotients_H4.zip`  
-**Size:** `63,619,535` bytes (`60.67 MB`, `729` files)  
-**SHA-256:** `d68554f5cdd0f67fc71b265278db65f3ac3255bfd9454314b55829e96e2257ef`
+**Size:** `63,620,312` bytes (`60.67 MB`, `729` files)  
+**SHA-256:** `482844fb2bd80199517f923e6a6699d716eb1aad1dae653142d2cc7cba1f3d08`
 
 ---
 
@@ -27,7 +27,7 @@
   - `mypy app`: **0 issues** across `189` source files.
   - `pytest tests/clinical tests/unit/test_h4_pipeline.py tests/unit/test_h4_ml_verification.py -q`: **33 passed**.
 - **Frontend Validation:**
-  - `npm run lint` (`eslint .`): **0 errors** (`54` warnings).
+  - `npm run lint` (`eslint .`): **0 errors, 0 warnings**.
   - `npm run typecheck` (`tsc --noEmit`): **0 errors**.
   - `npm run build` (`next build`): **0 errors** (`17/17` static pages generated).
 

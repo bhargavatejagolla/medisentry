@@ -29,7 +29,9 @@ const CORE_NODES = [
 export function HeroScene({ scrollProgress }: { scrollProgress: number }) {
   const mountRef = useRef<HTMLDivElement>(null);
   const scrollRef = useRef(scrollProgress);
-  scrollRef.current = scrollProgress;
+  useEffect(() => {
+    scrollRef.current = scrollProgress;
+  }, [scrollProgress]);
   const [selectedNode, setSelectedNode] = useState(CORE_NODES[0]!);
 
   useEffect(() => {

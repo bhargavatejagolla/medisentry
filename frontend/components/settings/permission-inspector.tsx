@@ -65,17 +65,19 @@ export function PermissionInspector({
 
   useEffect(() => {
     if (roles.length === 0) return;
-    if (!selectedRoleKey || !roles.some((r) => r.key === selectedRoleKey)) {
-      const defaultRole = roles.find((r) => r.key === "clinician") ?? roles[0];
-      setSelectedRoleKey(defaultRole.key);
-    }
-    if (!compareRoleKey || !roles.some((r) => r.key === compareRoleKey)) {
-      const fallbackCompare =
-        roles.find((r) => r.key === "pharmacist") ??
-        roles.find((r) => r.key !== selectedRoleKey) ??
-        roles[0];
-      setCompareRoleKey(fallbackCompare.key);
-    }
+    void Promise.resolve().then(() => {
+      if (!selectedRoleKey || !roles.some((r) => r.key === selectedRoleKey)) {
+        const defaultRole = roles.find((r) => r.key === "clinician") ?? roles[0];
+        setSelectedRoleKey(defaultRole.key);
+      }
+      if (!compareRoleKey || !roles.some((r) => r.key === compareRoleKey)) {
+        const fallbackCompare =
+          roles.find((r) => r.key === "pharmacist") ??
+          roles.find((r) => r.key !== selectedRoleKey) ??
+          roles[0];
+        setCompareRoleKey(fallbackCompare.key);
+      }
+    });
   }, [roles, selectedRoleKey, compareRoleKey]);
 
   const roleDetailQ = useQuery({
