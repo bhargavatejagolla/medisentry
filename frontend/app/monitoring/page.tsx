@@ -11,6 +11,7 @@ import {
   CardContent,
   CardHeader,
   CardTitle,
+  ClinicalLoader,
   Skeleton,
 } from "@/components/ui";
 import { EmptyState } from "@/components/empty-state";
@@ -66,7 +67,7 @@ export default function MonitoringPage() {
   if (overviewQ.isLoading) {
     return (
       <div className="space-y-4">
-        <Skeleton className="h-8 w-64" />
+        <ClinicalLoader label="Loading Medication Monitoring…" sublabel="Checking scheduled reassessments and overdue clinical reviews" />
         <div className="grid gap-4 sm:grid-cols-3">
           {Array.from({ length: 3 }).map((_, i) => (
             <Skeleton key={i} className="h-24 w-full rounded-[var(--radius-lg)]" />

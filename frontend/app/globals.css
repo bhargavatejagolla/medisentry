@@ -18,30 +18,35 @@
   --brand-400: #48c7bb;
   --brand-300: #83e0d2;
 
-  /* 2. Semantic surfaces & text */
-  --background: #081116;
-  --surface: #0d1a21;
-  --surface-raised: #12232c;
-  --surface-overlay: #172b35;
-  --surface-sunken: #061015;
-  --foreground: #e8f1f2;
-  --foreground-muted: #a3b6ba;
-  --foreground-subtle: #71878d;
-  --border: #203740;
-  --border-strong: #34515a;
+  /* 2. Semantic surfaces & text (MediSentry 2.0 Midnight Navy + Electric Aqua) */
+  --background: #06131C;
+  --surface: rgba(13, 38, 50, 0.72);
+  --surface-raised: rgba(18, 52, 68, 0.8);
+  --surface-overlay: #102a36;
+  --surface-sunken: #050f16;
+  --foreground: #E8F4F5;
+  --foreground-muted: #9ec0c7;
+  --foreground-subtle: #6f929b;
+  --border: rgba(105, 217, 240, 0.16);
+  --border-strong: rgba(105, 217, 240, 0.32);
 
   /* Subtle clinical glassmorphism (overlays, headers, floating panels) */
-  --glass-surface: rgba(13, 26, 33, 0.78);
-  --glass-border: rgba(72, 199, 187, 0.16);
-  --glass-blur: 14px;
+  --glass-surface: rgba(10, 28, 38, 0.74);
+  --glass-border: rgba(105, 217, 240, 0.2);
+  --glass-blur: 16px;
+  --nav-active-bg: rgba(34, 199, 192, 0.16);
+  --nav-active-fg: #69D9F0;
+  --ambient-glow-1: rgba(34, 199, 192, 0.14);
+  --ambient-glow-2: rgba(105, 217, 240, 0.09);
+  --ambient-glow-3: rgba(169, 155, 255, 0.08);
 
   /* 3. Interactive tokens */
-  --primary: #20a6a0;
-  --primary-hover: #28bdb6;
-  --primary-active: #16747a;
-  --primary-foreground: #061015;
-  --link: #48c7bb;
-  --focus-ring: #48c7bb;
+  --primary: #22C7C0;
+  --primary-hover: #36d6cf;
+  --primary-active: #169893;
+  --primary-foreground: #06131C;
+  --link: #69D9F0;
+  --focus-ring: #22C7C0;
 
   /* 4. Clinical severity semantics (matches backend Severity enum) */
   --severity-high-fg: #ffd6da;
@@ -127,27 +132,32 @@
 [data-theme="light"] {
   color-scheme: light;
 
-  --background: #f4f8f8;
-  --surface: #ffffff;
-  --surface-raised: #f9fcfc;
+  --background: #f1f7f8;
+  --surface: rgba(255, 255, 255, 0.82);
+  --surface-raised: rgba(255, 255, 255, 0.94);
   --surface-overlay: #ffffff;
-  --surface-sunken: #eaf1f1;
-  --foreground: #14282d;
-  --foreground-muted: #4e666c;
-  --foreground-subtle: #6f858a;
-  --border: #d8e4e5;
-  --border-strong: #b7cbcd;
+  --surface-sunken: #e7f1f3;
+  --foreground: #0f2930;
+  --foreground-muted: #47646b;
+  --foreground-subtle: #6b858b;
+  --border: rgba(15, 118, 110, 0.14);
+  --border-strong: rgba(15, 118, 110, 0.28);
 
-  --glass-surface: rgba(255, 255, 255, 0.82);
-  --glass-border: rgba(21, 81, 90, 0.14);
-  --glass-blur: 14px;
+  --glass-surface: rgba(255, 255, 255, 0.76);
+  --glass-border: rgba(15, 118, 110, 0.16);
+  --glass-blur: 16px;
+  --nav-active-bg: rgba(15, 118, 110, 0.11);
+  --nav-active-fg: #0f5c56;
+  --ambient-glow-1: rgba(34, 199, 192, 0.12);
+  --ambient-glow-2: rgba(105, 217, 240, 0.1);
+  --ambient-glow-3: rgba(169, 155, 255, 0.07);
 
-  --primary: #16747a;
-  --primary-hover: #15515a;
-  --primary-active: #10343a;
+  --primary: #0f766e;
+  --primary-hover: #0d9488;
+  --primary-active: #115e59;
   --primary-foreground: #ffffff;
-  --link: #15515a;
-  --focus-ring: #16747a;
+  --link: #0f766e;
+  --focus-ring: #0d9488;
 
   --severity-high-fg: #8c1726;
   --severity-high-bg: #fdecef;
@@ -248,6 +258,34 @@ body {
   border: 1px solid var(--glass-border);
   backdrop-filter: blur(var(--glass-blur));
   -webkit-backdrop-filter: blur(var(--glass-blur));
+}
+
+.clinical-ambient-bg {
+  background-color: var(--background);
+  background-image:
+    radial-gradient(60% 45% at 12% 0%, var(--ambient-glow-1), transparent 70%),
+    radial-gradient(50% 40% at 90% 8%, var(--ambient-glow-2), transparent 68%),
+    radial-gradient(45% 40% at 55% 100%, var(--ambient-glow-3), transparent 72%);
+}
+
+@keyframes skeleton-shimmer {
+  0% {
+    background-position: 200% 0;
+  }
+  100% {
+    background-position: -200% 0;
+  }
+}
+
+.skeleton-shimmer {
+  background: linear-gradient(
+    90deg,
+    var(--surface-sunken) 25%,
+    var(--border) 50%,
+    var(--surface-sunken) 75%
+  );
+  background-size: 200% 100%;
+  animation: skeleton-shimmer 1.6s ease-in-out infinite;
 }
 
 /* Typography hierarchy utilities */

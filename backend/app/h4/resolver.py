@@ -6,6 +6,7 @@ import re
 import jellyfish
 from rapidfuzz import fuzz, process
 
+from .ml_resolver import load_h4_ml_resolver
 from .reference import H4Reference, norm_key
 
 _FORM_WORDS = {
@@ -176,29 +177,56 @@ class H4MedicationResolver:
         if self._is_non_drug(entry):
             return ResolvedEntry(entry, (), 1.0, "non_drug", is_stopped=is_stopped)
 
-        # Strip trailing stopped/discontinued clause before resolving the drug name
-        clean_entry = _STOPPED_RE.split(entry, maxsplit=1)[0].strip(" -,(;") if is_stopped else entry
+        # Strip leading/trailing stopped/discontinued markers before resolving the drug name
+        clean_entry = re.sub(r"^\s*(?:x|stop(?:ped)?|d/c|hold)\s+", "", entry, flags=re.IGNORECASE)
+        if is_stopped:
+            clean_entry = _STOPPED_RE.split(clean_entry, maxsplit=1)[0].strip(" -,(;")
         if not clean_entry:
             clean_entry = entry
 
-        # Handle explicit '+' combination generics like "calcium + vit D3 500"
-        if "+" in clean_entry:
-            parts = [p.strip() for p in clean_entry.split("+") if p.strip()]
-            if len(parts) >= 2:
-                combined: list[str] = []
-                all_ok = True
-                for p in parts:
-                    sub = self._resolve_core(p)
-                    if sub.generics:
-                        combined.extend(sub.generics)
-                    else:
-                        all_ok = False
-                if combined and all_ok:
-                    return ResolvedEntry(
-                        entry, tuple(sorted(set(combined))), 0.92, "generic_combo", is_stopped=is_stopped
-                    )
+        # Handle explicit '+', '/', or '-' combination generics like "budesonide/formoterol", "carbidopa-levodopa"
+        for sep in ("+", "/"):
+            if sep in clean_entry:
+                parts = [p.strip() for p in clean_entry.split(sep) if p.strip()]
+                if len(parts) >= 2:
+                    combined: list[str] = []
+                    all_ok = True
+                    for p in parts:
+                        sub = self._resolve_core(p)
+                        if sub.generics and sub.confidence >= 0.85:
+                            combined.extend(sub.generics)
+                        else:
+                            all_ok = False
+                    if combined and all_ok:
+                        return ResolvedEntry(
+                            entry, tuple(sorted(set(combined))), 0.94, "generic_combo", is_stopped=is_stopped
+                        )
 
         res = self._resolve_core(clean_entry)
+        if not res.generics and "-" in clean_entry:
+            # Try splitting hyphenated combos like "carbidopa-levodopa" or "monteleukast-LC"
+            hy_parts = [p.strip() for p in re.sub(r"\s*-\s*", "-", clean_entry).split("-") if p.strip()]
+            if len(hy_parts) >= 2 and not all(p.isdigit() for p in hy_parts):
+                combined_hy: list[str] = []
+                for p in hy_parts:
+                    sub = self._resolve_core(p)
+                    if sub.generics and sub.confidence >= 0.80:
+                        combined_hy.extend(sub.generics)
+                if len(set(combined_hy)) >= 2:
+                    res = ResolvedEntry(entry, tuple(sorted(set(combined_hy))), 0.91, "generic_combo")
+
+        # ML Hybrid Gate & Fallback:
+        # 1) Prevent non-drug notes (e.g. "Plenty of oral fluids") from false fuzzy matches
+        # 2) Resolve misspellings/OCR-like typos when deterministic is unresolved or low-confidence (<0.88)
+        if res.method in ("unresolved", "fuzzy", "skeleton") and res.confidence < 0.88:
+            ml_resolver = load_h4_ml_resolver()
+            if ml_resolver is not None:
+                ml_pred = ml_resolver.predict(entry)
+                if ml_pred.is_non_drug:
+                    return ResolvedEntry(entry, (), ml_pred.confidence, "ml_non_drug", is_stopped=is_stopped)
+                if ml_pred.generics and (res.method == "unresolved" or ml_pred.confidence >= 0.58):
+                    res = ResolvedEntry(entry, ml_pred.generics, max(res.confidence, round(ml_pred.confidence, 2)), "ml_hybrid")
+
         if is_stopped:
             return ResolvedEntry(entry, res.generics, res.confidence, res.method, is_stopped=True)
         return res

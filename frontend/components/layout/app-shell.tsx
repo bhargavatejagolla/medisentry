@@ -27,6 +27,8 @@ import { cn } from "@/lib/utils";
 import {
   Badge,
   Button,
+  ClinicalLoader,
+  PageTransition,
   Tooltip,
   TooltipContent,
   TooltipProvider,
@@ -108,12 +110,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       >
         Skip to main content
       </a>
-      <div className="flex min-h-screen bg-[var(--background)] text-[var(--foreground)]">
+      <div className="clinical-ambient-bg flex min-h-screen text-[var(--foreground)]">
         {/* Desktop Sidebar */}
         <aside
           aria-label="Primary clinical navigation"
           className={cn(
-            "hidden lg:flex lg:flex-col lg:shrink-0 border-r border-[var(--border)] bg-[var(--surface)] transition-[width] duration-[var(--duration-normal)] ease-[var(--ease-standard)]",
+            "glass-panel hidden lg:flex lg:flex-col lg:shrink-0 border-r border-[var(--glass-border)] transition-[width] duration-[var(--duration-normal)] ease-[var(--ease-standard)]",
             collapsed ? "lg:w-[72px]" : "lg:w-64"
           )}
         >
@@ -264,8 +266,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             {pathname.startsWith("/login") || pathname.startsWith("/auth") ? (
               children
             ) : authLoading ? (
-              <div className="flex min-h-[40vh] items-center justify-center text-sm text-[var(--foreground-muted)]">
-                Verifying identity and organization workspace…
+              <div className="flex min-h-[45vh] items-center justify-center">
+                <ClinicalLoader
+                  label="Verifying identity and organization workspace…"
+                  sublabel="Checking active session, permissions, and tenant scope"
+                />
               </div>
             ) : user && organizations.length === 0 && !pathname.startsWith("/portal") ? (
               <div className="mx-auto max-w-xl rounded-xl border border-[var(--border)] bg-[var(--surface)] p-6 text-center space-y-3">
@@ -278,7 +283,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 </p>
               </div>
             ) : (
-              children
+              <PageTransition routeKey={pathname}>{children}</PageTransition>
             )}
           </main>
         </div>
@@ -427,7 +432,7 @@ function SidebarContent({
                     className={cn(
                       "relative flex items-center gap-3 rounded-[var(--radius-md)] px-2.5 py-2 text-sm font-medium transition-colors duration-[var(--duration-fast)]",
                       active
-                        ? "text-[var(--brand-300)]"
+                        ? "text-[var(--nav-active-fg)]"
                         : "text-[var(--foreground-muted)] hover:bg-[var(--surface-raised)] hover:text-[var(--foreground)]",
                       collapsed && "justify-center px-2"
                     )}
@@ -436,7 +441,7 @@ function SidebarContent({
                       <motion.span
                         layoutId="active-nav-pill"
                         transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
-                        className="absolute inset-0 rounded-[var(--radius-md)] border border-[var(--glass-border)] bg-[var(--brand-800)]/70"
+                        className="absolute inset-0 rounded-[var(--radius-md)] border border-[var(--glass-border)] bg-[var(--nav-active-bg)] shadow-[var(--shadow-sm)]"
                         aria-hidden="true"
                       />
                     )}

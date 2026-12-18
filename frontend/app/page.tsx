@@ -19,6 +19,7 @@ import { api } from "@/lib/api";
 import { useAuth } from "@/lib/auth-context";
 import { queryKeys } from "@/lib/query/keys";
 import {
+  AnimatedCounter,
   Badge,
   Button,
   Card,
@@ -26,7 +27,10 @@ import {
   CardDescription,
   CardHeader,
   CardTitle,
+  ClinicalLoader,
   Skeleton,
+  StaggerGrid,
+  StaggerItem,
 } from "@/components/ui";
 import { SeverityBadge } from "@/components/severity-badge";
 import { SampleLoader } from "@/components/sample-loader";
@@ -67,7 +71,10 @@ export default function DashboardPage() {
   if (authLoading || !isStaffDashboardAllowed) {
     return (
       <div className="space-y-6" aria-label="Routing to your authorized workspace">
-        <Skeleton className="h-7 w-56" />
+        <ClinicalLoader
+          label="Routing to your authorized workspace…"
+          sublabel="Verifying role permissions and organization context"
+        />
         <Skeleton className="h-32 w-full rounded-[var(--radius-lg)]" />
       </div>
     );
@@ -76,10 +83,10 @@ export default function DashboardPage() {
   if (summary.isLoading) {
     return (
       <div className="space-y-6" aria-label="Loading clinical command centre">
-        <div className="space-y-2">
-          <Skeleton className="h-7 w-56" />
-          <Skeleton className="h-4 w-80" />
-        </div>
+        <ClinicalLoader
+          label="Loading Clinical Command Centre…"
+          sublabel="Aggregating live patients, medications, and open safety alerts"
+        />
         <div className="grid grid-cols-2 gap-4 md:grid-cols-3 lg:grid-cols-6">
           {Array.from({ length: 6 }).map((_, i) => (
             <Skeleton key={i} className="h-24 w-full rounded-[var(--radius-lg)]" />
@@ -200,11 +207,16 @@ export default function DashboardPage() {
         </div>
       </div>
 
-      {/* Role-Oriented Glassmorphic Action Strip */}
-      <div className="rounded-2xl border border-[var(--glass-border)] bg-[var(--surface)]/75 p-4 backdrop-blur-md shadow-[var(--shadow-md)]">
+      {/* Role-Oriented Command Strip */}
+      <div className="relative overflow-hidden rounded-2xl border border-[var(--glass-border)] bg-[var(--surface)] p-4 shadow-[var(--shadow-sm)]">
+        <div
+          className="absolute inset-x-0 top-0 h-[2px] bg-gradient-to-r from-[#22C7C0] via-[#69D9F0] to-[#A99BFF]"
+          aria-hidden="true"
+        />
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.14em] text-[var(--primary)]">
+              <span className="inline-block h-2 w-2 animate-pulse rounded-full bg-[var(--primary)]" aria-hidden="true" />
               <span>{activeOrganization?.name ?? "Active Workspace"}</span>
               {activeRoles.length > 0 && (
                 <Badge variant="neutral">{activeRoles.join(" · ")}</Badge>
@@ -243,7 +255,7 @@ export default function DashboardPage() {
       </div>
 
       {/* 6 KPI Cards */}
-      <div className="grid grid-cols-2 gap-3.5 md:grid-cols-3 lg:grid-cols-6">
+      <StaggerGrid className="grid grid-cols-2 gap-3.5 md:grid-cols-3 lg:grid-cols-6">
         {kpis.map((kpi) => {
           const Icon = kpi.icon;
           const valColor =
@@ -253,20 +265,22 @@ export default function DashboardPage() {
                 ? "text-[var(--severity-moderate-dot)]"
                 : "text-[var(--foreground)]";
           return (
-            <Card key={kpi.label}>
-              <CardContent className="p-4">
-                <div className="flex items-center justify-between text-[var(--foreground-subtle)]">
-                  <span className="type-overline">{kpi.label}</span>
-                  <Icon className="h-3.5 w-3.5" />
-                </div>
-                <div className={`type-data mt-2 text-2xl font-bold ${valColor}`}>
-                  {kpi.value}
-                </div>
-              </CardContent>
-            </Card>
+            <StaggerItem key={kpi.label}>
+              <Card className="h-full">
+                <CardContent className="p-4">
+                  <div className="flex items-center justify-between text-[var(--foreground-subtle)]">
+                    <span className="type-overline">{kpi.label}</span>
+                    <Icon className="h-3.5 w-3.5" />
+                  </div>
+                  <div className={`type-data mt-2 text-2xl font-bold ${valColor}`}>
+                    <AnimatedCounter value={kpi.value} />
+                  </div>
+                </CardContent>
+              </Card>
+            </StaggerItem>
           );
         })}
-      </div>
+      </StaggerGrid>
 
       {/* Charts Row: 7-Day Activity + Open Safety Workload */}
       <div className="grid gap-6 lg:grid-cols-2">
@@ -298,8 +312,11 @@ export default function DashboardPage() {
                         {pt.count}
                       </span>
                       <div className="flex h-24 w-full items-end rounded-[var(--radius-sm)] bg-[var(--surface-sunken)] p-1">
-                        <div
-                          className="w-full rounded-[var(--radius-xs)] bg-[var(--primary)] transition-all duration-300"
+                        <motion.div
+                          initial={{ scaleY: 0 }}
+                          animate={{ scaleY: 1 }}
+                          transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
+                          className="w-full origin-bottom rounded-[var(--radius-xs)] bg-[var(--primary)]"
                           style={{
                             height: pt.count === 0 ? "2px" : `${Math.max(12, pct)}%`,
                             opacity: pt.count === 0 ? 0.3 : 1,
@@ -342,9 +359,11 @@ export default function DashboardPage() {
                     </span>
                   </div>
                   <div className="h-2 w-full overflow-hidden rounded-full bg-[var(--surface-sunken)]">
-                    <div
-                      className={`h-full rounded-full ${row.dot} transition-all duration-300`}
-                      style={{ width: `${widthPct}%` }}
+                    <motion.div
+                      initial={{ width: 0 }}
+                      animate={{ width: `${widthPct}%` }}
+                      transition={{ duration: 0.5, ease: [0.22, 1, 0.36, 1] }}
+                      className={`h-full rounded-full ${row.dot}`}
                     />
                   </div>
                 </div>

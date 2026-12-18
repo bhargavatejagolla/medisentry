@@ -139,7 +139,7 @@ export default function SafetyIntelligencePage() {
     <div className="space-y-6">
       <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <div className="flex items-center gap-2 text-xs font-medium uppercase tracking-wider text-[var(--accent)]">
+          <div className="flex items-center gap-2 text-xs font-medium uppercase tracking-wider text-[var(--primary)]">
             <ShieldAlert className="h-3.5 w-3.5" />
             Phase 5 · Clinical Safety Intelligence
           </div>

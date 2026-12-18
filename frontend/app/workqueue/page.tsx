@@ -21,6 +21,7 @@ import {
   CardContent,
   CardHeader,
   CardTitle,
+  ClinicalLoader,
   Skeleton,
 } from "@/components/ui";
 import { SeverityBadge } from "@/components/severity-badge";
@@ -141,7 +142,7 @@ export default function WorkqueuePage() {
   if (queueQuery.isLoading) {
     return (
       <div className="space-y-4">
-        <Skeleton className="h-8 w-64" />
+        <ClinicalLoader label="Loading Clinical Review Queue…" sublabel="Synchronizing prioritized safety alerts and clinician assignments" />
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           {Array.from({ length: 4 }).map((_, i) => (
             <Skeleton key={i} className="h-24 w-full rounded-[var(--radius-lg)]" />
@@ -172,7 +173,7 @@ export default function WorkqueuePage() {
     return (
       <div
         key={item.id}
-        className="flex flex-col gap-3 rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--surface-1)] p-3.5 md:flex-row md:items-center md:justify-between"
+        className="flex flex-col gap-3 rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--surface-raised)] p-3.5 transition-colors hover:border-[var(--border-strong)] md:flex-row md:items-center md:justify-between"
       >
         <div className="min-w-0 space-y-1">
           <div className="flex flex-wrap items-center gap-2">

@@ -1,3 +1,7 @@
+"use client";
+
+import { AnimatedCounter } from "@/components/ui";
+
 export function MetricCard({
   label,
   value,
@@ -9,16 +13,18 @@ export function MetricCard({
 }) {
   const color =
     tone === "high"
-      ? "text-[var(--color-high)]"
+      ? "text-[var(--severity-high-dot)]"
       : tone === "moderate"
-        ? "text-[var(--color-moderate)]"
+        ? "text-[var(--severity-moderate-dot)]"
         : tone === "muted"
-          ? "text-[var(--color-muted)]"
-          : "text-[var(--color-text)]";
+          ? "text-[var(--foreground-muted)]"
+          : "text-[var(--foreground)]";
   return (
-    <div className="rounded-xl border border-[var(--color-border)] bg-[var(--color-panel)] p-4">
-      <div className={`text-2xl font-bold ${color}`}>{value}</div>
-      <div className="mt-1 text-xs uppercase tracking-wide text-[var(--color-muted)]">
+    <div className="rounded-[var(--radius-lg)] border border-[var(--border)] bg-[var(--surface)] p-4 shadow-[var(--shadow-sm)] transition-colors hover:border-[var(--border-strong)]">
+      <div className={`type-data text-2xl font-bold ${color}`}>
+        {typeof value === "number" ? <AnimatedCounter value={value} /> : value}
+      </div>
+      <div className="type-overline mt-1 text-[var(--foreground-muted)]">
         {label}
       </div>
     </div>

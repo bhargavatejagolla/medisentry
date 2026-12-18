@@ -15,7 +15,7 @@ import { ErrorPanel } from "@/components/feedback/error-panel";
 import { EmptyState } from "@/components/empty-state";
 import { SeverityBadge } from "@/components/severity-badge";
 import { useToast } from "@/components/feedback/toast-provider";
-import { Badge, Button, Skeleton } from "@/components/ui";
+import { Badge, Button, ClinicalLoader, Skeleton } from "@/components/ui";
 import type { Severity } from "@/lib/schemas";
 
 type QueueFilter = "all" | "high" | "moderate" | "unassigned";
@@ -123,7 +123,7 @@ export default function ClinicalWorkspacePage() {
 
   if (authLoading) {
     return <div className="mx-auto max-w-7xl space-y-5 p-4 sm:p-6">
-      <Skeleton className="h-28 w-full rounded-2xl" />
+      <ClinicalLoader label="Loading Clinician Workspace…" sublabel="Fetching authorized patients, safety findings, and escalations" />
       <div className="grid gap-3 sm:grid-cols-3">{[1, 2, 3].map((item) => <Skeleton key={item} className="h-24 rounded-xl" />)}</div>
       <Skeleton className="h-80 w-full rounded-xl" />
     </div>;

@@ -11,8 +11,8 @@ export function Card({
       className={cn(
         "rounded-[var(--radius-lg)] border transition-colors duration-[var(--duration-fast)]",
         glass
-          ? "glass-panel shadow-[var(--shadow-md)]"
-          : "border-[var(--border)] bg-[var(--surface)] shadow-[var(--shadow-sm)]",
+          ? "glass-panel shadow-[var(--shadow-md)] hover:border-[var(--border-strong)]"
+          : "border-[var(--border)] bg-[var(--surface)] shadow-[var(--shadow-sm)] hover:border-[var(--border-strong)]",
         className
       )}
       {...props}

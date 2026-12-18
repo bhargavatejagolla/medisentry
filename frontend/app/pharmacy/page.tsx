@@ -22,7 +22,7 @@ import { api } from "@/lib/api";
 import { pharmacyApi } from "@/lib/pharmacy-api";
 import { useAuth } from "@/lib/auth-context";
 import { ErrorPanel } from "@/components/feedback/error-panel";
-import { Badge, Button, Input, Skeleton } from "@/components/ui";
+import { Badge, Button, ClinicalLoader, Input, Skeleton } from "@/components/ui";
 
 const STATUS_TABS = [
   { key: "active", label: "Active Queue" },
@@ -115,6 +115,7 @@ export default function PharmacyWorkspacePage() {
   if (authLoading) {
     return (
       <main className="mx-auto max-w-7xl space-y-4 p-6">
+        <ClinicalLoader label="Loading Pharmacist Command Center…" sublabel="Synchronizing prescription OCR queue, identity resolver, and alerts" />
         <Skeleton className="h-32 w-full" />
         <Skeleton className="h-64 w-full" />
       </main>

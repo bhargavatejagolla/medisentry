@@ -1,0 +1,20 @@
+{
+  "model_family": "TF-IDF(char_wb 2-5 + word 1-2) + LogisticRegression(non_drug) + LinearSVC + PlattCalibration",
+  "random_state": 42,
+  "dev_patients": 1200,
+  "holdout_patients": 300,
+  "cv_metrics": {
+    "c_drug": 2.0,
+    "c_nd": 2.0,
+    "nd_thresh": 0.6,
+    "oof_acc": 0.9859212684527064
+  },
+  "holdout_metrics": {
+    "holdout_patients": 300,
+    "holdout_entries": 1771,
+    "holdout_exact_acc": 0.9893,
+    "holdout_ece": 0.0045,
+    "holdout_brier": 0.0085
+  },
+  "artifact_path": "backend\\app\\h4\\artifacts\\h4_ml_resolver.joblib"
+}
