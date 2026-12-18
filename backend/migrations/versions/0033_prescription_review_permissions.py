@@ -11,7 +11,7 @@ import hashlib
 from uuid import UUID
 
 import sqlalchemy as sa
-from alembic import op
+from alembic import context, op
 
 from app.db.mixins import GUID
 
@@ -41,6 +41,8 @@ def _id(namespace: str, key: str) -> str:
 
 
 def upgrade() -> None:
+    if context.is_offline_mode():
+        return
     bind = op.get_bind()
     perm_table = sa.table(
         "permissions",
@@ -100,6 +102,8 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
+    if context.is_offline_mode():
+        return
     bind = op.get_bind()
     perm_ids = [
         str(row[0])

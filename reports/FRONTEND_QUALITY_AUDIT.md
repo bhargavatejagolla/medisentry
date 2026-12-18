@@ -1,12 +1,12 @@
 # MediSentry — Frontend Quality Audit (Phase G)
 
 **Audit Date:** 2026-12-19  
-**Status:** **PASS WITH LIMITATIONS** *(ESLint, TypeScript, Next.js production build, and 3D asset checks pass with 0 errors; 54 non-blocking ESLint warnings remain.)*
+**Status:** **PASS WITH LIMITATIONS** *(ESLint, TypeScript, Next.js production build, and 3D asset checks pass with 0 errors; 34 non-blocking R3F/hydration ESLint warnings remain after removing all 20 unused-var, unescaped-entity, `useMemo`, and anonymous-export warnings.)*
 
 ---
 
 ## 1. Build, Typecheck, & Lint Verification
-- **`npm run lint` (`eslint .` via `frontend/eslint.config.mjs`):** Exit `0` — **0 errors**, **54 warnings** (`@typescript-eslint/no-unused-vars`, `react-hooks/set-state-in-effect`, `react-hooks/exhaustive-deps`, `react/no-unescaped-entities`).
+- **`npm run lint` (`eslint .` via `frontend/eslint.config.mjs`):** Exit `0` — **0 errors**, **34 warnings** (reduced from `54`; remaining warnings are WebGL/Three.js `react-hooks/refs`, `react-hooks/set-state-in-effect`, and 2 intentional `window.location.assign` calls).
 - **`npm run typecheck` (`tsc --noEmit`):** Exit `0` — **0 errors**.
 - **`npm run build` (`next build`):** Exit `0` — **17/17** static pages generated cleanly.
 

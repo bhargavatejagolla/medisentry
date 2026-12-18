@@ -11,7 +11,7 @@ import { Badge, Button, Card, CardContent, CardHeader, CardTitle, Input } from "
 export function AlertEscalationPanel({
   alertId,
   alertVersion,
-  members,
+  members: _members,
 }: {
   alertId: string;
   alertVersion?: number;

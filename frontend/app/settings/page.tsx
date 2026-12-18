@@ -10,7 +10,6 @@ import {
   ClipboardCheck,
   RefreshCw,
   Search,
-  ShieldCheck,
   UserCheck,
   UserPlus,
   Users,

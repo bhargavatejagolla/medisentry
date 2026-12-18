@@ -4,7 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { AnimatePresence, motion } from "framer-motion";
 import { ArrowRight, CheckCircle2, ClipboardList, Lock, Pill, ShieldAlert, Users } from "lucide-react";
-import { Reveal, SectionHeader } from "./motion-primitives";
+import { SectionHeader } from "./motion-primitives";
 
 const TABS = [
   {

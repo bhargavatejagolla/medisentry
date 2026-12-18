@@ -82,7 +82,7 @@ export default function PatientsPage() {
           <CardContent className="space-y-4 pt-5">
             <div>
               <h2 className="type-h3">Register a patient</h2>
-              <p className="type-small mt-1 text-[var(--foreground-muted)]">Only collect information needed to identify and support the patient's care.</p>
+              <p className="type-small mt-1 text-[var(--foreground-muted)]">Only collect information needed to identify and support the patient&apos;s care.</p>
             </div>
             <form className="grid gap-3 md:grid-cols-2" onSubmit={(event) => { event.preventDefault(); setPossibleDuplicate(false); create.mutate(false); }}>
               <label className="space-y-1 text-sm">Patient name <span className="text-[var(--danger)]">*</span><Input required maxLength={255} value={displayName} onChange={(e) => setDisplayName(e.target.value)} placeholder="Full name" /></label>

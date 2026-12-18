@@ -33,7 +33,7 @@ export function PatientMedicationReconciliation({ patientId, readOnly = false }:
   const sessions = useQuery({ queryKey: sessionKey(patientId), queryFn: () => api.listMedicationReconciliations(patientId) });
   const medications = useQuery({ queryKey: medKey(patientId), queryFn: () => api.listPatientMedications(patientId) });
   const active = useQuery({ queryKey: [...sessionKey(patientId), activeId], queryFn: () => api.getMedicationReconciliation(patientId, activeId!), enabled: !!activeId });
-  const items = (active.data?.items as Row[] | undefined) ?? [];
+  const items = useMemo(() => (active.data?.items as Row[] | undefined) ?? [], [active.data?.items]);
   const meds = medications.data ?? [];
   const isClosed = active.data?.status === "completed" || active.data?.status === "cancelled";
   const unresolved = useMemo(() => items.filter((item) => item.decision === "unable_to_verify" || ["unmatched", "candidate", "ambiguous", "rejected"].includes(asText(item.match_status))), [items]);
@@ -65,7 +65,7 @@ export function PatientMedicationReconciliation({ patientId, readOnly = false }:
   });
 
   return <Card id="reconciliation"><CardContent className="space-y-4 p-5">
-    <div className="flex flex-wrap items-center justify-between gap-3"><div><div className="flex items-center gap-2"><ClipboardCheck className="h-5 w-5 text-[var(--primary)]"/><h2 className="type-h2">Medication reconciliation</h2></div><p className="type-small mt-1 text-[var(--foreground-muted)]">Compare reported medicines with the patient's record, document clinician decisions and synchronize reviewed changes.</p></div>{!readOnly && <Button size="sm" variant="secondary" onClick={() => { setActiveId(null); }}><Plus className="h-4 w-4"/>New session</Button>}</div>
+    <div className="flex flex-wrap items-center justify-between gap-3"><div><div className="flex items-center gap-2"><ClipboardCheck className="h-5 w-5 text-[var(--primary)]"/><h2 className="type-h2">Medication reconciliation</h2></div><p className="type-small mt-1 text-[var(--foreground-muted)]">Compare reported medicines with the patient&apos;s record, document clinician decisions and synchronize reviewed changes.</p></div>{!readOnly && <Button size="sm" variant="secondary" onClick={() => { setActiveId(null); }}><Plus className="h-4 w-4"/>New session</Button>}</div>
     {!activeId && !readOnly && <form className="grid gap-2 rounded-md border border-[var(--border)] p-3 sm:grid-cols-2" onSubmit={(e) => { e.preventDefault(); createSession.mutate(); }}><label className="space-y-1 text-sm"><span className="type-label">Medication list source</span><input className="w-full rounded-md border border-[var(--border)] bg-[var(--surface)] p-2" value={sourceLabel} onChange={(e) => setSourceLabel(e.target.value)} placeholder="e.g. patient interview, discharge list"/></label><label className="space-y-1 text-sm"><span className="type-label">Session notes</span><input className="w-full rounded-md border border-[var(--border)] bg-[var(--surface)] p-2" value={sessionNotes} onChange={(e) => setSessionNotes(e.target.value)} placeholder="Optional context"/></label><div className="sm:col-span-2 flex justify-end"><Button type="submit" disabled={createSession.isPending}>{createSession.isPending ? "Starting…" : "Start reconciliation"}</Button></div></form>}
     <div className="flex flex-wrap gap-2">{sessions.data?.map((session) => <Button key={asText(session.id)} size="sm" variant={activeId === session.id ? "primary" : "secondary"} onClick={() => setActiveId(asText(session.id))}>{asText(session.status).replaceAll("_", " ")} · {new Date(asText(session.created_at)).toLocaleDateString()}</Button>)}</div>
     {sessions.isLoading && <p className="type-small text-[var(--foreground-muted)]">Loading reconciliation sessions…</p>}
@@ -85,6 +85,6 @@ export function PatientMedicationReconciliation({ patientId, readOnly = false }:
         {isClosed && <div className="rounded-md bg-[var(--surface-raised)] p-3 text-sm">Completed {asText(active.data.completed_at)}. {asText(active.data.limitations) || "No limitations recorded."}</div>}
       </>}
     </>}
-    {!activeId && sessions.data?.length === 0 && <p className="text-sm text-[var(--foreground-muted)]">No reconciliation sessions yet. Start one to compare a patient's reported medication list with the existing clinical record.</p>}
+    {!activeId && sessions.data?.length === 0 && <p className="text-sm text-[var(--foreground-muted)]">No reconciliation sessions yet. Start one to compare a patient&apos;s reported medication list with the existing clinical record.</p>}
   </CardContent></Card>;
 }

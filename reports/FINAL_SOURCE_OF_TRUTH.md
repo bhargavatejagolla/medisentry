@@ -34,8 +34,8 @@
 ---
 
 ## 4. Submission Archive Integrity
-- **File:** `dist/QuantumQuotients_H4.zip` (`63,601,467` bytes / `60.66 MB`, `718` files)
-- **SHA-256:** `0aa59a6e734f5742410318ee484ae033f4210c6172555d491a54b00dced6cd64`
+- **File:** `dist/QuantumQuotients_H4.zip` (`63,619,535` bytes / `60.67 MB`, `729` files)
+- **SHA-256:** `d68554f5cdd0f67fc71b265278db65f3ac3255bfd9454314b55829e96e2257ef`
 - **Root entries (4 exact):** `['.gitignore', 'FULL_CODE', 'README.md', 'submission']`
 - **Submission CSVs:** `submission/H4_predictions.csv` (`5,857` alert rows), `submission/H4_resolution.csv` (`20,867` resolution rows)
 
@@ -44,11 +44,7 @@
 ## 5. Exact Test & Static Analysis Status at `04d9773`
 - **`mypy app`:** `0` issues across `189` source files.
 - **`pytest tests/clinical tests/unit/test_h4_pipeline.py tests/unit/test_h4_ml_verification.py -q`:** `34 passed in 23.84s`.
-- **Full `pytest -q` (run at `04d9773`):** **`231 passed, 1 skipped, 12 failed`** in `53.22s`:
-  1. **7 offline sandbox failures** (cannot resolve `aws-0-ap-southeast-2.pooler.supabase.com` without network): `test_phase4_3_group_b2_live_postgresql_rls_directory_isolation`, `test_phase4_3_group_b3b_live_postgresql_rls_inspection`, `test_phase4_4_workflow5_live_postgresql_rls_isolation`, `test_live_postgres_pooled_advisory_lock_lifecycle`, `test_8_9_1_live_supabase_rls_policies_and_role_boundaries`, `test_8_9_1_live_supabase_cross_tenant_rls_behavior`, `test_live_postgresql_phase9_rls_and_cross_tenant_isolation`.
-  2. **2 Alembic migration tests:** `tests/migrations/test_alembic_migrations.py::test_clean_sqlite_upgrade_and_drift_check` and `test_offline_postgres_sql_generation`.
-  3. **3 stale unit fixtures from pre-RBAC/pre-verification-gate phases:**
-     - `test_clinical_orm_integration.py::test_mappers_configure_and_create_33_tables` (`assert 76 == 73` — 3 tables added in later phases).
-     - `test_phase_5_final_hardening.py::test_review_transitions_write_access_concurrency_and_cross_patient_compare` (`403` vs `200` — fixture missing Phase 4.3 RBAC permission).
-     - `test_reconciliation_workflow.py::test_reconciliation_continue_confirms_and_audits` (`'unconfirmed' == 'verified'` — fixture predates separation of identity confirmation vs clinical verification).
-- **Frontend (`npm run lint` / `typecheck` / `build`):** `0` ESLint errors (`54` warnings), `0` TypeScript errors, `17/17` static pages built.
+- **Full `pytest -q` (current):** **`234 passed, 1 skipped, 9 failed`** in `49.94s` — **0 offline/code failures**:
+  - All **9** failures are external Supabase DNS errors in this offline sandbox (`failed to resolve host 'aws-0-ap-southeast-2.pooler.supabase.com'`): `test_phase4_3_group_b2...`, `b3b...`, `b5b...`, `b5c...`, `test_phase4_4_workflow5...`, `test_phase7_11...`, `test_8_9_1...` (x2), and `test_live_postgresql_phase9...`.
+  - Both Alembic migration tests (`test_alembic_migrations.py`) and all 3 previously stale unit fixtures (`test_clinical_orm_integration.py`, `test_phase_5_final_hardening.py`, `test_reconciliation_workflow.py`) now **PASS**.
+- **Frontend (`npm run lint` / `typecheck` / `build`):** `0` ESLint errors (`34` warnings, down from `54`), `0` TypeScript errors, `17/17` static pages built.

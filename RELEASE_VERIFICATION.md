@@ -1,8 +1,8 @@
 # MediSentry — Release Verification Report
 
 **Archive:** `dist/QuantumQuotients_H4.zip`  
-**Size:** `63,601,467` bytes (`60.66 MB`, `718` files)  
-**SHA-256:** `0aa59a6e734f5742410318ee484ae033f4210c6172555d491a54b00dced6cd64`
+**Size:** `63,619,535` bytes (`60.67 MB`, `729` files)  
+**SHA-256:** `d68554f5cdd0f67fc71b265278db65f3ac3255bfd9454314b55829e96e2257ef`
 
 ---
 

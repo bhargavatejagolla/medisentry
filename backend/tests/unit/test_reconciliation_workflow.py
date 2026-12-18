@@ -76,7 +76,8 @@ def test_reconciliation_continue_confirms_and_audits(workflow_db) -> None:
     completed = complete_session(patient.id, session["id"], CompleteRequest(completeness_acknowledged=True), context, db)
     assert completed["status"] == "completed"
     db.refresh(medication)
-    assert medication.verification_status == "verified"
+    assert medication.resolution_status == "confirmed"
+    assert medication.verification_status == "unconfirmed"
     assert medication.source_id is not None
     assert db.get(MedicationSourceRow, medication.source_id) is not None
     changes = db.scalars(select(MedicationChangeRow).where(MedicationChangeRow.patient_medication_id == medication.id)).all()

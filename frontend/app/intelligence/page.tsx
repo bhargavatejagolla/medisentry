@@ -330,7 +330,7 @@ export default function IntelligencePage() {
             {graphData.edge_count === 0 ? (
               <p className="text-xs text-amber-400">Catalogue graph is currently empty (0 edges). Seed catalogue data to populate relationships.</p>
             ) : graphData.matches.length === 0 ? (
-              <p className="text-xs text-[var(--color-muted)]">No matching graph relationships found for "{graphTerm}".</p>
+              <p className="text-xs text-[var(--color-muted)]">No matching graph relationships found for &quot;{graphTerm}&quot;.</p>
             ) : (
               <ul className="space-y-1 text-xs">
                 {graphData.matches.map((m) => (

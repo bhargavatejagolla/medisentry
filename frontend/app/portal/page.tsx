@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { z } from "zod";
-import { FileText, MessageSquarePlus, Pill, ShieldCheck, UploadCloud } from "lucide-react";
+import { FileText, MessageSquarePlus, Pill, ShieldCheck } from "lucide-react";
 import { ApiError, apiRequest } from "@/lib/api";
 import { ErrorPanel } from "@/components/feedback/error-panel";
 import { PatientHealthRecords } from "@/components/patient-health-records";
@@ -108,15 +108,6 @@ type AccessRequestItem = z.infer<typeof AccessRequestSchema>;
 
 function readableStatus(value: string): string {
   return value.replace(/[_-]+/g, " ").replace(/\b\w/g, (letter) => letter.toUpperCase());
-}
-
-function processingHelp(value: string): string {
-  const status = value.toLowerCase();
-  if (["queued", "pending"].includes(status)) return "Received · waiting for secure processing";
-  if (["processing", "running"].includes(status)) return "Being processed · staff verification may follow";
-  if (["completed", "complete", "succeeded", "success"].includes(status)) return "Processing complete · check the verified medication list";
-  if (["failed", "error"].includes(status)) return "Processing needs attention · contact your care team";
-  return "Received · status will update when available";
 }
 
 export default function PatientPortalPage() {

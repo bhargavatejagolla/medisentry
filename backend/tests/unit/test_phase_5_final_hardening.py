@@ -64,6 +64,7 @@ def test_review_transitions_write_access_concurrency_and_cross_patient_compare()
             PermissionRow(code="assessment.read", description="Read assessment"),
             PermissionRow(code="alert.read", description="Read alerts"),
             PermissionRow(code="alert.review", description="Review alerts"),
+            PermissionRow(code="assessment.run", description="Run assessments"),
         ]
         db.add_all([org, writer, reader, role, *perms])
         db.flush()

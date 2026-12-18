@@ -3,8 +3,8 @@
 import dynamic from "next/dynamic";
 import { useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { AlertCircle, ArrowRight, CheckCircle2, Sparkles } from "lucide-react";
-import { MOTION_EASE, SectionHeader } from "./motion-primitives";
+import { AlertCircle, CheckCircle2, Sparkles } from "lucide-react";
+import { SectionHeader } from "./motion-primitives";
 
 const PharmaceuticalLabScene = dynamic(
   () => import("./pharmaceutical-lab-scene").then((mod) => mod.PharmaceuticalLabScene),

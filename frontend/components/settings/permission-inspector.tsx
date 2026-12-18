@@ -61,7 +61,7 @@ export function PermissionInspector({
     enabled: Boolean(organizationId) && canInspect,
   });
 
-  const roles: RoleCatalogueItem[] = catalogueQ.data ?? [];
+  const roles: RoleCatalogueItem[] = useMemo(() => catalogueQ.data ?? [], [catalogueQ.data]);
 
   useEffect(() => {
     if (roles.length === 0) return;

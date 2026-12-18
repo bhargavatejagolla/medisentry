@@ -6,7 +6,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import {
   Activity, AlertTriangle, ArrowRight, CheckCircle2, Clock3, Play,
-  RefreshCw, Search, ShieldAlert, ShieldCheck, Stethoscope, Users,
+  RefreshCw, Search, ShieldCheck, Stethoscope, Users,
 } from "lucide-react";
 import { api } from "@/lib/api";
 import { pharmacyApi } from "@/lib/pharmacy-api";
@@ -87,8 +87,8 @@ export default function ClinicalWorkspacePage() {
     }),
   });
 
-  const patients = patientsQ.data ?? [];
-  const alerts = workqueueQ.data?.items ?? [];
+  const patients = useMemo(() => patientsQ.data ?? [], [patientsQ.data]);
+  const alerts = useMemo(() => workqueueQ.data?.items ?? [], [workqueueQ.data?.items]);
   const filteredPatients = useMemo(() => {
     const q = patientSearch.trim().toLowerCase();
     if (!q) return patients;
