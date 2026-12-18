@@ -97,6 +97,21 @@ def main() -> None:
             zf.write(path, arcname)
             count += 1
 
+    import json
+    with zipfile.ZipFile(OUT_ZIP, "r") as zf:
+        names = set(zf.namelist())
+        atlas_arc = "FULL_CODE/frontend/public/models/atlas.json"
+        assert atlas_arc in names, f"Missing {atlas_arc} in ZIP"
+        assert "FULL_CODE/frontend/public/models/ATTRIBUTION.md" in names, "Missing ATTRIBUTION.md in ZIP"
+        assert "FULL_CODE/frontend/public/models/LICENSE-ashemag-human-atlas.txt" in names, "Missing atlas LICENSE in ZIP"
+        atlas_data = json.loads(zf.read(atlas_arc).decode("utf-8"))
+        target_systems = {"integumentary", "respiratory", "cardiac", "urinary"}
+        needed_chunks = sorted({p["chunk"] for p in atlas_data["parts"] if p["system"] in target_systems})
+        for chunk_idx in needed_chunks:
+            chunk_arc = f"FULL_CODE/frontend/public/models/body-{chunk_idx}.bin.gz"
+            assert chunk_arc in names, f"Missing required anatomical chunk {chunk_arc} in ZIP"
+        print(f"Verified all {len(needed_chunks)} required anatomical chunks {needed_chunks} + license files in ZIP!")
+
     size_mb = OUT_ZIP.stat().st_size / (1024 * 1024)
     print(f"Created compliant submission ZIP: {OUT_ZIP} ({count} files, {size_mb:.2f} MB)")
 

@@ -198,3 +198,151 @@ def test_h4_renal_strict_boundary_combo_isolation_and_allergies() -> None:
     assert dups[0].drugs_involved == "aceclofenac;ibuprofen"
     assert dups[0].severity == "major"
 
+
+def test_h4_error_audit_regressions_context_and_resolver(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Regression suite for 5-seed error-audit fixes: context synonyms, ML arbitration, combos, devices."""
+    from types import SimpleNamespace
+    import app.h4.resolver as res_mod
+
+    ref = _sample_ref()
+    for gname, brands in [
+        ("naproxen", ("Naprosyn",)),
+        ("eplerenone", ("Eptus",)),
+        ("dabigatran", ("Pradaxa",)),
+        ("montelukast", ("Montair",)),
+        ("levocetirizine", ("Levocet",)),
+        ("insulin isophane", ("Huminsulin",)),
+        ("insulin regular", ("Actrapid",)),
+    ]:
+        ref.drugs[gname] = DrugRefEntry(
+            drug_id=f"DG-{gname}",
+            generic_name=gname,
+            drug_class="Test",
+            therapeutic_group="Test",
+            duplicate_group="",
+            common_brands=brands,
+            pregnancy_category="C",
+        )
+
+    # Simulate an overconfident-on-wrong-drug ML fallback (0.72) trying to overwrite valid skeleton/fuzzy matches
+    fake_ml = SimpleNamespace(
+        predict=lambda _tok: SimpleNamespace(is_non_drug=False, generics=("pregabalin",), confidence=0.72)
+    )
+    monkeypatch.setattr(res_mod, "load_h4_ml_resolver", lambda artifact_path=None: fake_ml)
+
+    resolver = H4MedicationResolver(ref)
+
+    # 1. Unambiguous skeleton (T. Eptos -> eplerenone) and fuzzy (niroxen -> naproxen, Pracaa -> dabigatran)
+    #    must NOT be overwritten by lower-confidence ML predictions.
+    assert resolver.resolve_entry("T. Eptos 25 mg 0-0-1").generics == ("eplerenone",)
+    assert resolver.resolve_entry("tab niroxen 500 sos").generics == ("naproxen",)
+    assert resolver.resolve_entry("C. Pracaa 150 1-0-1 after food").generics == ("dabigatran",)
+
+    # 2. Hyphenated combo with LC suffix must resolve to both montelukast + levocetirizine
+    combo = resolver.resolve_entry("tab monteleukast-LC HS")
+    assert combo.generics == ("levocetirizine", "montelukast")
+
+    # 3. Medical consumables/devices must be treated as non-drug
+    needle = resolver.resolve_entry("Insulin pen needles")
+    assert needle.generics == ()
+    assert needle.method == "non_drug"
+
+    # 4. Clinical context extraction: heart failure, cirrhotic CLD, hypertension, dementia, allergy-linked asthma
+    conds_hf = extract_active_conditions(
+        "caridac failure; LVEF 30%; chronic hepatitis - cirrhotic; hypertensive; demntia",
+        "ASA sensitive asthma",
+        "N",
+        ref,
+    )
+    assert {"heart_failure", "chronic_liver_disease", "hypertension", "dementia", "asthma", "nsaid_hypersensitivity"} <= conds_hf
+
+    # Normal LVEF >= 45% must NOT falsely trigger heart_failure
+    conds_normal_ef = extract_active_conditions("LVEF 60%; reactive airway disease", "NKDA", "N", ref)
+    assert "heart_failure" not in conds_normal_ef
+    assert "asthma" in conds_normal_ef
+
+
+def test_h4_adversarial_edge_cases(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Group D adversarial regression: LASA, unsupported drugs, empty/malformed inputs, negation, uncertain identity."""
+    from types import SimpleNamespace
+    import app.h4.resolver as res_mod
+
+    ref = _sample_ref()
+    for gname, brands in [
+        ("metoprolol", ("Betaloc",)),
+        ("losartan", ("Losar",)),
+        ("telmisartan", ("Telma",)),
+        ("glimepiride", ("Amaryl",)),
+        ("glibenclamide", ("Daonil",)),
+    ]:
+        ref.drugs[gname] = DrugRefEntry(
+            drug_id=f"ADV-{gname}",
+            generic_name=gname,
+            drug_class="Test",
+            therapeutic_group="Test",
+            duplicate_group="",
+            common_brands=brands,
+            pregnancy_category="C",
+        )
+
+    # Low-confidence / uncertain ML prediction must NOT force a match on unknown tokens
+    uncertain_ml = SimpleNamespace(
+        predict=lambda _tok: SimpleNamespace(is_non_drug=False, generics=(), confidence=0.31)
+    )
+    monkeypatch.setattr(res_mod, "load_h4_ml_resolver", lambda artifact_path=None: uncertain_ml)
+    resolver = H4MedicationResolver(ref)
+
+    # Unsupported / uncertain / malformed inputs stay unresolved with empty generics
+    for bad in ("UnknownMysteryDrug 500mg", "XYZ-999", "12345", "---", "Tab. (cont.)"):
+        r = resolver.resolve_entry(bad)
+        assert r.generics == ()
+        assert r.method == "unresolved"
+
+    # Empty medication lists produce zero entries and zero alerts
+    assert resolver.split_entries("") == []
+    assert resolver.split_entries("  ; ; \n ") == []
+    assert evaluate_patient_h4(
+        patient_id="ADV-EMPTY",
+        entries=[],
+        egfr=None,
+        is_pregnant=False,
+        active_conditions=set(),
+        ref=ref,
+    ) == []
+
+    # LASA (look-alike, sound-alike) drugs resolve strictly to their own generic
+    assert resolver.resolve_entry("Tab Metformin").generics == ("metformin",)
+    assert resolver.resolve_entry("Tab Metoprolol").generics == ("metoprolol",)
+    assert resolver.resolve_entry("Tab Losartan").generics == ("losartan",)
+    assert resolver.resolve_entry("Tab Telmisartan").generics == ("telmisartan",)
+    assert resolver.resolve_entry("Tab Glimepiride").generics == ("glimepiride",)
+    assert resolver.resolve_entry("Tab Glibenclamide").generics == ("glibenclamide",)
+
+    # Device consumables never resolve to active drugs
+    for dev in ("Insulin pen needles", "5ml syringe", "Glucometer strips", "Lancet box"):
+        d_res = resolver.resolve_entry(dev)
+        assert d_res.generics == ()
+        assert d_res.method == "non_drug"
+
+    # Negated / missing allergies & negated diagnoses must not trigger false conditions
+    conds_neg = extract_active_conditions(
+        "No history of heart failure; ruled out asthma; negative for CKD",
+        "NKDA; no known drug allergy",
+        "N",
+        ref,
+    )
+    assert conds_neg == set()
+
+    # Duplicate ingredients across separate entries trigger duplicate_therapy; missing strength still works
+    alerts_dup = evaluate_patient_h4(
+        patient_id="ADV-DUP",
+        entries=[resolver.resolve_entry("Tab Metformin"), resolver.resolve_entry("Glycomet OD")],
+        egfr=None,
+        is_pregnant=False,
+        active_conditions=set(),
+        ref=ref,
+    )
+    assert any(a.issue_type == "duplicate_therapy" and a.drugs_involved == "metformin" for a in alerts_dup)
+
+
+

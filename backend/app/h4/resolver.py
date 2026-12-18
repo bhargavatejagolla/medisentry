@@ -38,6 +38,7 @@ _NON_DRUG_HINTS = (
     "cbc", "rft", "lft", "hba1c", "ecg", "echo", "x-ray", "xray", "ultrasound",
     "usg", "monitor", "weight check", "sugar charting", "nebulization",
     "steam inhalation", "warm saline", "dressing",
+    "pen needle", "needles", "syringe", "lancet",
 )
 
 # Authoritative clinical abbreviations / Indian synonyms mapped ONLY to official H4 generics
@@ -80,7 +81,10 @@ _CLINICAL_SYNONYMS: dict[str, tuple[str, ...]] = {
     "piptaz": ("piperacillin", "tazobactam"),
     "pipzo": ("piperacillin", "tazobactam"),
     "levo": ("levocetirizine",),
+    "lc": ("levocetirizine",),
     "montair": ("montelukast",),
+    "montelukastlc": ("levocetirizine", "montelukast"),
+    "monteleukastlc": ("levocetirizine", "montelukast"),
 }
 
 
@@ -203,7 +207,7 @@ class H4MedicationResolver:
                         )
 
         res = self._resolve_core(clean_entry)
-        if not res.generics and "-" in clean_entry:
+        if res.method in ("unresolved", "fuzzy") and "-" in clean_entry:
             # Try splitting hyphenated combos like "carbidopa-levodopa" or "monteleukast-LC"
             hy_parts = [p.strip() for p in re.sub(r"\s*-\s*", "-", clean_entry).split("-") if p.strip()]
             if len(hy_parts) >= 2 and not all(p.isdigit() for p in hy_parts):
@@ -216,15 +220,19 @@ class H4MedicationResolver:
                     res = ResolvedEntry(entry, tuple(sorted(set(combined_hy))), 0.91, "generic_combo")
 
         # ML Hybrid Gate & Fallback:
-        # 1) Prevent non-drug notes (e.g. "Plenty of oral fluids") from false fuzzy matches
-        # 2) Resolve misspellings/OCR-like typos when deterministic is unresolved or low-confidence (<0.88)
-        if res.method in ("unresolved", "fuzzy", "skeleton") and res.confidence < 0.88:
+        # 1) Prevent unresolved non-drug notes (e.g. "Plenty of oral fluids") from false matches
+        # 2) Resolve misspellings/OCR typos when deterministic is unresolved, or when ML strictly
+        #    outperforms a lower-confidence fuzzy match (never overwrite unambiguous skeleton matches).
+        if res.method in ("unresolved", "fuzzy"):
             ml_resolver = load_h4_ml_resolver()
             if ml_resolver is not None:
                 ml_pred = ml_resolver.predict(entry)
                 if ml_pred.is_non_drug:
                     return ResolvedEntry(entry, (), ml_pred.confidence, "ml_non_drug", is_stopped=is_stopped)
-                if ml_pred.generics and (res.method == "unresolved" or ml_pred.confidence >= 0.58):
+                if ml_pred.generics and (
+                    res.method == "unresolved"
+                    or (ml_pred.confidence >= 0.88 and ml_pred.confidence > res.confidence + 0.05)
+                ):
                     res = ResolvedEntry(entry, ml_pred.generics, max(res.confidence, round(ml_pred.confidence, 2)), "ml_hybrid")
 
         if is_stopped:

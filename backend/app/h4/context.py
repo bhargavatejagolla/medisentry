@@ -10,21 +10,21 @@ _NEGATION_RE = re.compile(
 )
 
 _CONDITION_SYNONYMS: dict[str, tuple[str, ...]] = {
-    "hypertension": ("htn", "hypertension", "high bp", "elevated bp", "bp"),
+    "hypertension": ("htn", "ht", "hypertension", "hypertensive", "high bp", "elevated bp", "raised bp", "bp"),
     "type2_diabetes": ("dm2", "t2dm", "dm", "diabetes", "diabetic", "sugar", "nidm", "niddm"),
     "dyslipidaemia": ("dyslipidaemia", "dyslipidemia", "hyperlipidemia", "hyperlipidaemia", "high cholesterol"),
     "ckd": ("ckd", "chronic kidney", "renal failure", "crf", "esrd", "kidney disease", "diabetic nephropathy"),
     "cad": ("cad", "coronary artery", "ihd", "ischemic heart", "ischaemic heart", "post mi", "mi", "angina", "acs", "cabg", "ptca", "pci"),
-    "heart_failure": ("chf", "ccf", "hfref", "hfpef", "heart failure", "lvf", "cardiomyopathy"),
+    "heart_failure": ("chf", "ccf", "hf", "hfref", "hfpef", "hfpeef", "heart failure", "heart falure", "cardiac failure", "caridac failure", "lvf", "cardiomyopathy"),
     "atrial_fibrillation": ("af", "afib", "a-fib", "atrial fibrillation"),
     "stroke": ("cva", "stroke", "tia", "cerebrovascular"),
     "dvt_pe": ("dvt", "pe", "pulmonary embolism", "deep vein thrombosis", "vte"),
     "mechanical_valve": ("mvr", "avr", "mechanical valve", "prosthetic valve", "valve replacement"),
-    "asthma": ("asthma", "ba", "bronchial asthma"),
+    "asthma": ("asthma", "ba", "bronchial asthma", "reactive airway disease"),
     "copd": ("copd", "chronic bronchitis", "emphysema", "coad"),
     "peptic_ulcer": ("pud", "peptic ulcer", "gastric ulcer", "duodenal ulcer", "ugi bleed", "gi bleed", "melena"),
     "gerd": ("gerd", "apd", "acid peptic", "reflux", "gastritis"),
-    "chronic_liver_disease": ("cld", "cirrhosis", "liver disease", "hepatic", "nafld", "mash", "alcohol liver"),
+    "chronic_liver_disease": ("cld", "cirrhosis", "cirrhotic", "chronic hepatitis", "liver disease", "hepatic", "nafld", "mash", "alcohol liver"),
     "hypothyroidism": ("hypothyroid", "hypothyroidism", "myxedema"),
     "hyperthyroidism": ("hyperthyroid", "hyperthyroidism", "graves", "thyrotoxicosis"),
     "osteoarthritis": ("oa", "osteoarthritis", "oa knee"),
@@ -39,7 +39,7 @@ _CONDITION_SYNONYMS: dict[str, tuple[str, ...]] = {
     "schizophrenia": ("schizophrenia", "psychosis"),
     "insomnia": ("insomnia", "sleep disorder"),
     "parkinsons": ("parkinson", "parkinsons", "parkinson's", "pd"),
-    "dementia": ("dementia", "alzheimer", "alzheimers"),
+    "dementia": ("dementia", "demntia", "alzheimer", "alzheimers"),
     "neuropathy": ("neuropathy", "dpn", "peripheral neuropathy"),
     "migraine": ("migraine",),
     "vertigo": ("vertigo", "bppv", "meniere"),
@@ -69,7 +69,7 @@ _CONDITION_SYNONYMS: dict[str, tuple[str, ...]] = {
 _ALLERGY_SYNONYMS: dict[str, tuple[str, ...]] = {
     "penicillin_allergy": ("penicillin", "pcn", "amoxicillin", "ampicillin", "augmentin", "beta-lactam", "beta lactam"),
     "sulfonamide_allergy": ("sulfa", "sulfonamide", "sulphonamide", "cotrimoxazole", "bactrim", "septran"),
-    "nsaid_hypersensitivity": ("nsaid", "nsaids", "aspirin", "ibuprofen", "diclofenac", "naproxen", "painkiller"),
+    "nsaid_hypersensitivity": ("nsaid", "nsaids", "aspirin", "asa", "ibuprofen", "diclofenac", "naproxen", "painkiller"),
 }
 
 
@@ -104,6 +104,8 @@ def extract_active_conditions(
         for cid, terms in _CONDITION_SYNONYMS.items():
             if _match_terms(seg, terms):
                 active.add(cid)
+        if re.search(r"\b(?:lvef|ef)\s*(?:<|<=)?\s*(?:[1-3][0-9]|4[0-4])\s*%", seg):
+            active.add("heart_failure")
         for cid, cdef in ref.conditions.items():
             if cdef.kind == "diagnosis" and cdef.example_terms and _match_terms(seg, cdef.example_terms):
                 active.add(cid)
@@ -116,5 +118,7 @@ def extract_active_conditions(
         for cid, terms in _ALLERGY_SYNONYMS.items():
             if _match_terms(seg, terms):
                 active.add(cid)
+        if _match_terms(seg, _CONDITION_SYNONYMS["asthma"]):
+            active.add("asthma")
 
     return active

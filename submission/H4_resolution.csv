@@ -225,7 +225,7 @@ H4P-0D2RGZLY,Zyrtec 10 if pain,cetirizine
 H4P-0DABJN6N,T Atorva 20 mg,atorvastatin
 H4P-0DJBP28X,Tab. Pantop 40 1-0-0 BBF,pantoprazole
 H4P-0DYL4JND,Tab PAN 40 OD 30 min before bf,pantoprazole
-H4P-0DYL4JND,tab Nxdom 500 SOS,paracetamol
+H4P-0DYL4JND,tab Nxdom 500 SOS,domperidone;naproxen
 H4P-0DYL4JND,T Clavam 625 BD x 5 days,amoxicillin;clavulanic acid
 H4P-0DYL4JND,tab Revelol 50 mg 1-0-1,metoprolol
 H4P-0DYL4JND,RFT/LFT next visit,
@@ -369,7 +369,7 @@ H4P-0KMX3B1N,T Voveran 75 SR if pain,diclofenac
 H4P-0KMX3B1N,tab Nurokind 1500 BID,methylcobalamin
 H4P-0KMX3B1N,Tab. Rantac 150 mg 1-0-0 after bf - stopped,ranitidine
 H4P-0L5RSX0A,okacet sos,cetirizine
-H4P-0LRX7FCW,Tab drotavrine if pain,drotaverine;mefenamic acid
+H4P-0LRX7FCW,Tab drotavrine if pain,drotaverine
 H4P-0LRX7FCW,Claribid 500 BD x 7d - omit,clarithromycin
 H4P-0LRX7FCW,T. atorvastatin 20mg HS,atorvastatin
 H4P-0LRX7FCW,Cholecaliferl 60K weekly,cholecalciferol
@@ -411,7 +411,7 @@ H4P-0NWHMTSY,Pegeb-M 75 HS,methylcobalamin;pregabalin
 H4P-0NWHMTSY,T Moxikind-CV 625 BD x 5 days (from pvt clinic),amoxicillin;clavulanic acid
 H4P-0NWHMTSY,Shelcal 500 BID,calcium carbonate;cholecalciferol
 H4P-0NWHMTSY,Pacimol 650mg,paracetamol
-H4P-0NWHMTSY,Insulin pen needles,insulin isophane;insulin regular
+H4P-0NWHMTSY,Insulin pen needles,
 H4P-0NWHMTSY,Tab. Tonact 10 0-0-1 AF,atorvastatin
 H4P-0O2NH228,Tab. Alzolam,alprazolam
 H4P-0O2NH228,T Forecox OD morning,ethambutol;isoniazid;pyrazinamide;rifampicin
@@ -696,7 +696,7 @@ H4P-15WH4YI3,Tab. tramadol + paracetamol 1-0-1 after food,paracetamol;tramadol
 H4P-15WH4YI3,Review with reports,
 H4P-15WH4YI3,Myoril 8mg 1-0-1 after food,thiocolchicoside
 H4P-15WH4YI3,T. Shelcal 500 bd,calcium carbonate;cholecalciferol
-H4P-15WH4YI3,Tab. Donip 5 mg at bedtime,atorvastatin
+H4P-15WH4YI3,Tab. Donip 5 mg at bedtime,donepezil
 H4P-15WH4YI3,NAPROXEEN 500 SOS for pain,naproxen
 H4P-161MTZWO,Sachet calcirol weekly,cholecalciferol
 H4P-165OPZBF,tamsulosin 0.4mg twice daily,tamsulosin
@@ -1267,7 +1267,7 @@ H4P-297MS0C0,Tab. Levokt HS,levocetirizine
 H4P-297MS0C0,Tab. Dolo 650 mg 1-1-1 before food,paracetamol
 H4P-2ANT9GSB,Tab. Folvite 1-0-0 after bf,folic acid
 H4P-2ANT9GSB,Fefol bd,ferrous sulfate;folic acid
-H4P-2ANT9GSB,tab Dosynate HS,doxylamine;pyridoxine
+H4P-2ANT9GSB,tab Dosynate HS,docusate
 H4P-2B08BKTT,olmesartan 1-0-0 after bf,olmesartan
 H4P-2B08BKTT,T ZerodolMR SOS for pain (ortho),aceclofenac;tizanidine
 H4P-2B08BKTT,Sach. Calcirol 60000 IU once a week x 8 wks,cholecalciferol
@@ -1348,7 +1348,7 @@ H4P-2FE0TQ36,Tab. daonil 2.5 1-0-0 after bf,glibenclamide
 H4P-2FE0TQ36,tab Suminat 50mg PRN,sumatriptan
 H4P-2FE0TQ36,Tab Pan 20 mg 1-0-0 empty stomach,pantoprazole
 H4P-2FE0TQ36,saridon sos,caffeine;paracetamol;propyphenazone
-H4P-2FE0TQ36,T. cabrimzole 10 1-0-0 after bf (old Rx),voglibose
+H4P-2FE0TQ36,T. cabrimzole 10 1-0-0 after bf (old Rx),carbimazole
 H4P-2FE0TQ36,tab Inderal 40mg bd,propranolol
 H4P-2FE2QCOH,Tab. Shelcal 500 1-0-1,calcium carbonate;cholecalciferol
 H4P-2FE2QCOH,T. Sumo if pain,nimesulide;paracetamol
@@ -1823,7 +1823,7 @@ H4P-37EMAP00,Tab cetirziine 10 mg,cetirizine
 H4P-37EMAP00,tab Pantop 20 OD before breakfast,pantoprazole
 H4P-38NMXFB8,T. rivaroxaban OD,rivaroxaban
 H4P-38NMXFB8,eioricoixb 120 if pain [discont.],etoricoxib
-H4P-38NMXFB8,Tab Delzme 90 SR 1-0-1 after food,metformin
+H4P-38NMXFB8,Tab Delzme 90 SR 1-0-1 after food,diltiazem
 H4P-38NMXFB8,Atorva 20,atorvastatin
 H4P-38NMXFB8,sitagliptin 50 mg 1-0-1 after food,sitagliptin
 H4P-38NMXFB8,tab Glyciphage 500 mg twice daily,metformin
@@ -1867,7 +1867,7 @@ H4P-3A7J8EOO,Tab. Nexito Plus once daily,clonazepam;escitalopram
 H4P-3ASKRBQQ,Tab. Rozat 5 at bedtime,rosuvastatin
 H4P-3ASKRBQQ,Tab Nurokind 1500mcg BD,methylcobalamin
 H4P-3ASKRBQQ,T Istamet 50/500 bd,metformin;sitagliptin
-H4P-3ASKRBQQ,T eaalrsetat OD,calcium acetate
+H4P-3ASKRBQQ,T eaalrsetat OD,epalrestat
 H4P-3ASKRBQQ,T Rivotril 0.5mg 0-0-1,clonazepam
 H4P-3ASKRBQQ,T Etizolam 0-0-1,etizolam
 H4P-3ASKRBQQ,solifenacin OD,solifenacin
@@ -2095,7 +2095,7 @@ H4P-3KMF09DH,T Repace 50 OD morning,losartan
 H4P-3KMF09DH,paracetamol 650 mg,paracetamol
 H4P-3KMF09DH,tab Amlopres-AT OD morning,amlodipine;atenolol
 H4P-3LRNMO37,Restyl 0.5 OD night,alprazolam
-H4P-3LRNMO37,Stloam 20 mg once daily -- continue,amlodipine
+H4P-3LRNMO37,Stloam 20 mg once daily -- continue,escitalopram
 H4P-3LRNMO37,Tab. Corbis 5 mg 1-0-0 after bf,bisoprolol
 H4P-3LRNMO37,Tab. Warf 5 mg 0-0-1,warfarin
 H4P-3LRNMO37,atorvastatin OD night,atorvastatin
@@ -2229,7 +2229,7 @@ H4P-3SYV5IHX,Knee cap,
 H4P-3SYV5IHX,Tab. VOVERAN 50mg,diclofenac
 H4P-3SYV5IHX,T Disprin 350mg 1-0-0,aspirin
 H4P-3SYV5IHX,T Shelcal 500 BID (med OPD),calcium carbonate;cholecalciferol
-H4P-3T29L31O,T Telmma 40 OD morning,telmisartan
+H4P-3T29L31O,T Telmma 40 OD morning,amlodipine;telmisartan
 H4P-3T29L31O,Tab. Septran OD x 3 days,sulfamethoxazole;trimethoprim
 H4P-3T67UJJP,tab L-thyroxine 50 1-0-0 BBF,levothyroxine
 H4P-3TLQROQI,T. atorvastatyn 20mg OD night,atorvastatin
@@ -2424,7 +2424,7 @@ H4P-41Q4854X,tab sitagliptin 50 mg 1-0-1,sitagliptin
 H4P-41Q4854X,Tab. Metfarmin 1000 mg BID x 1 month,metformin
 H4P-41Q4854X,Tab. Shelcal 500 BD,calcium carbonate;cholecalciferol
 H4P-41Q4854X,Ivabrad 5mg BD,ivabradine
-H4P-41Q4854X,Cap. gbapin 300,ursodeoxycholic acid
+H4P-41Q4854X,Cap. gbapin 300,gabapentin
 H4P-41Q4854X,Deplatt-A 75 hs,aspirin;clopidogrel
 H4P-41Q4854X,tab Amlopres-AT OD morning,amlodipine;atenolol
 H4P-41X510DI,Inh Foracort 400 2 puffs BD,budesonide;formoterol
@@ -2552,7 +2552,7 @@ H4P-48PI9P15,Tab Cifran 500 BD x 7d,ciprofloxacin
 H4P-48PI9P15,Sach. Uprise-D3 1000 IU OD morning (ortho),cholecalciferol
 H4P-48PI9P15,tab folic acid 5 OD,folic acid
 H4P-48PI9P15,Tab Imutrix 7.5 weekly (Sunday),methotrexate
-H4P-48SV7H82,Insulin pen needles,insulin isophane;insulin regular
+H4P-48SV7H82,Insulin pen needles,
 H4P-48SV7H82,tab MOXIKIND CV 625 BD x 7d,amoxicillin;clavulanic acid
 H4P-48UYE7LO,T glycometgp 1 OD,glimepiride;metformin
 H4P-48UYE7LO,Rabicip 20 1-0-0 BBF (from pvt clinic),rabeprazole
@@ -2565,7 +2565,7 @@ H4P-48YOTDY1,Tab TELMISARTAN 20 once daily,telmisartan
 H4P-48YOTDY1,T. Sodium bicarbonate 500 mg once daily,sodium bicarbonate
 H4P-4A0IJTAY,Tab. pantoprazole 40 OD before breakfast,pantoprazole
 H4P-4A5POM0P,Oxra 5 OD morning,dapagliflozin
-H4P-4A5POM0P,Insulin pen needles,insulin isophane;insulin regular
+H4P-4A5POM0P,Insulin pen needles,
 H4P-4A5POM0P,T Coversyl 4 mg 1-0-0 after bf,perindopril
 H4P-4A5POM0P,Tab. janumet 50/1000 0-0-1,metformin;sitagliptin
 H4P-4ASCQKKK,Tab. RISPERIDONE 2mg 1-0-0 after bf,risperidone
@@ -2813,7 +2813,7 @@ H4P-4OF27RX8,tab Crestor 20 mg 0-0-1,rosuvastatin
 H4P-4OF27RX8,Tab Minipress XL 5 XL OD morning AF,prazosin
 H4P-4OF27RX8,T Glycomet 1000mg 1-0-1 after food,metformin
 H4P-4OF27RX8,cinod OD morning,cilnidipine
-H4P-4OF27RX8,Insulin pen needles,insulin isophane;insulin regular
+H4P-4OF27RX8,Insulin pen needles,
 H4P-4OF27RX8,T. TELMA - H 40 1-0-0,hydrochlorothiazide;telmisartan
 H4P-4OF27RX8,Razo-D 1-0-0 empty stomach,domperidone;rabeprazole
 H4P-4OF27RX8,Jalra 50 1-0-1,vildagliptin
@@ -3052,7 +3052,7 @@ H4P-50XL0XY5,T. Telma-H 80,hydrochlorothiazide;telmisartan
 H4P-50XL0XY5,Atorva 20 at bedtime (old Rx),atorvastatin
 H4P-50XL0XY5,MDI Seroflo 125 1 puff OD (from pvt clinic),fluticasone;salmeterol
 H4P-50XL0XY5,Tab. amlodipine 2.5mg,amlodipine
-H4P-50XL0XY5,Insulin pen needles,insulin isophane;insulin regular
+H4P-50XL0XY5,Insulin pen needles,
 H4P-50XL0XY5,Tab GLICLAZIDE 60 MR 1-0-1 after food,gliclazide
 H4P-50Y16SDG,T Lipicard 160 mg 1-0-0,fenofibrate
 H4P-50Y16SDG,T atorvastatn 40 mg,atorvastatin
@@ -3085,7 +3085,7 @@ H4P-5172D9QC,sodium bicarbonate 1-0-0,sodium bicarbonate
 H4P-5172D9QC,T. Telma-AM 0-0-1,amlodipine;telmisartan
 H4P-5172D9QC,tab Prazosin 5 XL 1-0-0,prazosin
 H4P-5172D9QC,T Zyrtec 10 at bedtime,cetirizine
-H4P-5172D9QC,Tab. zlopydem,clopidogrel
+H4P-5172D9QC,Tab. zlopydem,zolpidem
 H4P-5172D9QC,T. Stugeron 1-0-1 after food,cinnarizine
 H4P-5172D9QC,Shelcal 500 bd,calcium carbonate;cholecalciferol
 H4P-51JQSXOB,tab Shelcal500 bd,calcium carbonate;cholecalciferol
@@ -3112,7 +3112,7 @@ H4P-52QFR7OF,Tab. Rosuvas 5 hs,rosuvastatin
 H4P-52QFR7OF,Lipaglyn OD morning,saroglitazar
 H4P-52QFR7OF,T. Losar 25 1-0-0,losartan
 H4P-52QFR7OF,T tenoric once daily,atenolol;chlorthalidone
-H4P-52R32LGT,Tab. Telmma-H 40 1-0-0,hydrochlorothiazide;telmisartan
+H4P-52R32LGT,Tab. Telmma-H 40 1-0-0,amlodipine;telmisartan
 H4P-52R32LGT,Lobet 100mg OD morning,labetalol
 H4P-52SC1Q0B,Syp Ascorl LS 10 ml TDS,ambroxol;guaifenesin;levosalbutamol
 H4P-52SC1Q0B,Cetzine 10 0-0-1,cetirizine
@@ -3253,7 +3253,7 @@ H4P-5AIJVJNF,Tab. DONEP 5 OD night BF,donepezil
 H4P-5AMTIAEQ,Tab. Atocor 40 OD night,atorvastatin
 H4P-5AMTIAEQ,Tab Ecosprin 150 mg,aspirin
 H4P-5AMTIAEQ,Gabapyn NT 0-0-1,gabapentin;nortriptyline
-H4P-5AMTIAEQ,Monotr BID,isosorbide mononitrate
+H4P-5AMTIAEQ,Monotr BID,montelukast
 H4P-5AMTIAEQ,Tab calcium carbonate + D3 500 1-0-1 after food,calcium carbonate;cholecalciferol
 H4P-5AMTIAEQ,T. Osteofos once a week (med OPD),alendronate
 H4P-5AMTIAEQ,Pregalin 75 HS,pregabalin
@@ -3497,7 +3497,7 @@ H4P-5QFYY47G,T Nurokind 1500 mcg twice daily,methylcobalamin
 H4P-5QFYY47G,Jardiance 25 0-0-1,empagliflozin
 H4P-5QFYY47G,T. Atorvastatin 20mg HS,atorvastatin
 H4P-5QFYY47G,Cap. gabapentin 100 1-0-1 after food,gabapentin
-H4P-5R1AQSZ8,T femotadine 20mg OD,rabeprazole
+H4P-5R1AQSZ8,T femotadine 20mg OD,famotidine
 H4P-5R1AQSZ8,tab Storvas 10mg 0-0-1 AF,atorvastatin
 H4P-5R1AQSZ8,roliflo once daily,tolterodine
 H4P-5R1AQSZ8,Duloxeti. 20mg 1-0-0,duloxetine
@@ -3809,7 +3809,7 @@ H4P-6EYGGZQV,Veltam 0.4 1-0-1,tamsulosin
 H4P-6EYGGZQV,Tab. Nexito Plus 1-0-0 (cont.),clonazepam;escitalopram
 H4P-6EYGGZQV,T Folvite 5mg once daily,folic acid
 H4P-6EYGGZQV,Tab. Rozavel 5 0-0-1,rosuvastatin
-H4P-6EYGGZQV,azofn 1-0-0,azithromycin
+H4P-6EYGGZQV,azofn 1-0-0,azathioprine
 H4P-6EYGGZQV,T. aceclofenac + paracetamol bd (old Rx),aceclofenac;paracetamol
 H4P-6EYGGZQV,Pregeb-M 75 HS,methylcobalamin;pregabalin
 H4P-6EYGGZQV,tab pantprezolee 20,pantoprazole
@@ -4127,7 +4127,7 @@ H4P-701ZIBM0,Clerybid BD x 7d,clarithromycin
 H4P-70LRM1LD,Cap doxycycline TDS x 7 days before food,doxycycline
 H4P-70NWUDI1,pantoprazole + domperidone,domperidone;pantoprazole
 H4P-71ALAA5T,Cetirizine 10,cetirizine
-H4P-71ALAA5T,Tab. monteleukast-LC hs,montelukast
+H4P-71ALAA5T,Tab. monteleukast-LC hs,levocetirizine;montelukast
 H4P-71ALAA5T,tab Xyzal 5 OD night,levocetirizine
 H4P-71ALAA5T,Cap. Feofl twice daily x 1 month,ferrous sulfate;folic acid
 H4P-71O5X5O1,T. Sodamint 500mg 1-0-0 after bf,sodium bicarbonate
@@ -4513,7 +4513,7 @@ H4P-7NAB7W8H,Syp Ascoril LS 15 ml OD,ambroxol;guaifenesin;levosalbutamol
 H4P-7NAB7W8H,tab amoxyclav 625 BD x 5 days,amoxicillin;clavulanic acid
 H4P-7NBL76U9,Litthosun 400 twice daily,lithium
 H4P-7NBL76U9,Folvite 5mg OD,folic acid
-H4P-7NBL76U9,Insulin pen needles,insulin isophane;insulin regular
+H4P-7NBL76U9,Insulin pen needles,
 H4P-7NBL76U9,Tab Duphaston 10 0-0-1,dydrogesterone
 H4P-7NBL76U9,tab Shelcal 500 1-0-1 after food,calcium carbonate;cholecalciferol
 H4P-7NBL76U9,T. Qutipin 50 0-0-1,quetiapine
@@ -4798,7 +4798,7 @@ H4P-88L8JBLR,T ciprofloxacin 250 mg OD x 3 days,ciprofloxacin
 H4P-88L8JBLR,Tab rosvas 5mg hs,rosuvastatin
 H4P-88L8JBLR,Sumo 1-0-1,nimesulide;paracetamol
 H4P-88L8JBLR,Tab. Rabecyp OD before breakfast,rabeprazole
-H4P-88L8JBLR,Sizdon 2mg once daily,glimepiride
+H4P-88L8JBLR,Sizdon 2mg once daily,risperidone
 H4P-88L8JBLR,Tab sevelamer,sevelamer
 H4P-88L8JBLR,T. Sodamint 500mg,sodium bicarbonate
 H4P-88L8JBLR,Tab. Stamlo Beta once daily,amlodipine;atenolol
@@ -5087,7 +5087,7 @@ H4P-8SSOIR45,T Storvas 80 0-0-1 (ortho),atorvastatin
 H4P-8SSOIR45,Kprpa 250 1-0-1,naproxen
 H4P-8TRA4VQ9,T. CINOD 10mg od,cilnidipine
 H4P-8TRA4VQ9,T. shelcal500 BID,calcium carbonate;cholecalciferol
-H4P-8TRA4VQ9,T. Diogaan bd (OPD),itopride
+H4P-8TRA4VQ9,T. Diogaan bd (OPD),valsartan
 H4P-8TRA4VQ9,Tab Crestor 20 at bedtime,rosuvastatin
 H4P-8TRA4VQ9,pantoprazole 20 1-0-0 BBF,pantoprazole
 H4P-8TRA4VQ9,tab hydrochlorothiazide 12.5 1-0-0 after bf x 1 month,hydrochlorothiazide
@@ -5253,7 +5253,7 @@ H4P-928NRNXW,Ecosprin 150mg,aspirin
 H4P-928NRNXW,T Plavix 75 mg 0-0-1,clopidogrel
 H4P-928NRNXW,T. Rosuvas 20mg at bedtime,rosuvastatin
 H4P-928NRNXW,T. telmisartan 1-0-0,telmisartan
-H4P-928NRNXW,Tab. monteleukast-LC 0-0-1,montelukast
+H4P-928NRNXW,Tab. monteleukast-LC 0-0-1,levocetirizine;montelukast
 H4P-928NRNXW,T. Cyfran TDS x 7 days,ciprofloxacin
 H4P-928NRNXW,tab Rabicip 20 mg OD before breakfast,rabeprazole
 H4P-928NRNXW,"T. Ibuprofen 400mg SOS for pain x 1 month - hold, not taking",ibuprofen
@@ -5518,7 +5518,7 @@ H4P-9L4G3HD9,Moxikind-CV 625 OD x 3 days,amoxicillin;clavulanic acid
 H4P-9L4G3HD9,syr ascoril ls 10 ml TDS,ambroxol;guaifenesin;levosalbutamol
 H4P-9L4G3HD9,T glycomet-gp 2,glimepiride;metformin
 H4P-9L4G3HD9,Rozavel 10 mg HS,rosuvastatin
-H4P-9L4O7ZBU,tab CLOMYHPENE,clopidogrel
+H4P-9L4O7ZBU,tab CLOMYHPENE,clomiphene
 H4P-9L5I2G8R,Tab Tramazac 50 sos,tramadol
 H4P-9L5I2G8R,Sertraline 100 mg OD morning,sertraline
 H4P-9L5I2G8R,Tizan BID,tizanidine
@@ -5553,7 +5553,7 @@ H4P-9MARV351,T. zyrtec 10 mg PRN,cetirizine
 H4P-9MARV351,x T. Amaryl 1mg once daily stopped,glimepiride
 H4P-9MDPULXM,Tab Obimet 1g twice daily,metformin
 H4P-9MDPULXM,Tab Shelcal 500 bd (ortho),calcium carbonate;cholecalciferol
-H4P-9MDPULXM,Tab Rcliide 40 1-0-1,pantoprazole
+H4P-9MDPULXM,Tab Rcliide 40 1-0-1,gliclazide
 H4P-9MDPULXM,Nukoxia 60 SOS for pain,etoricoxib
 H4P-9MDPULXM,Losar-H OD morning,hydrochlorothiazide;losartan
 H4P-9MDPULXM,T. Ibugesec 400mg if pain,ibuprofen
@@ -5596,7 +5596,7 @@ H4P-9RB1R6FD,cap Pan-D OD 30 min before bf,domperidone;pantoprazole
 H4P-9REAN1HX,Combiflam,ibuprofen;paracetamol
 H4P-9REAN1HX,Tab. Shelcal 500 bd,calcium carbonate;cholecalciferol
 H4P-9REAN1HX,Tab. Ecosprin 150mg once daily,aspirin
-H4P-9REAN1HX,furosem 20 twice daily,furosemide
+H4P-9REAN1HX,furosem 20 twice daily,clobazam
 H4P-9REAN1HX,Tab revelol 50 mg BID,metoprolol
 H4P-9REAN1HX,CALPOL 650 mg 1-1-1 after food,paracetamol
 H4P-9REAN1HX,tab Zerodol - P,aceclofenac;paracetamol
@@ -5981,7 +5981,7 @@ H4P-AD7X3XTZ,Cap. urimax-d,dutasteride;tamsulosin
 H4P-AD7X3XTZ,Tab aspirin 75 0-0-1,aspirin
 H4P-AD7X3XTZ,Tab. Rabeprazole 20mg 1-0-0 BBF,rabeprazole
 H4P-AD7X3XTZ,GLIMESTAR-M 2 BID,glimepiride;metformin
-H4P-ADO9PTC0,alrdi HS,rosuvastatin
+H4P-ADO9PTC0,alrdi HS,cetirizine
 H4P-ADO9PTC0,T. Deplatt 75 mg OD,clopidogrel
 H4P-ADO9PTC0,omiprezole 20 mg 1-0-0 BBF,omeprazole
 H4P-ADO9PTC0,T fleveedon 35 MR BID,trimetazidine
@@ -5997,7 +5997,7 @@ H4P-AE6HRQ6E,Rotacap tiotropium 1 puff OD,tiotropium
 H4P-AE6HRQ6E,Cap. acebrophylline 1-0-0 after bf,acebrophylline
 H4P-AE6HRQ6E,T. Etoshin sos,etoricoxib
 H4P-AEB72MK4,tab gelusil mps SOS,aluminium hydroxide;magnesium aluminium silicate;magnesium hydroxide;simethicone
-H4P-AEB72MK4,Tab. lipgalyn once daily,pregabalin
+H4P-AEB72MK4,Tab. lipgalyn once daily,saroglitazar
 H4P-AEB72MK4,omeprazole 20 1-0-0 empty stomach,omeprazole
 H4P-AEB72MK4,T. Atocor 80mg at bedtime,atorvastatin
 H4P-AEB72MK4,Sachet cholscalciferol weekly,cholecalciferol
@@ -6037,7 +6037,7 @@ H4P-AF1CCJJ4,tab ECOSPDIN 75 1-0-0 after bf,aspirin
 H4P-AF1CCJJ4,T atocor OD night,atorvastatin
 H4P-AF1CCJJ4,silodal 8 BID,silodosin
 H4P-AF1CCJJ4,Tab. finpica 5 mg 1-0-0 after bf (cont.),finasteride
-H4P-AF2O3VDE,monteleukast-LC hs,montelukast
+H4P-AF2O3VDE,monteleukast-LC hs,levocetirizine;montelukast
 H4P-AF2O3VDE,MDI Foracort 400 2 puffs SOS,budesonide;formoterol
 H4P-AF2O3VDE,tab amlodipine 10mg 0-0-1,amlodipine
 H4P-AF2O3VDE,MDI Levolin 2 puffs BD,levosalbutamol
@@ -6151,7 +6151,7 @@ H4P-AKSXKT8D,Tab Tizan 4 mg BID,tizanidine
 H4P-AKSXKT8D,tab telma-am od,amlodipine;telmisartan
 H4P-AL6DHSDD,T. sertraline 100 mg od,sertraline
 H4P-AL6DHSDD,Tab. alprazolam 0.25 hs,alprazolam
-H4P-AL6DHSDD,Tab. monteleukast-LC HS,montelukast
+H4P-AL6DHSDD,Tab. monteleukast-LC HS,levocetirizine;montelukast
 H4P-ALFLGYCT,Tab. shelcal 500 bd,calcium carbonate;cholecalciferol
 H4P-ALFLGYCT,T Metoprolol 50 BID,metoprolol
 H4P-ALFLGYCT,T Crocin PRN,paracetamol
@@ -6175,7 +6175,7 @@ H4P-ALRE42Q6,T PCM if pain,paracetamol
 H4P-ALRE42Q6,T. Acitrom 4,acenocoumarol
 H4P-ALRE42Q6,Pyridoxine,pyridoxine
 H4P-ALRE42Q6,T HCQS 200 mg BID,hydroxychloroquine
-H4P-ALRE42Q6,Lodar once daily,glimepiride
+H4P-ALRE42Q6,Lodar once daily,losartan
 H4P-ALRE42Q6,T metformin 850 1-0-1,metformin
 H4P-ALRE42Q6,Pan 20mg 1-0-0 BBF,pantoprazole
 H4P-ALRE42Q6,tab GABWPIN NT OD night,gabapentin;nortriptyline
@@ -6185,7 +6185,7 @@ H4P-ALRE42Q6,T. Combiflam BD,ibuprofen;paracetamol
 H4P-AM8KPNUK,Itaspor 100 OD x 3 days,itraconazole
 H4P-AMBV2Z6G,Cap Doxycycline 100 mg 1-0-1 x 5d,doxycycline
 H4P-AMBV2Z6G,T. domperido 10mg if pain,domperidone
-H4P-AMBV2Z6G,Tab Eptayn 1-0-1 after food,eplerenone
+H4P-AMBV2Z6G,Tab Eptayn 1-0-1 after food,phenytoin
 H4P-AMBV2Z6G,Tab Montek-LC at bedtime,levocetirizine;montelukast
 H4P-AMOPWBZP,Tab Levipil 250mg BID,levetiracetam
 H4P-AMOPWBZP,Levera 250 mg twice daily,levetiracetam
@@ -6853,7 +6853,7 @@ H4P-BT2XU1ZT,nurokind 500mcg bd,methylcobalamin
 H4P-BT2XU1ZT,tab GLYCOMET 850mg twice daily,metformin
 H4P-BT2XU1ZT,Salt restriction,
 H4P-BT2XU1ZT,Shelcal 500 BID,calcium carbonate;cholecalciferol
-H4P-BT2XU1ZT,Tab Glumy 2 1-0-0,metformin
+H4P-BT2XU1ZT,Tab Glumy 2 1-0-0,glimepiride
 H4P-BTSWL45B,PAN - D 1-0-0 empty stomach,domperidone;pantoprazole
 H4P-BTSWL45B,Escitalopram 5 OD,escitalopram
 H4P-BTSWL45B,tab rivaroxaban 20mg 1-0-0 after bf,rivaroxaban
@@ -7191,7 +7191,7 @@ H4P-CGVCN6BA,Terycip 250 BD x 5 days,terbinafine
 H4P-CGVCN6BA,Sairdon,caffeine;paracetamol;propyphenazone
 H4P-CGVCN6BA,T. PCM 500 PRN,paracetamol
 H4P-CGVPLMSE,Tab. Pantop 20 OD 30 min before bf,pantoprazole
-H4P-CGVPLMSE,T Levypel 250 twice daily,levocetirizine
+H4P-CGVPLMSE,T Levypel 250 twice daily,levetiracetam
 H4P-CH1PDE6Y,Diabetic diet,
 H4P-CH1PDE6Y,cilnidipi 10 mg OD,cilnidipine
 H4P-CH1PDE6Y,Olsar 40 1-0-0 x 15 days,olmesartan
@@ -7360,7 +7360,7 @@ H4P-CSEHPEA4,Shelcal 500,calcium carbonate;cholecalciferol
 H4P-CSEHPEA4,folic acid 1-0-0 -- continue,folic acid
 H4P-CSEHPEA4,Deplatt-A 75 at bedtime,aspirin;clopidogrel
 H4P-CSEHPEA4,T. Corbis 5mg od,bisoprolol
-H4P-CSEHPEA4,T Drtin sos,betahistine
+H4P-CSEHPEA4,T Drtin sos,drotaverine
 H4P-CSEHPEA4,aceclo-PCM,aceclofenac;paracetamol
 H4P-CSEHPEA4,C. Myoril,thiocolchicoside
 H4P-CSEHPEA4,Septrren DS OD x 3 days,sulfamethoxazole;trimethoprim
@@ -7398,7 +7398,7 @@ H4P-CTCA9G4H,T. Aceclo 100mg if pain,aceclofenac
 H4P-CTCA9G4H,Tiova BD,tiotropium
 H4P-CTCA9G4H,T Aldactone 50 mg,spironolactone
 H4P-CTCA9G4H,Tab telma 40mg OD,telmisartan
-H4P-CTCA9G4H,tab Nekspro 40mg 1-0-0 empty stomach,pantoprazole
+H4P-CTCA9G4H,tab Nekspro 40mg 1-0-0 empty stomach,esomeprazole
 H4P-CTIGF5PZ,Tab. Amladac 2.5 1-0-0 x 1 month,amlodipine
 H4P-CTIGF5PZ,Tab. Eliquis 5 mg bd after food,apixaban
 H4P-CTIGF5PZ,T. METOLAR XL 25 1-0-1 (from pvt clinic),metoprolol
@@ -7452,7 +7452,7 @@ H4P-CWKJYFB4,pioz 15 mg 0-0-1,pioglitazone
 H4P-CWKJYFB4,tab pantoprazole 20 OD 30 min before bf,pantoprazole
 H4P-CWKJYFB4,Empagliflozn 25 1-0-0,empagliflozin
 H4P-CWKJYFB4,Stamlo 10 mg od,amlodipine
-H4P-CWKJYFB4,Insulin pen needles,insulin isophane;insulin regular
+H4P-CWKJYFB4,Insulin pen needles,
 H4P-CWKJYFB4,T. calcium + vit D3 twice daily,calcium carbonate;cholecalciferol
 H4P-CWKJYFB4,tab telmisart. 40,telmisartan
 H4P-CWKJYFB4,tab montek-lc hs (old Rx),levocetirizine;montelukast
@@ -7630,7 +7630,7 @@ H4P-D7JFEDMV,T. Naprsyn 250 SOS,naproxen
 H4P-D7JFEDMV,Tab. Sucralphate 1g,sucralfate
 H4P-D7JFEDMV,Syp Ascoril LS,ambroxol;guaifenesin;levosalbutamol
 H4P-D7JFEDMV,T Acetylcysteine 0-0-1,acetylcysteine
-H4P-D7JFEDMV,tab clerybid 250mg,naproxen
+H4P-D7JFEDMV,tab clerybid 250mg,clarithromycin
 H4P-D7JFEDMV,Tab. Gelusil MPS,aluminium hydroxide;magnesium aluminium silicate;magnesium hydroxide;simethicone
 H4P-D7JFEDMV,T Xyzal HS,levocetirizine
 H4P-D7JFEDMV,Tab Azee 500 1-0-1 x 5d,azithromycin
@@ -7684,7 +7684,7 @@ H4P-D9EHU0EJ,T. Fexofenadine 180 hs,fexofenadine
 H4P-D9EHU0EJ,Amlopres AT,amlodipine;atenolol
 H4P-D9EHU0EJ,T Jardiance 25 once daily,empagliflozin
 H4P-D9EHU0EJ,metformin twice daily,metformin
-H4P-D9EHU0EJ,T Dexid 1-0-0 after bf,clopidogrel
+H4P-D9EHU0EJ,T Dexid 1-0-0 after bf,sertraline
 H4P-D9X214QX,T Nikoran 10mg 1-0-1,nicorandil
 H4P-D9X214QX,ecosprin-av 75/10 hs,aspirin;atorvastatin
 H4P-D9X214QX,Tab Shelcal 500 1-0-1 after food,calcium carbonate;cholecalciferol
@@ -7707,7 +7707,7 @@ H4P-DBSOHEA2,UPRISE-D3 1000 IU 0-0-1,cholecalciferol
 H4P-DC2ZFXR3,tab ECOSPRIN 75 OD,aspirin
 H4P-DC2ZFXR3,tab Atorvastatin OD night,atorvastatin
 H4P-DC2ZFXR3,T IVABRAD 5mg BID,ivabradine
-H4P-DC2ZFXR3,Cardvsa BD,ramipril
+H4P-DC2ZFXR3,Cardvsa BD,carvedilol
 H4P-DDOH4UUZ,Tab. METFORMIN 500 1-0-1 after food,metformin
 H4P-DDOH4UUZ,AMLOKIND 5 OD morning,amlodipine
 H4P-DDOH4UUZ,Rablet 20 mg OD before breakfast,rabeprazole
@@ -7812,7 +7812,7 @@ H4P-DGEIVVZ3,Ranolazine 500 mg bd,ranolazine
 H4P-DGEIVVZ3,Tab Valparin 200mg 1-0-1 after food,sodium valproate
 H4P-DGEIVVZ3,T. Tramazac 50mg,tramadol
 H4P-DGX7NLXG,TIOVA,tiotropium
-H4P-DGX7NLXG,Tab Frecx once daily,glimepiride
+H4P-DGX7NLXG,Tab Frecx once daily,ethambutol;isoniazid;pyrazinamide;rifampicin
 H4P-DGX7NLXG,Inh Duolin 2 puffs BD,ipratropium;levosalbutamol
 H4P-DGX7NLXG,T Methycobal 500 mcg,methylcobalamin
 H4P-DGX7NLXG,tab pyridoxine OD morning,pyridoxine
@@ -8529,7 +8529,7 @@ H4P-EJA366WD,T. Dolo 650 mg SOS for pain,paracetamol
 H4P-EJESZQRK,tab Acitrom 1 od,acenocoumarol
 H4P-EJESZQRK,T. digoxin 0.25 1-0-0,digoxin
 H4P-EJESZQRK,Tab Calcium acetate 0-0-1,calcium acetate
-H4P-EJESZQRK,Lantos (OPD),pantoprazole
+H4P-EJESZQRK,Lantos (OPD),insulin glargine
 H4P-EJESZQRK,tab Anggizem 90 SR BD,diltiazem
 H4P-EJESZQRK,Cap Ecosprin - AV 75/20 HS,aspirin;atorvastatin
 H4P-EJESZQRK,T Metformin 1000 1-0-1,metformin
@@ -8695,7 +8695,7 @@ H4P-ETQ3KX6E,T Nexito 10 OD morning,escitalopram
 H4P-ETQ3KX6E,T. Amlapis-AT 1-0-0,amlodipine;atenolol
 H4P-ETQ3KX6E,Tab Telja 80mg OD morning,telmisartan
 H4P-ETQ3KX6E,tab Eltroxin 50 OD before breakfast,levothyroxine
-H4P-ETQ3KX6E,T. Fert 0-0-1,clomiphene
+H4P-ETQ3KX6E,T. Fert 0-0-1,teriparatide
 H4P-EU7COUHG,nebivolol 2.5mg 1-0-0 after bf,nebivolol
 H4P-EU7COUHG,EcosprinAV 150/20 at bedtime,aspirin;atorvastatin
 H4P-EU7COUHG,Telma 80 1-0-0 after bf,telmisartan
@@ -8985,7 +8985,7 @@ H4P-FEYO79CX,T Enalapril 2.5mg once daily,enalapril
 H4P-FEYO79CX,Tab. Amlodipine 2.5 1-0-0,amlodipine
 H4P-FEYO79CX,T. atorvastatin 40mg 0-0-1,atorvastatin
 H4P-FEYO79CX,T frusemide + spironolactone,furosemide;spironolactone
-H4P-FEYO79CX,Tab. Coonkor 5mg,nicorandil
+H4P-FEYO79CX,Tab. Coonkor 5mg,bisoprolol
 H4P-FF7T20AE,TELMA-H 80 1-0-0,hydrochlorothiazide;telmisartan
 H4P-FF7T20AE,Tab. Stamlo 5 once daily,amlodipine
 H4P-FF7T20AE,Livogen BID,ferrous fumarate;folic acid
@@ -9555,7 +9555,7 @@ H4P-GJ0G9OS2,T. akitrm 4 0-0-1,acenocoumarol
 H4P-GJ0G9OS2,Inh. foracort 200 BD,budesonide;formoterol
 H4P-GJ0G9OS2,Inh. tiotropium 2 puffs BD,tiotropium
 H4P-GJ0G9OS2,Tab Diltiazem 90 SR bd,diltiazem
-H4P-GJ0G9OS2,Daolin BD before food,glibenclamide
+H4P-GJ0G9OS2,Daolin BD before food,ipratropium;levosalbutamol
 H4P-GJ0G9OS2,Rozavel 5 hs,rosuvastatin
 H4P-GJ0G9OS2,Tab Shelcal 500 1-0-1 after food,calcium carbonate;cholecalciferol
 H4P-GJ0G9OS2,Tab Nurokind 1500 1-0-1 after food,methylcobalamin
@@ -9610,7 +9610,7 @@ H4P-GLZX6142,tab Shelcal 500 1-0-1,calcium carbonate;cholecalciferol
 H4P-GLZX6142,T tadalafl 10 sos,tadalafil
 H4P-GLZX6142,Vomykind 4 PRN -- continue,ondansetron
 H4P-GLZX6142,Tab. Ecosprin 150 once daily,aspirin
-H4P-GLZX6142,Tab. Silokeen 1-0-1,silodosin
+H4P-GLZX6142,Tab. Silokeen 1-0-1,metoprolol
 H4P-GLZX6142,Tab. Plavix 75mg 0-0-1,clopidogrel
 H4P-GLZX6142,T. storvas 40 hs,atorvastatin
 H4P-GM2EW0WE,T. Rozavel 5mg at bedtime,rosuvastatin
@@ -9768,7 +9768,7 @@ H4P-GU79OCLY,T doxofylline 400 twice daily,doxofylline
 H4P-GU79OCLY,Rotacap Tiova BD,tiotropium
 H4P-GU79OCLY,tab sodmant 500 mg once daily,sodium bicarbonate
 H4P-GU79OCLY,Telma-AM od,amlodipine;telmisartan
-H4P-GU79OCLY,Tab. Cypolx 500mg BD x 7d,paracetamol
+H4P-GU79OCLY,Tab. Cypolx 500mg BD x 7d,ciprofloxacin
 H4P-GU79OCLY,Rosuvas 5 HS,rosuvastatin
 H4P-GU79OCLY,unicontin 400 mg,theophylline
 H4P-GU79OCLY,Shelcl 500 twice daily,calcium carbonate;cholecalciferol
@@ -9843,7 +9843,7 @@ H4P-GYEGH40T,Tab Meftal 250 mg if pain,mefenamic acid
 H4P-GYS4MX3J,Oxybutynin 0-0-1,oxybutynin
 H4P-GYS4MX3J,Tab. STORVAS 20 at bedtime,atorvastatin
 H4P-GYS4MX3J,Loosar 25 mg once daily,losartan
-H4P-GYS4MX3J,fmocyd 40 0-0-1,pantoprazole
+H4P-GYS4MX3J,fmocyd 40 0-0-1,famotidine
 H4P-GYS4MX3J,CILACAR 10mg od,cilnidipine
 H4P-GYV9XOFY,Tab. Nucoxia 60 PRN,etoricoxib
 H4P-GYV9XOFY,tab Vomikind 8 sos,ondansetron
@@ -10733,7 +10733,7 @@ H4P-IHRXQLQN,Famocid 40mg,famotidine
 H4P-IHRXQLQN,Physiotherapy,
 H4P-IHRXQLQN,tab Nimulid 100mg SOS - stopped by Dr,nimesulide
 H4P-IIICEC2U,Tab. Pantocid 20mg 1-0-0 BBF (cont.),pantoprazole
-H4P-IIXREKSB,T Enkarate 500 bd,calcium carbonate;cholecalciferol
+H4P-IIXREKSB,T Enkarate 500 bd,sodium valproate
 H4P-IIXREKSB,T. Arip MT,aripiprazole
 H4P-IIXREKSB,Tab taxim-o 200 OD x 3 days,cefixime
 H4P-IIXREKSB,T Tezlac 40 mg OD,telmisartan
@@ -10899,7 +10899,7 @@ H4P-ITNMJRUP,OKACET 10mg SOS for pain,cetirizine
 H4P-IVAM133O,Tab. Alerid 10 mg hs,cetirizine
 H4P-IVAM133O,T. Pacimol 650 mg tds,paracetamol
 H4P-IVAM133O,Pantoprezale 20mg OD before breakfast,pantoprazole
-H4P-IVAM133O,T Paracetam 500mg SOS for pain,paracetamol
+H4P-IVAM133O,T Paracetam 500mg SOS for pain,piracetam
 H4P-IVAM133O,Acitrom 1 1-0-0,acenocoumarol
 H4P-IVAM133O,Xyzal 5 0-0-1,levocetirizine
 H4P-IVJAZA2B,tab colcbiene 0.5 od (med OPD),colchicine
@@ -11178,7 +11178,7 @@ H4P-JFBH813O,Clopilet 75 mg 1-0-0 after bf,clopidogrel
 H4P-JFBH813O,Tab Damstal 10 sos,domperidone
 H4P-JFBH813O,tab SARIDON SOS for pain,caffeine;paracetamol;propyphenazone
 H4P-JFBH813O,Tab. istamet 50/500 1-0-1 after food,metformin;sitagliptin
-H4P-JFBH813O,Insulin pen needles,insulin isophane;insulin regular
+H4P-JFBH813O,Insulin pen needles,
 H4P-JFEHUWFA,Tab nurokind 500 mcg bd,methylcobalamin
 H4P-JFEHUWFA,enalapril 10 od,enalapril
 H4P-JFEHUWFA,Amlodac OD morning,amlodipine
@@ -11300,7 +11300,7 @@ H4P-JRQT8KY1,tab melatonin,melatonin
 H4P-JRQT8KY1,tab Pantoprazole 20 OD 30 min before bf,pantoprazole
 H4P-JRQT8KY1,MDI Tiova BD,tiotropium
 H4P-JRQT8KY1,T Lasilactone BD,furosemide;spironolactone
-H4P-JRQT8KY1,tab CNCAR 5mg 1-0-0,ramipril
+H4P-JRQT8KY1,tab CNCAR 5mg 1-0-0,bisoprolol
 H4P-JRQT8KY1,Rotacap Duuolin,ipratropium;levosalbutamol
 H4P-JRQT8KY1,Zwrodol-P if pain,aceclofenac;paracetamol
 H4P-JRQT8KY1,T. CLARIBID 250 1-0-1 x 5d,clarithromycin
@@ -11390,7 +11390,7 @@ H4P-JUVJPCD5,T clcium acetate 0-0-1,calcium acetate
 H4P-JUVJPCD5,Cap. floxetne 20 OD morning,fluoxetine
 H4P-JUWZLRIR,tab MONTAIR - LC HS,levocetirizine;montelukast
 H4P-JUWZLRIR,Levocet 5 mg HS,levocetirizine
-H4P-JVJS0CE2,Sach. Calcir weekly (from pvt clinic),cholecalciferol
+H4P-JVJS0CE2,Sach. Calcir weekly (from pvt clinic),cilnidipine
 H4P-JVRJFW0B,Inh Foracort200 2 puffs BD,budesonide;formoterol
 H4P-JVRJFW0B,Inh. Asthalin,salbutamol
 H4P-JVRJFW0B,FEFOL 1-0-1,ferrous sulfate;folic acid
@@ -11457,7 +11457,7 @@ H4P-K0LMOWWI,T. Tazloc 20 OD,telmisartan
 H4P-K0LMOWWI,T Aricept 10 0-0-1,donepezil
 H4P-K0LMOWWI,Uniwar 2 once daily,warfarin
 H4P-K0OF01VQ,tab rabicip 1-0-0 empty stomach,rabeprazole
-H4P-K0OF01VQ,Insulin pen needles,insulin isophane;insulin regular
+H4P-K0OF01VQ,Insulin pen needles,
 H4P-K0OF01VQ,T rozat 20 0-0-1,rosuvastatin
 H4P-K0OF01VQ,Obimet 1000 1-0-1 after food,metformin
 H4P-K0OF01VQ,T. glimepiride 2mg,glimepiride
@@ -11507,7 +11507,7 @@ H4P-K1XGRWSW,Canditral 100 BD x 5 days (from pvt clinic),itraconazole
 H4P-K1XGRWSW,Happi 20 mg 1-0-0 empty stomach,rabeprazole
 H4P-K1ZUD66P,Sach. Upryse-D3 1000 IU once daily,cholecalciferol
 H4P-K26VMU4L,Amlodac 10 od,amlodipine
-H4P-K26VMU4L,Tab. TADECIP 20 mg if pain,rabeprazole
+H4P-K26VMU4L,Tab. TADECIP 20 mg if pain,tadalafil
 H4P-K2FWS1S0,T. Eliquis 5mg bd,apixaban
 H4P-K2FWS1S0,Tab PCM 500 mg PRN,paracetamol
 H4P-K2FWS1S0,T Glevo 750mg,levofloxacin
@@ -11686,7 +11686,7 @@ H4P-KF7QQSR8,T ibuprofen 400 PRN,ibuprofen
 H4P-KFNB48NB,Paxidep 12.5 CR once daily,paroxetine
 H4P-KFZ695I9,tab Telmikind 40 od,telmisartan
 H4P-KFZ695I9,Tab. Stamlo Beta od,amlodipine;atenolol
-H4P-KFZ695I9,T. Fmocdi 40,pantoprazole
+H4P-KFZ695I9,T. Fmocdi 40,famotidine
 H4P-KFZ695I9,T Atorva OD night,atorvastatin
 H4P-KFZ695I9,tab Apixabwn 5 bd,apixaban
 H4P-KFZ695I9,Neo-Mercazole 10 mg od,carbimazole
@@ -12092,7 +12092,7 @@ H4P-L7DM1588,atorvastatin 10 mg 0-0-1,atorvastatin
 H4P-L7DM1588,Pantoprzole 40 1-0-0 empty stomach (cont.),pantoprazole
 H4P-L7DM1588,Shelcal 500 1-0-1 after food,calcium carbonate;cholecalciferol
 H4P-L7DM1588,Tab Dolo SOS for pain x 1 month,paracetamol
-H4P-L7DM1588,Tab. Tianz 2 mg 1-0-1 after food,olanzapine
+H4P-L7DM1588,Tab. Tianz 2 mg 1-0-1 after food,tizanidine
 H4P-L7G4884U,tab Shelcal 500 twice daily,calcium carbonate;cholecalciferol
 H4P-L7G4884U,Knee cap,
 H4P-L7G4884U,tab doxylamine + pyridoxine hs,doxylamine;pyridoxine
@@ -12333,7 +12333,7 @@ H4P-LHA7SYI0,T Corbis 5 1-0-0,bisoprolol
 H4P-LHA7SYI0,T clopitab 75 mg once daily,clopidogrel
 H4P-LHSRNBZG,l-thyroxine 75mcg 1-0-0 empty stomach,levothyroxine
 H4P-LHSRNBZG,tab Tenoric 1-0-0 after bf,atenolol;chlorthalidone
-H4P-LHSRNBZG,T. Alired 10 HS,rosuvastatin
+H4P-LHSRNBZG,T. Alired 10 HS,cetirizine
 H4P-LHSRNBZG,T. atorvastatin 0-0-1 after food,atorvastatin
 H4P-LHSRNBZG,tab pantoprazole 40 1-0-0 empty stomach,pantoprazole
 H4P-LI09QRVH,Tab Pantoprazole 40 mg OD before breakfast,pantoprazole
@@ -12722,7 +12722,7 @@ H4P-M18TNF06,Tab Methycobal 1500,methylcobalamin
 H4P-M18TNF06,Vertin 8 BD,betahistine
 H4P-M18TNF06,T Glyciphage 1000 BD,metformin
 H4P-M18TNF06,Tab Depaltt-A 75 OD night,aspirin;clopidogrel
-H4P-M18TNF06,tab Rimogliiflozin 1-0-0,dapagliflozin
+H4P-M18TNF06,tab Rimogliiflozin 1-0-0,remogliflozin
 H4P-M18TNF06,T Pacimol 650,paracetamol
 H4P-M1NMBL2A,T Spetran DS OD x 3 days,sulfamethoxazole;trimethoprim
 H4P-M1NMBL2A,T. Stalopam 20mg 0-0-1,escitalopram
@@ -12800,7 +12800,7 @@ H4P-M86WZCIC,T. Sumin. 50 SOS,sumatriptan
 H4P-M86WZCIC,Sibelium 5 mg hs,flunarizine
 H4P-M86WZCIC,clonazepam 0-0-1,clonazepam
 H4P-M86WZCIC,cap Prodep 20 mg 0-0-1,fluoxetine
-H4P-M86WZCIC,CROIN SOS for pain,paracetamol
+H4P-M86WZCIC,CROIN SOS for pain,pancreatin
 H4P-M86WZCIC,SHELCAL 500 bd,calcium carbonate;cholecalciferol
 H4P-M86WZCIC,Cap. Pregeb-M 75 HS,methylcobalamin;pregabalin
 H4P-M86WZCIC,Tab Alzolam 0.5 mg hs,alprazolam
@@ -13007,7 +13007,7 @@ H4P-MFLXSKKO,Tab storvas 10 0-0-1,atorvastatin
 H4P-MFLXSKKO,Tab nycorandil 10 1-0-1 after food,nicorandil
 H4P-MFLXSKKO,Hifenac-P if pain,aceclofenac;paracetamol
 H4P-MFLXSKKO,Emeset 8 SOS,ondansetron
-H4P-MFLXSKKO,Colos,mebeverine
+H4P-MFLXSKKO,Colos,tadalafil
 H4P-MFLXSKKO,T RAZO 20 OD before breakfast,rabeprazole
 H4P-MFLXSKKO,Telsartan OD morning,telmisartan
 H4P-MFLXSKKO,T tenoric,atenolol;chlorthalidone
@@ -13165,7 +13165,7 @@ H4P-MKT0ZBLB,syr Duphalac 15 ml,lactulose
 H4P-MKZI7VCD,Dolo 650 mg sos,paracetamol
 H4P-MKZI7VCD,T. Crocin 500,paracetamol
 H4P-MKZXVVMG,T Udiliv 300,ursodeoxycholic acid
-H4P-MKZXVVMG,Cap. Dugas,domperidone;rabeprazole
+H4P-MKZXVVMG,Cap. Dugas,dutasteride
 H4P-MKZXVVMG,lectulose 15 ml 2 tsp TDS,lactulose
 H4P-MKZXVVMG,Tab Alfusin 10mg OD morning,alfuzosin
 H4P-MKZXVVMG,T. Dolo sos,paracetamol
@@ -13272,7 +13272,7 @@ H4P-MOMTI6JJ,calcitriol 0.25 mg,calcitriol
 H4P-MOMTI6JJ,pantoprazole 40 mg OD 30 min before bf,pantoprazole
 H4P-MOMTI6JJ,tab Dynapar 75 SR SOS for pain,diclofenac
 H4P-MOMTI6JJ,T. fluconazole 150 mg 1-0-1 x 5d,fluconazole
-H4P-MOMTI6JJ,T Taadlaafil 10mg if pain,sildenafil
+H4P-MOMTI6JJ,T Taadlaafil 10mg if pain,tadalafil
 H4P-MOMTI6JJ,Forxiga 10 mg 0-0-1,dapagliflozin
 H4P-MOMTI6JJ,Tab. GLUFORMIN 850 1-0-1,metformin
 H4P-MOMTI6JJ,Tab Stamlo Beta od,amlodipine;atenolol
@@ -13385,7 +13385,7 @@ H4P-MUCKU6VW,tab SELOKEN XL 50 1-0-1,metoprolol
 H4P-MUCKU6VW,Tab Zerodol-P if pain AF,aceclofenac;paracetamol
 H4P-MUCKU6VW,T atorvastetin 80 mg at bedtime,atorvastatin
 H4P-MUCKU6VW,Vomistop 10 PRN,domperidone
-H4P-MUCKU6VW,Tab VYLDEGLIPITN 50 mg,losartan
+H4P-MUCKU6VW,Tab VYLDEGLIPITN 50 mg,vildagliptin
 H4P-MUCKU6VW,Tab Sirdalud 4mg 1-0-1,tizanidine
 H4P-MUMNNJ0B,Tab crocin 650mg if pain,paracetamol
 H4P-MUMNNJ0B,tab sevelamer 1-0-0 after bf,sevelamer
@@ -13646,7 +13646,7 @@ H4P-NC74BU0Y,Tab famocid 40 OD,famotidine
 H4P-NC74BU0Y,martifur 100 BD x 7d,nitrofurantoin
 H4P-NC74BU0Y,tab zyrodol-p BID,aceclofenac;paracetamol
 H4P-NCISGV8C,Tab Doxynate,doxylamine;pyridoxine
-H4P-NCISGV8C,RPECE OD morning,glimepiride
+H4P-NCISGV8C,RPECE OD morning,losartan
 H4P-NCISGV8C,tab Alphadopa once daily,methyldopa
 H4P-NCISGV8C,tab Shelcal 500 1-0-1,calcium carbonate;cholecalciferol
 H4P-NCITKRR7,Sach. calcirol 60000 IU weekly,cholecalciferol
@@ -13704,7 +13704,7 @@ H4P-NFICIK19,T Amlores 10mg,amlodipine
 H4P-NFYELXWX,Udiliv 300 OD morning BF,ursodeoxycholic acid
 H4P-NFYELXWX,tab Roliflo 2 1-0-0 after bf (OPD),tolterodine
 H4P-NFYELXWX,Uprise-D3 1000 IU 0-0-1,cholecalciferol
-H4P-NFYELXWX,Aircpt 5 OD night,aspirin;clopidogrel
+H4P-NFYELXWX,Aircpt 5 OD night,donepezil
 H4P-NFYELXWX,Tab qutipin 0-0-1,quetiapine
 H4P-NFYELXWX,Tab. spironolactone 50 1-0-0,spironolactone
 H4P-NFYELXWX,calcium + vit D3 500 1-0-1,calcium carbonate;cholecalciferol
@@ -13747,7 +13747,7 @@ H4P-NGYKPBNG,tab Telma-AM 1-0-0 after bf,amlodipine;telmisartan
 H4P-NGYKPBNG,Tab. Glizid-M twice daily,gliclazide;metformin
 H4P-NGYKPBNG,T. Drotin sos,drotaverine
 H4P-NH7B99X1,Tonact 40 hs,atorvastatin
-H4P-NH7B99X1,Insulin pen needles,insulin isophane;insulin regular
+H4P-NH7B99X1,Insulin pen needles,
 H4P-NH7B99X1,T. saroglitazar 1-0-0 after bf,saroglitazar
 H4P-NH7B99X1,T THYRONORM 100 1-0-0 empty stomach x 1 month,levothyroxine
 H4P-NH7B99X1,T Clopilet 75,clopidogrel
@@ -13813,7 +13813,7 @@ H4P-NJOVOQND,Tab. Istamet 50/1000,metformin;sitagliptin
 H4P-NJOVOQND,Tab. rozavel 20mg at bedtime,rosuvastatin
 H4P-NJOVOQND,jrrdiance 10 1-0-0 after bf,empagliflozin
 H4P-NK1X9LJU,BP charting,
-H4P-NK1X9LJU,Azlolm 0.25 mg,digoxin
+H4P-NK1X9LJU,Azlolm 0.25 mg,alprazolam
 H4P-NK3DX7ZB,Tab. Vomistop 10mg sos,domperidone
 H4P-NK3DX7ZB,Hot water fomentation,
 H4P-NL5D2W1O,T Saridon if pain (OPD),caffeine;paracetamol;propyphenazone
@@ -13834,7 +13834,7 @@ H4P-NLV3O3HI,atorvastat 80mg hs,atorvastatin
 H4P-NLV3O3HI,Cap Lyrica 75mg at bedtime,pregabalin
 H4P-NLV3O3HI,Tab Amaryl-M 2,glimepiride;metformin
 H4P-NLV3O3HI,Tab torsemide 10mg,torsemide
-H4P-NLV3O3HI,Arycpt 10 0-0-1,cetirizine
+H4P-NLV3O3HI,Arycpt 10 0-0-1,donepezil
 H4P-NLV3O3HI,Alffusin 10mg 1-0-0,alfuzosin
 H4P-NLV3O3HI,tab carvedilol 3.125,carvedilol
 H4P-NLV3O3HI,T Spironola once daily,spironolactone
@@ -13919,7 +13919,7 @@ H4P-NTWC9HL8,Sach. CHOLECALCIFEROL once a week x 8 wks,cholecalciferol
 H4P-NUREGIGO,T Ultracet tds,paracetamol;tramadol
 H4P-NUREGIGO,Cap. Myoril 8 bd,thiocolchicoside
 H4P-NUREGIGO,Cap Lyrica 150 mg at bedtime,pregabalin
-H4P-NUREGIGO,Tab Biskopan once daily,bisoprolol
+H4P-NUREGIGO,Tab Biskopan once daily,hyoscine butylbromide
 H4P-NVRZ4P4B,Amaryl 0-0-1 -- continue,glimepiride
 H4P-NVRZ4P4B,T. Rosuvastatin HS,rosuvastatin
 H4P-NVRZ4P4B,tab Obimet 850 mg BD (cont.),metformin
@@ -14142,7 +14142,7 @@ H4P-OBYO3PW8,Inh Tiova 2 puffs BD,tiotropium
 H4P-OBYO3PW8,tab Montair-LC 0-0-1 -- continue,levocetirizine;montelukast
 H4P-OD8PZ0DM,T. sevelamer 1-0-0,sevelamer
 H4P-OD8PZ0DM,Tab. bilasti HS,bilastine
-H4P-OD8PZ0DM,Insulin pen needles,insulin isophane;insulin regular
+H4P-OD8PZ0DM,Insulin pen needles,
 H4P-OD8PZ0DM,T. Eltroxin 100mcg 1-0-0 empty stomach,levothyroxine
 H4P-OD8PZ0DM,Tab. Volix 0.2 OD morning,voglibose
 H4P-OD8PZ0DM,T. glycomet 850mg BID,metformin
@@ -14294,7 +14294,7 @@ H4P-OJCTWG65,T. Losar 50mg OD,losartan
 H4P-OJCTWG65,T. Zanocin-OZ BD x 5 days,ofloxacin;ornidazole
 H4P-OJLP74M0,T Cdocin sos,paracetamol
 H4P-OJLP74M0,T Nexito Plus once daily,clonazepam;escitalopram
-H4P-OJLP74M0,paracetam SOS for pain,paracetamol
+H4P-OJLP74M0,paracetam SOS for pain,piracetam
 H4P-OJO047P3,Tab ZerodolMR SOS,aceclofenac;tizanidine
 H4P-OJO047P3,Rotacap Asthalin 2 puffs SOS,salbutamol
 H4P-OJO047P3,tab Dapagliflozin 10 mg OD,dapagliflozin
@@ -14692,7 +14692,7 @@ H4P-P9G203XH,T Ecosprin 150 mg od before food,aspirin
 H4P-P9G203XH,tab Famocid od,famotidine
 H4P-P9P09STX,FERROUS SULFATE 200 1-0-0 after bf,ferrous sulfate
 H4P-P9P09STX,Inh Faravort 400,budesonide;formoterol
-H4P-P9P09STX,T. monteleukast-LC 0-0-1,montelukast
+H4P-P9P09STX,T. monteleukast-LC 0-0-1,levocetirizine;montelukast
 H4P-P9P09STX,Aceclofenac 100 SOS for pain,aceclofenac
 H4P-PADAPZ5G,T. entecavir 1-0-0 after bf,entecavir
 H4P-PADAPZ5G,tab CARBIMAZOLE 10mg OD morning,carbimazole
@@ -14759,7 +14759,7 @@ H4P-PF5PEEXE,tab Rozavel 5mg at bedtime,rosuvastatin
 H4P-PF5PEEXE,Fmmocid 40 od,famotidine
 H4P-PF5PEEXE,Inh. Seroflo 125,fluticasone;salmeterol
 H4P-PF5PEEXE,Rotacap tiotropium,tiotropium
-H4P-PF5PEEXE,tab bialstne OD night,atorvastatin
+H4P-PF5PEEXE,tab bialstne OD night,bilastine
 H4P-PF5PEEXE,FENOFIB. 145 od,fenofibrate
 H4P-PF5PEEXE,Methycobal 1500 mcg BD,methylcobalamin
 H4P-PFU00R3Z,Etoshine PRN,etoricoxib
@@ -14839,7 +14839,7 @@ H4P-PKIEFWMD,Tab Vymdaa 50 1-0-1,sacubitril;valsartan
 H4P-PKIEFWMD,Tab FORXIGA 5 mg once daily -- continue,dapagliflozin
 H4P-PKIEFWMD,tab Tide 20mg od,torsemide
 H4P-PKIEFWMD,T. Folvyte 5 mg OD,folic acid
-H4P-PKIEFWMD,Cerdyvas 1-0-1 after food,ramipril
+H4P-PKIEFWMD,Cerdyvas 1-0-1 after food,carvedilol
 H4P-PKIEFWMD,Imutrrex 7.5 1 tab weekly,methotrexate
 H4P-PKIEFWMD,tab Envas 2.5mg 0-0-1 -- continue,enalapril
 H4P-PKIEFWMD,Tab. Amlokind 5mg OD morning,amlodipine
@@ -14943,7 +14943,7 @@ H4P-PS27VL83,Tab Pantodac 20 mg 1-0-0 empty stomach,pantoprazole
 H4P-PSGEW8K2,Tab domperidone 10 SOS for pain (from pvt clinic),domperidone
 H4P-PSGEW8K2,ondenstrno 8mg PRN,ondansetron
 H4P-PSGEW8K2,Tab escitalopr 5 1-0-0 after bf,escitalopram
-H4P-PSGEW8K2,T. Telmma-H 40 1-0-0 after bf,hydrochlorothiazide;telmisartan
+H4P-PSGEW8K2,T. Telmma-H 40 1-0-0 after bf,amlodipine;telmisartan
 H4P-PSGEW8K2,T. Metoprolol XL 25 twice daily,metoprolol
 H4P-PSGEW8K2,Stamlo 2.5 mg OD morning,amlodipine
 H4P-PSGEW8K2,C. Duloxetine 20 1-0-0,duloxetine
@@ -15172,7 +15172,7 @@ H4P-QBAH678H,Inh. levolin 2 puffs BD (med OPD),levosalbutamol
 H4P-QBAH678H,MDI Seroflo 125 2 puffs BD,fluticasone;salmeterol
 H4P-QBAH678H,T. shelcal 500 BD AF,calcium carbonate;cholecalciferol
 H4P-QBW7X24L,Shelcal 500 BD,calcium carbonate;cholecalciferol
-H4P-QBW7X24L,T. Akeclo sos,paracetamol
+H4P-QBW7X24L,T. Akeclo sos,aceclofenac
 H4P-QBW7X24L,tab levetiraketam 500mg 1-0-1,levetiracetam
 H4P-QBW7X24L,T. Ecosprin 75mg once daily (from pvt clinic),aspirin
 H4P-QBW7X24L,tab Encorate 200mg BID before food,sodium valproate
@@ -15570,7 +15570,7 @@ H4P-QXCGI7DC,Pantocid OD 30 min before bf (old Rx),pantoprazole
 H4P-QXCGI7DC,T. Aldactone 25 mg 1-0-0,spironolactone
 H4P-QXCGI7DC,T hcqs 200 bd,hydroxychloroquine
 H4P-QXCGI7DC,Tab. Folvite 5 mg od,folic acid
-H4P-QXCGI7DC,Tab. Talc 20mg 1-0-0 after bf,escitalopram
+H4P-QXCGI7DC,Tab. Talc 20mg 1-0-0 after bf,telmisartan
 H4P-QXCGI7DC,tab SHELCAL 500 twice daily,calcium carbonate;cholecalciferol
 H4P-QXCGI7DC,Pan 20 1-0-0 empty stomach,pantoprazole
 H4P-QXCGI7DC,T. carvedilol 3.125 BID,carvedilol
@@ -15654,7 +15654,7 @@ H4P-R08TXX2S,Inh. Duolein 2 puffs BD,ipratropium;levosalbutamol
 H4P-R08TXX2S,C. ClopitabA75 at bedtime,aspirin;clopidogrel
 H4P-R08TXX2S,Tab LASIX 40,furosemide
 H4P-R08TXX2S,MDI Tiova 2 puffs SOS,tiotropium
-H4P-R08TXX2S,tab Monotr 30 SR,isosorbide mononitrate
+H4P-R08TXX2S,tab Monotr 30 SR,montelukast
 H4P-R08TXX2S,Tab Rosuvastat 10 mg hs,rosuvastatin
 H4P-R08TXX2S,Sodamint OD morning,sodium bicarbonate
 H4P-R08TXX2S,cholecalciferol weekly,cholecalciferol
@@ -15741,7 +15741,7 @@ H4P-R5YS0SDV,Tab Istamet 50/1000 0-0-1,metformin;sitagliptin
 H4P-R5YS0SDV,Revelol 25 bd,metoprolol
 H4P-R5YS0SDV,Tab GLICLAZIDE bd,gliclazide
 H4P-R5YS0SDV,Seroflo 250 2 puffs SOS x 15 days,fluticasone;salmeterol
-H4P-R5YS0SDV,T vrepamyl 40 BD,furosemide
+H4P-R5YS0SDV,T vrepamyl 40 BD,verapamil
 H4P-R5YS0SDV,C. Ocid 20 OD before breakfast,omeprazole
 H4P-R5YS0SDV,Tab. Amlong 5mg od,amlodipine
 H4P-R6CI1EXW,Sirdalud 4 twice daily,tizanidine
@@ -15778,7 +15778,7 @@ H4P-R83322QF,Tab. Okacet 10mg sos,cetirizine
 H4P-R8G0BYXN,T Tenork,atenolol;chlorthalidone
 H4P-R8G0BYXN,Orofer XT 1-0-1,ferrous ascorbate;folic acid
 H4P-R8G0BYXN,Tab FOLVITE 5 once daily,folic acid
-H4P-R8G0BYXN,Tab Labtealol 100mg,aceclofenac
+H4P-R8G0BYXN,Tab Labtealol 100mg,labetalol
 H4P-R8G0BYXN,T. Shelcal 500 BD,calcium carbonate;cholecalciferol
 H4P-R8ITFS0I,leflunomide OD morning,leflunomide
 H4P-R8ITFS0I,HCQS twice daily,hydroxychloroquine
@@ -15856,7 +15856,7 @@ H4P-RBCLVN42,Tab ACECLOFENAC 100mg PRN,aceclofenac
 H4P-RBCLVN42,Rotacap Duolin 1 puff OD,ipratropium;levosalbutamol
 H4P-RBCLVN42,cap ocid 20mg 1-0-0 BBF,omeprazole
 H4P-RBCLVN42,T. ARIP MT 1-0-0 after bf,aripiprazole
-H4P-RBF7ZY15,Insulin pen needles,insulin isophane;insulin regular
+H4P-RBF7ZY15,Insulin pen needles,
 H4P-RBF7ZY15,Tab Admenta 5mg 1-0-0 (old Rx),memantine
 H4P-RBF7ZY15,T Cardivas 6.25mg BD,carvedilol
 H4P-RBF7ZY15,Zerodol-P tds,aceclofenac;paracetamol
@@ -16093,7 +16093,7 @@ H4P-RQS65SCV,dpaglflozn 0-0-1,dapagliflozin
 H4P-RQS65SCV,Tab. Gluformin 1000 mg 1-0-1 after food,metformin
 H4P-RQS65SCV,Cervical collar,
 H4P-RQTY9POJ,Tab. Shelcal500 bd,calcium carbonate;cholecalciferol
-H4P-RQTY9POJ,Tab. Nexto 10mg,clonazepam;escitalopram
+H4P-RQTY9POJ,Tab. Nexto 10mg,escitalopram
 H4P-RQTY9POJ,T trazodone hs,trazodone
 H4P-RQTY9POJ,Tab. Alzolam 0.25 HS,alprazolam
 H4P-RQTY9POJ,T Rozavel 10 mg HS,rosuvastatin
@@ -16117,7 +16117,7 @@ H4P-RRVUU9VV,T. thyroxine sodium 25 1-0-0 empty stomach,levothyroxine
 H4P-RRVUU9VV,Tab FOLVITE 5 od,folic acid
 H4P-RRVUU9VV,Tenoric 0-0-1,atenolol;chlorthalidone
 H4P-RRVUU9VV,Tab Glycomet 1g twice daily,metformin
-H4P-RRVUU9VV,Tezlok 20 OD morning (from pvt clinic),losartan
+H4P-RRVUU9VV,Tezlok 20 OD morning (from pvt clinic),telmisartan
 H4P-RRVUU9VV,cetirizine 10 mg hs,cetirizine
 H4P-RRVUU9VV,Sodamint 500mg OD morning,sodium bicarbonate
 H4P-RS1IM0K1,Cap R-Cinex 0-0-1,isoniazid;rifampicin
@@ -16158,7 +16158,7 @@ H4P-RV8PGV9V,Cap. PREGEB-M 75 hs,methylcobalamin;pregabalin
 H4P-RV8PGV9V,T. Nucoxia 90mg if pain,etoricoxib
 H4P-RV8PGV9V,Tab PANTODAC 20 mg 1-0-0 BBF,pantoprazole
 H4P-RV8PGV9V,tab Clavam 625 BD x 7d,amoxicillin;clavulanic acid
-H4P-RVCQ5OSU,Cefgum 500mg TDS x 7 days,levofloxacin
+H4P-RVCQ5OSU,Cefgum 500mg TDS x 7 days,cefuroxime
 H4P-RVTDTM2U,Methycabal 1500 BID,methylcobalamin
 H4P-RVTDTM2U,ISORDIL 5mg,isosorbide dinitrate
 H4P-RVTDTM2U,Losar 50mg OD,losartan
@@ -16299,7 +16299,7 @@ H4P-S2QDOFEI,Tab Tonact 80,atorvastatin
 H4P-S2QDOFEI,T Xarelto 20 mg 1-0-0 after bf,rivaroxaban
 H4P-S2QDOFEI,tab Aspir. 75 mg od,aspirin
 H4P-S2QDOFEI,Tab ANGISED 0.5mg PRN,nitroglycerin
-H4P-S2QDOFEI,tab dmperidon if pain,caffeine;paracetamol;propyphenazone
+H4P-S2QDOFEI,tab dmperidon if pain,domperidone
 H4P-S2QDOFEI,tab Methycobal 500mcg BID,methylcobalamin
 H4P-S2QDOFEI,T Shelcal 500 twice daily,calcium carbonate;cholecalciferol
 H4P-S2QDOFEI,Tab. metformin 1000 1-0-1 before food,metformin
@@ -16485,9 +16485,9 @@ H4P-SEK4VC6P,Ascoril LS 2 tsp TDS (ortho),ambroxol;guaifenesin;levosalbutamol
 H4P-SEK4VC6P,Tab. Gelusil MPS PRN,aluminium hydroxide;magnesium aluminium silicate;magnesium hydroxide;simethicone
 H4P-SEOFNOQM,T calcium acetate 0-0-1,calcium acetate
 H4P-SEOFNOQM,T. Folvite 5 OD,folic acid
-H4P-SEOFNOQM,Tab. AZARNA OD morning,glimepiride
+H4P-SEOFNOQM,Tab. AZARNA OD morning,azathioprine
 H4P-SEOFNOQM,T HCQS 400 BID,hydroxychloroquine
-H4P-SEOFNOQM,Tab ZLYORIC 100 OD,atenolol;chlorthalidone
+H4P-SEOFNOQM,Tab ZLYORIC 100 OD,allopurinol
 H4P-SEOFNOQM,Tab febuxostat 40 OD morning,febuxostat
 H4P-SEOFNOQM,tab SADIUM BICARBONATE 500 1-0-0 after bf,sodium bicarbonate
 H4P-SEOFNOQM,Rapilif 8 mg bd,silodosin
@@ -17508,7 +17508,7 @@ H4P-UDWYIR2A,Tab pantoprazole 20 1-0-0 empty stomach,pantoprazole
 H4P-UDWYIR2A,Tab mecobalamin 1500 mcg 1-0-1,methylcobalamin
 H4P-UDWYIR2A,T Lsakar 50 OD morning,losartan
 H4P-UDWYIR2A,tab Qutipin 25 at bedtime after food,quetiapine
-H4P-UDWYIR2A,Tab. Encrete 500mg BID,metformin
+H4P-UDWYIR2A,Tab. Encrete 500mg BID,sodium valproate
 H4P-UE2Q7T57,Hot water fomentation,
 H4P-UE2Q7T57,T Okacet 10 mg if pain,cetirizine
 H4P-UE3GFF4W,Tab ganaton 50mg BID,itopride
@@ -17784,7 +17784,7 @@ H4P-UYULRS1D,tab Pyridostigmine OD,pyridostigmine
 H4P-UYULRS1D,Tab methylkobalamin 1500 BID,methylcobalamin
 H4P-UYULRS1D,Azithral BD x 7d,azithromycin
 H4P-UZ35Z1DA,Levocetirizine 5mg OD night,levocetirizine
-H4P-UZ35Z1DA,Tab monteleukast-LC HS after food,montelukast
+H4P-UZ35Z1DA,Tab monteleukast-LC HS after food,levocetirizine;montelukast
 H4P-UZ35Z1DA,FOLVITE 5 once daily,folic acid
 H4P-UZ35Z1DA,Tab. Stalopam 5mg OD BF,escitalopram
 H4P-UZ35Z1DA,amitriptyline 25 hs,amitriptyline
@@ -17909,7 +17909,7 @@ H4P-V5MO8WW1,Cap tamsulosin + dutasteride hs,dutasteride;tamsulosin
 H4P-V5MO8WW1,Inh. Foracoort 200 2 puffs BD,budesonide;formoterol
 H4P-V5MO8WW1,Tab Rosuvast 20mg OD night,rosuvastatin
 H4P-V5MO8WW1,tab dapagliflozin 10 once daily,dapagliflozin
-H4P-V5MO8WW1,tab Tela-AM 1-0-0,amlodipine;telmisartan
+H4P-V5MO8WW1,tab Tela-AM 1-0-0,telmisartan
 H4P-V5MO8WW1,Glufrmin 500 SR twice daily,metformin
 H4P-V5MO8WW1,T. Dolo 650,paracetamol
 H4P-V5MO8WW1,Tab. Nurokind 1500mcg before food,methylcobalamin
@@ -18184,7 +18184,7 @@ H4P-VKK11IUQ,T. Pan OD before breakfast,pantoprazole
 H4P-VKK11IUQ,Sachet CALCIRL 60000 IU once a week x 8 wks,cholecalciferol
 H4P-VKTES0BR,T. Lonazep 0.5mg 0-0-1,clonazepam
 H4P-VKTES0BR,ECG done,
-H4P-VKTES0BR,jalar-m 50/500 BID,glimepiride;metformin
+H4P-VKTES0BR,jalar-m 50/500 BID,metformin;vildagliptin
 H4P-VKTES0BR,Tab. Fexofenadine 180 at bedtime,fexofenadine
 H4P-VKTES0BR,Tab Alerid 10,cetirizine
 H4P-VKVUQSKZ,Tab rosuvas HS -- continue,rosuvastatin
@@ -18348,7 +18348,7 @@ H4P-VUSY90H1,Cap PREGALYN 150mg HS,pregabalin
 H4P-VUSY90H1,tab Vertun 16mg 1-0-1 after food,betahistine
 H4P-VV1YF3JN,Tab. Pan 20 1-0-0 BBF,pantoprazole
 H4P-VV29L8GL,T. Lsar-H 1-0-0,hydrochlorothiazide;losartan
-H4P-VV29L8GL,T. Celacer 10mg 0-0-1,cetirizine
+H4P-VV29L8GL,T. Celacer 10mg 0-0-1,cilnidipine
 H4P-VV29L8GL,T monotrate,isosorbide mononitrate
 H4P-VV29L8GL,Tab Asperin 150,aspirin
 H4P-VV29L8GL,tab STORVAS 40 mg hs,atorvastatin
@@ -18541,7 +18541,7 @@ H4P-W8D6X3T7,Tab. Obimet 1g 1-0-1 after food,metformin
 H4P-W8D6X3T7,Pantop 40mg OD 30 min before bf,pantoprazole
 H4P-W8D6X3T7,Tab. Glimy 1 OD,glimepiride
 H4P-W8D6X3T7,T. Ramipril 2.5 1-0-0,ramipril
-H4P-W8D6X3T7,tab Solofenafin OD morning,prednisolone
+H4P-W8D6X3T7,tab Solofenafin OD morning,solifenacin
 H4P-W8GDBXHZ,T. Angised 0.5 mg,nitroglycerin
 H4P-W8GDBXHZ,T. Atocor 80mg hs,atorvastatin
 H4P-W8GDBXHZ,Clpiteb-A 75 at bedtime,aspirin;clopidogrel
@@ -18665,7 +18665,7 @@ H4P-WE66Q7MW,T. Clonotril OD night,clonazepam
 H4P-WE66Q7MW,Cap Dutasteride 0.5 od,dutasteride
 H4P-WE66Q7MW,Tab. Ambroxol 0-0-1,ambroxol
 H4P-WE66Q7MW,T Pan 40 mg OD 30 min before bf,pantoprazole
-H4P-WE66Q7MW,Cap. daxyycclne 100mg BD x 5 days before food,nitrofurantoin
+H4P-WE66Q7MW,Cap. daxyycclne 100mg BD x 5 days before food,doxycycline
 H4P-WEQQWHKA,Tiova BD,tiotropium
 H4P-WEQQWHKA,T Pcitane OD morning,trihexyphenidyl
 H4P-WEQQWHKA,T. Arip MT 1-0-0 after bf (old Rx),aripiprazole
@@ -18726,7 +18726,7 @@ H4P-WJ9KYAAT,tab Istamet 50/500 twice daily,metformin;sitagliptin
 H4P-WJ9KYAAT,tab Telsartan 40mg 1-0-0 after bf,telmisartan
 H4P-WJ9KYAAT,Tab. Dolo 650 if pain,paracetamol
 H4P-WJ9KYAAT,Tab methycobal 500 bd,methylcobalamin
-H4P-WJ9KYAAT,Mritaz HS,rosuvastatin
+H4P-WJ9KYAAT,Mritaz HS,mirtazapine
 H4P-WJ9KYAAT,tab Detor Plus 10,spironolactone;torsemide
 H4P-WJ9KYAAT,Tab. Shelcal 500 BD,calcium carbonate;cholecalciferol
 H4P-WJ9KYAAT,tab ROSUVAS 5 HS,rosuvastatin
@@ -18835,7 +18835,7 @@ H4P-WNLPBPIM,Inj. Huminsulin 30/70 18 U at night,insulin isophane;insulin regula
 H4P-WNLPBPIM,T Nurokind BD,methylcobalamin
 H4P-WNLPBPIM,Tab. CROCIN 500 if pain,paracetamol
 H4P-WNLPBPIM,Rotacap Siroflo 125 2 puffs SOS,fluticasone;salmeterol
-H4P-WNLPBPIM,nbivalal 5mg once daily,bisoprolol
+H4P-WNLPBPIM,nbivalal 5mg once daily,nebivolol
 H4P-WNLPBPIM,tab Telma 20mg 1-0-0 after bf,telmisartan
 H4P-WNLPBPIM,T tadacip 10 if pain,tadalafil
 H4P-WNLPBPIM,aspirin + atorvastatin HS,aspirin;atorvastatin
@@ -19250,7 +19250,7 @@ H4P-XBZFLYPA,Inh Tiova 2 puffs SOS,tiotropium
 H4P-XBZFLYPA,Rotacap FORACORT 200,budesonide;formoterol
 H4P-XCSTI76W,Rozavle 10 mg at bedtime,rosuvastatin
 H4P-XCSTI76W,Tab. Admenta 10mg 1-0-0,memantine
-H4P-XCSTI76W,Tab. Tezlco 80mg 1-0-0 (from pvt clinic),atorvastatin
+H4P-XCSTI76W,Tab. Tezlco 80mg 1-0-0 (from pvt clinic),telmisartan
 H4P-XCSTI76W,tab Tide 20mg 0-0-1,torsemide
 H4P-XCSTI76W,cap Veltam 0.4 twice daily,tamsulosin
 H4P-XCSTI76W,Tab. Spironolactone 25,spironolactone
@@ -19482,7 +19482,7 @@ H4P-XSDITEF0,tab SHELCAL 500,calcium carbonate;cholecalciferol
 H4P-XSVX1A4E,Calcirol 60000 IU 60K weekly (ortho),cholecalciferol
 H4P-XU043TFB,T Cwntron OD morning,ormeloxifene
 H4P-XU043TFB,Ceftum 500mg OD x 3 days,cefuroxime
-H4P-XU043TFB,monteleukast-LC at bedtime,montelukast
+H4P-XU043TFB,monteleukast-LC at bedtime,levocetirizine;montelukast
 H4P-XU043TFB,Stalopma od,escitalopram
 H4P-XU176ZZN,T. Vertin 16 BID (cont.),betahistine
 H4P-XU176ZZN,tab Zifi 200 BD x 5 days,cefixime
@@ -20053,7 +20053,7 @@ H4P-YNOG4G8C,T. metformin 1g BID,metformin
 H4P-YNOG4G8C,Pantpo 1-0-0 empty stomach,pantoprazole
 H4P-YNOG4G8C,T Deplatt-A75 OD night,aspirin;clopidogrel
 H4P-YNOG4G8C,Tab Pan 20 mg OD before breakfast,pantoprazole
-H4P-YNOG4G8C,Tab. monteleukast-LC 0-0-1,montelukast
+H4P-YNOG4G8C,Tab. monteleukast-LC 0-0-1,levocetirizine;montelukast
 H4P-YNOG4G8C,Tab levocet 5mg hs,levocetirizine
 H4P-YNX3ZF8M,bilastine HS,bilastine
 H4P-YNX3ZF8M,T. Drotin M PRN (old Rx),drotaverine;mefenamic acid
@@ -20204,7 +20204,7 @@ H4P-YY19RV39,T. paracetamol 650 mg TID,paracetamol
 H4P-YY19RV39,RAZO-D,domperidone;rabeprazole
 H4P-YY19RV39,Rozat 5 mg at bedtime,rosuvastatin
 H4P-YY19RV39,Tab. Ganton 50mg twice daily,itopride
-H4P-YY7QRPQY,T darefenacin,solifenacin
+H4P-YY7QRPQY,T darefenacin,darifenacin
 H4P-YY7QRPQY,inj Huminsulin 30/70 18 U at night,insulin isophane;insulin regular
 H4P-YY7QRPQY,T. Levera 250 bd,levetiracetam
 H4P-YY7QRPQY,Tab Frisium od,clobazam
@@ -20510,7 +20510,7 @@ H4P-ZDSWJO5A,T Solifenacin once daily,solifenacin
 H4P-ZDSWJO5A,dabigatren 110 twice daily,dabigatran
 H4P-ZDSWJO5A,Cap. Ecosprin-AV 75/10 hs,aspirin;atorvastatin
 H4P-ZDSWJO5A,T Prolomet XL 25 bd,metoprolol
-H4P-ZDSWJO5A,T Celnudpine 10 0-0-1,cetirizine
+H4P-ZDSWJO5A,T Celnudpine 10 0-0-1,cilnidipine
 H4P-ZDWDH8VS,Tab. GLYCIPHAGE bd,metformin
 H4P-ZDWDH8VS,tab lossartan 25 mg od,losartan
 H4P-ZDWDH8VS,ROSUVAS 10 hs,rosuvastatin
@@ -20719,7 +20719,7 @@ H4P-ZOP36172,syr Potkoor 15 ml x 1 month (STOPPED),potassium chloride
 H4P-ZOP36172,Tab Combiflam SOS for pain,ibuprofen;paracetamol
 H4P-ZOP36172,Tab trihexyphenidyl OD morning,trihexyphenidyl
 H4P-ZOP36172,T. Dysprin OD morning,aspirin
-H4P-ZOP36172,Tab. Sydola Plus 1-0-1,clonazepam;escitalopram
+H4P-ZOP36172,Tab. Sydola Plus 1-0-1,carbidopa;levodopa
 H4P-ZORVPM0Z,Tab Ecosprin 150 0-0-1,aspirin
 H4P-ZORVPM0Z,Tide 20 mg once daily,torsemide
 H4P-ZORVPM0Z,amlodipine 10 mg OD,amlodipine
@@ -20757,7 +20757,7 @@ H4P-ZSGYKTHI,Tab ATARAX 10 OD night,hydroxyzine
 H4P-ZSGYKTHI,T. cilacar 10 mg od,cilnidipine
 H4P-ZSGYKTHI,Tab. Storvas 80mg OD night,atorvastatin
 H4P-ZSGYKTHI,T. nimesulide 100 mg SOS,nimesulide
-H4P-ZSGYKTHI,Tab monteleukast-LC 0-0-1,montelukast
+H4P-ZSGYKTHI,Tab monteleukast-LC 0-0-1,levocetirizine;montelukast
 H4P-ZSGYKTHI,T Pacimol 650 mg sos,paracetamol
 H4P-ZTM50NCW,tab Levocet at bedtime,levocetirizine
 H4P-ZTM50NCW,T Rozat 5 mg HS,rosuvastatin
@@ -20822,7 +20822,7 @@ H4P-ZY1LUK9W,carbimazole 5 1-0-0,carbimazole
 H4P-ZY1LUK9W,tab shelcal 500 1-0-1,calcium carbonate;cholecalciferol
 H4P-ZY1LUK9W,Acitrom 0-0-1,acenocoumarol
 H4P-ZY1LUK9W,Xarelto 15 od,rivaroxaban
-H4P-ZY1LUK9W,T Mezetol 200mg 1-0-1 after food,metoprolol
+H4P-ZY1LUK9W,T Mezetol 200mg 1-0-1 after food,carbamazepine
 H4P-ZY1LUK9W,Tab Sodamint 500mg od,sodium bicarbonate
 H4P-ZY1LUK9W,Tab calcium acetate 0-0-1 BF,calcium acetate
 H4P-ZY1LUK9W,T. Sumo sos,nimesulide;paracetamol

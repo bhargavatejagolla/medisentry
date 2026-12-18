@@ -1,0 +1,2051 @@
+{
+  "seeds": [
+    42,
+    7,
+    2026,
+    99,
+    123
+  ],
+  "per_seed": [
+    {
+      "seed": 42,
+      "resolution_errors": 13,
+      "false_negatives": 123,
+      "false_positives": 20,
+      "near_miss_total": 13,
+      "near_miss_missed": 0
+    },
+    {
+      "seed": 7,
+      "resolution_errors": 11,
+      "false_negatives": 138,
+      "false_positives": 12,
+      "near_miss_total": 20,
+      "near_miss_missed": 0
+    },
+    {
+      "seed": 2026,
+      "resolution_errors": 8,
+      "false_negatives": 142,
+      "false_positives": 27,
+      "near_miss_total": 14,
+      "near_miss_missed": 1
+    },
+    {
+      "seed": 99,
+      "resolution_errors": 14,
+      "false_negatives": 119,
+      "false_positives": 17,
+      "near_miss_total": 18,
+      "near_miss_missed": 1
+    },
+    {
+      "seed": 123,
+      "resolution_errors": 9,
+      "false_negatives": 147,
+      "false_positives": 29,
+      "near_miss_total": 19,
+      "near_miss_missed": 0
+    }
+  ],
+  "fn_by_type": {
+    "duplicate_therapy": 259,
+    "interaction": 301,
+    "renal_dose": 69,
+    "contraindication": 40
+  },
+  "fn_by_cause": {
+    "minor_intentionally_suppressed": 534,
+    "renal_rule_or_egfr_gap": 63,
+    "medication_resolution_failure": 32,
+    "condition_or_allergy_extraction_or_rule_gap": 40
+  },
+  "fp_by_type": {
+    "interaction": 74,
+    "duplicate_therapy": 12,
+    "renal_dose": 11,
+    "contraindication": 8
+  },
+  "fp_by_cause": {
+    "resolution_or_rule_mismatch": 85,
+    "duplicate_rule_or_stopped_or_res_error": 12,
+    "false_condition_or_allergy_match": 8
+  },
+  "severity_mismatches": {},
+  "resolution_total_by_method": {
+    "exact": 5508,
+    "ml_hybrid": 897,
+    "exact_combo": 1723,
+    "fuzzy": 635,
+    "generic_combo": 129,
+    "prefix_truncated": 32,
+    "non_drug": 100,
+    "ml_non_drug": 63,
+    "skeleton": 4
+  },
+  "resolution_errors_by_method": {
+    "fuzzy": 17,
+    "ml_hybrid": 38
+  },
+  "near_miss_misses": [
+    {
+      "seed": 2026,
+      "patient_id": "H4P-SE1TB894",
+      "issue_type": "interaction",
+      "gold_severity": "major",
+      "near_miss": true,
+      "drugs_involved": [
+        "aspirin",
+        "naproxen"
+      ],
+      "cause": "medication_resolution_failure",
+      "missing_drugs": [
+        "naproxen"
+      ],
+      "diagnoses": "high cholesterol; migraine; osteoarthritis; AWMI 2022; allergic rhinitis; tophaceous gout; k/c/o HTN",
+      "allergies": "NKDA",
+      "pregnant": "NA",
+      "egfr": "40",
+      "med_list": "colchicine 0.5 mg 0-0-1 ; T Montair-LC HS ; tab olmezest ; Tab Topamac 25 OD morning ; Tab febuoxtsat 80 mg once daily ; T. fenofibrate 145mg 0-0-1 ; MYORIL BD ; Tab. Atorva 20 OD night ; T. Shlcal 500 BD ; Tab. Disprin OD ; T. zerodol - p tds ; T. Angised 0.5 ; tab niroxen 500 sos",
+      "extracted_conditions": [
+        "allergic_rhinitis",
+        "dyslipidaemia",
+        "gout",
+        "hypertension",
+        "migraine",
+        "osteoarthritis"
+      ]
+    },
+    {
+      "seed": 99,
+      "patient_id": "H4P-ZQBEPRPM",
+      "issue_type": "renal_dose",
+      "gold_severity": "major",
+      "near_miss": true,
+      "drugs_involved": [
+        "eplerenone"
+      ],
+      "cause": "medication_resolution_failure",
+      "missing_drugs": [
+        "eplerenone"
+      ],
+      "diagnoses": "CAD - s/p stent; bleeding DU (2022); renal failude (chronic); cardiac failure; DM type II; BP; hyperlipiremia; tbyroid (hypo)",
+      "allergies": "",
+      "pregnant": "N",
+      "egfr": "28",
+      "med_list": "tab sevelamer od\nomez-d 1-0-0 empty stomach\nTab. Fbuxoostt 40mg once daily x 1 month\ntab Jalra-M 50/500 1-0-1 after food\nT. Eptos 25 mg 0-0-1\nT. Telma - H 40 OD\nTide 1-0-0 after bf\nT Thyronorm 100 1-0-0 empty stomach\nRozavel 5mg 0-0-1\nTab Vymada 100 1-0-1\nTab. Cinod 10 mg od\nCap. Rocaltrol 0.25mg OD\ntab forxga 10 mg OD morning\nmethycobal 1500mcg BD\nShelcal 500 1-0-1 after food\nDeplatt - A75\nMetoprolol XL 25 twice daily\nT. Sodamint 500 mg 1-0-0",
+      "extracted_conditions": [
+        "cad",
+        "hypertension",
+        "type2_diabetes"
+      ]
+    }
+  ],
+  "serious_fn_examples": [
+    {
+      "seed": 42,
+      "patient_id": "H4P-48T450YM",
+      "issue_type": "duplicate_therapy",
+      "gold_severity": "major",
+      "near_miss": false,
+      "drugs_involved": [
+        "acenocoumarol",
+        "dabigatran"
+      ],
+      "cause": "medication_resolution_failure",
+      "missing_drugs": [
+        "dabigatran"
+      ],
+      "diagnoses": "hypothyroidism; known hypertensive on Rx; post MI; neck pain; cough & cold; paroxysaml AF; Diabetes",
+      "allergies": "NKDA",
+      "pregnant": "N",
+      "egfr": "70",
+      "med_list": "T. GLYCLAZIDE 1-0-1; Tab. Vverzn 50mg SOS; T thyrox 100 mcg OD 30 min before bf; T. Tazloc 40mg 1-0-0 after bf; Tab. Amlodac 5 OD morning; T Glufo 500mg bd; C. Pracaa 150 1-0-1 after food; T Shelcal 500 BD; Sumo sos AF; Storvas 20mg HS; T. Cardivas 12.5 mg twice daily; Tab. CLOPILET-A 75 hs; acenocoumarol 1; T Zyrtec 0-0-1",
+      "extracted_conditions": [
+        "atrial_fibrillation",
+        "cad",
+        "cough_cold",
+        "hypothyroidism",
+        "type2_diabetes"
+      ]
+    },
+    {
+      "seed": 42,
+      "patient_id": "H4P-48T450YM",
+      "issue_type": "interaction",
+      "gold_severity": "major",
+      "near_miss": false,
+      "drugs_involved": [
+        "aspirin",
+        "dabigatran"
+      ],
+      "cause": "medication_resolution_failure",
+      "missing_drugs": [
+        "dabigatran"
+      ],
+      "diagnoses": "hypothyroidism; known hypertensive on Rx; post MI; neck pain; cough & cold; paroxysaml AF; Diabetes",
+      "allergies": "NKDA",
+      "pregnant": "N",
+      "egfr": "70",
+      "med_list": "T. GLYCLAZIDE 1-0-1; Tab. Vverzn 50mg SOS; T thyrox 100 mcg OD 30 min before bf; T. Tazloc 40mg 1-0-0 after bf; Tab. Amlodac 5 OD morning; T Glufo 500mg bd; C. Pracaa 150 1-0-1 after food; T Shelcal 500 BD; Sumo sos AF; Storvas 20mg HS; T. Cardivas 12.5 mg twice daily; Tab. CLOPILET-A 75 hs; acenocoumarol 1; T Zyrtec 0-0-1",
+      "extracted_conditions": [
+        "atrial_fibrillation",
+        "cad",
+        "cough_cold",
+        "hypothyroidism",
+        "type2_diabetes"
+      ]
+    },
+    {
+      "seed": 42,
+      "patient_id": "H4P-48T450YM",
+      "issue_type": "interaction",
+      "gold_severity": "major",
+      "near_miss": false,
+      "drugs_involved": [
+        "clopidogrel",
+        "dabigatran"
+      ],
+      "cause": "medication_resolution_failure",
+      "missing_drugs": [
+        "dabigatran"
+      ],
+      "diagnoses": "hypothyroidism; known hypertensive on Rx; post MI; neck pain; cough & cold; paroxysaml AF; Diabetes",
+      "allergies": "NKDA",
+      "pregnant": "N",
+      "egfr": "70",
+      "med_list": "T. GLYCLAZIDE 1-0-1; Tab. Vverzn 50mg SOS; T thyrox 100 mcg OD 30 min before bf; T. Tazloc 40mg 1-0-0 after bf; Tab. Amlodac 5 OD morning; T Glufo 500mg bd; C. Pracaa 150 1-0-1 after food; T Shelcal 500 BD; Sumo sos AF; Storvas 20mg HS; T. Cardivas 12.5 mg twice daily; Tab. CLOPILET-A 75 hs; acenocoumarol 1; T Zyrtec 0-0-1",
+      "extracted_conditions": [
+        "atrial_fibrillation",
+        "cad",
+        "cough_cold",
+        "hypothyroidism",
+        "type2_diabetes"
+      ]
+    },
+    {
+      "seed": 42,
+      "patient_id": "H4P-48T450YM",
+      "issue_type": "interaction",
+      "gold_severity": "major",
+      "near_miss": false,
+      "drugs_involved": [
+        "dabigatran",
+        "diclofenac"
+      ],
+      "cause": "medication_resolution_failure",
+      "missing_drugs": [
+        "dabigatran"
+      ],
+      "diagnoses": "hypothyroidism; known hypertensive on Rx; post MI; neck pain; cough & cold; paroxysaml AF; Diabetes",
+      "allergies": "NKDA",
+      "pregnant": "N",
+      "egfr": "70",
+      "med_list": "T. GLYCLAZIDE 1-0-1; Tab. Vverzn 50mg SOS; T thyrox 100 mcg OD 30 min before bf; T. Tazloc 40mg 1-0-0 after bf; Tab. Amlodac 5 OD morning; T Glufo 500mg bd; C. Pracaa 150 1-0-1 after food; T Shelcal 500 BD; Sumo sos AF; Storvas 20mg HS; T. Cardivas 12.5 mg twice daily; Tab. CLOPILET-A 75 hs; acenocoumarol 1; T Zyrtec 0-0-1",
+      "extracted_conditions": [
+        "atrial_fibrillation",
+        "cad",
+        "cough_cold",
+        "hypothyroidism",
+        "type2_diabetes"
+      ]
+    },
+    {
+      "seed": 42,
+      "patient_id": "H4P-48T450YM",
+      "issue_type": "interaction",
+      "gold_severity": "major",
+      "near_miss": false,
+      "drugs_involved": [
+        "dabigatran",
+        "nimesulide"
+      ],
+      "cause": "medication_resolution_failure",
+      "missing_drugs": [
+        "dabigatran"
+      ],
+      "diagnoses": "hypothyroidism; known hypertensive on Rx; post MI; neck pain; cough & cold; paroxysaml AF; Diabetes",
+      "allergies": "NKDA",
+      "pregnant": "N",
+      "egfr": "70",
+      "med_list": "T. GLYCLAZIDE 1-0-1; Tab. Vverzn 50mg SOS; T thyrox 100 mcg OD 30 min before bf; T. Tazloc 40mg 1-0-0 after bf; Tab. Amlodac 5 OD morning; T Glufo 500mg bd; C. Pracaa 150 1-0-1 after food; T Shelcal 500 BD; Sumo sos AF; Storvas 20mg HS; T. Cardivas 12.5 mg twice daily; Tab. CLOPILET-A 75 hs; acenocoumarol 1; T Zyrtec 0-0-1",
+      "extracted_conditions": [
+        "atrial_fibrillation",
+        "cad",
+        "cough_cold",
+        "hypothyroidism",
+        "type2_diabetes"
+      ]
+    },
+    {
+      "seed": 42,
+      "patient_id": "H4P-EPTZECNR",
+      "issue_type": "interaction",
+      "gold_severity": "major",
+      "near_miss": false,
+      "drugs_involved": [
+        "sertraline",
+        "tramadol"
+      ],
+      "cause": "medication_resolution_failure",
+      "missing_drugs": [
+        "tramadol"
+      ],
+      "diagnoses": "Dyslipidemia;allergic rhinitis;depressive disoder;hypertensive;neck pain",
+      "allergies": "allergic to Augmentin",
+      "pregnant": "N",
+      "egfr": "46",
+      "med_list": "Tab Daxid 100mg 1-0-0;Tab. Contamel SOS for pain;T. Cardace 5 1-0-0 AF;tab pantoprazole 40 mg OD before breakfast;Tab. bilastine hs;Tab. Rosuvas 20 OD night",
+      "extracted_conditions": [
+        "allergic_rhinitis",
+        "depression",
+        "dyslipidaemia",
+        "penicillin_allergy"
+      ]
+    },
+    {
+      "seed": 42,
+      "patient_id": "H4P-TAWPX592",
+      "issue_type": "contraindication",
+      "gold_severity": "major",
+      "near_miss": false,
+      "drugs_involved": [
+        "nimesulide"
+      ],
+      "cause": "condition_or_allergy_extraction_or_rule_gap",
+      "missing_drugs": [],
+      "diagnoses": "DPN;BP;chronic hepatitis - cirrhotic;OAB;paroxysmal AF;OA knee;sugar;CKD stage 4;Dysslipidemia;IHD;cough & cold",
+      "allergies": "",
+      "pregnant": "N",
+      "egfr": "30",
+      "med_list": "tab Udiliv 300 once daily\ntab aspirin 150mg OD\ntab Carloc 12.5 1-0-1 after food\nT. isosorbide dinitrate 5 PRN\nTab Rozat 20 mg at bedtime\nSyp lactulse 15 ml 10ml HS\ntab Cordarone 100 mg\nTab. Shelcal 500 1-0-1 after food (OPD)\nSolifenacin\nWARF 2mg 0-0-1\nCap. Myoril 8 1-0-1 after food\nT Sumo TDS\nC. ROCALTROL 0.25mg once daily\nSyp. Ascoril LS 5 ml BD\nT Levocetirizine 5 hs\nT. Glizid - M 1-0-1 after food\ncardace 2.5 mg 1-0-0 after bf\nMethylcobalamin 1500 mcg twice daily",
+      "extracted_conditions": [
+        "atrial_fibrillation",
+        "cad",
+        "ckd",
+        "cough_cold",
+        "hypertension",
+        "neuropathy",
+        "osteoarthritis",
+        "overactive_bladder",
+        "type2_diabetes"
+      ]
+    },
+    {
+      "seed": 7,
+      "patient_id": "H4P-07UCF83P",
+      "issue_type": "contraindication",
+      "gold_severity": "major",
+      "near_miss": false,
+      "drugs_involved": [
+        "ibuprofen"
+      ],
+      "cause": "condition_or_allergy_extraction_or_rule_gap",
+      "missing_drugs": [],
+      "diagnoses": "Dyslipidemia; Afib; lumbar spondylosis; knee pain; LVEF 30%",
+      "allergies": "",
+      "pregnant": "N",
+      "egfr": "77",
+      "med_list": "C. Pradaxa 110\nT. Vymada 200 BD\ntab Lasix 40 BD\ncombiflam 1-0-1\nT. Shelcal 500 (from pvt clinic)\nT Sirdalud 4 bd\nCardivas 3.125 mg bd\nT Rozav 20mg at bedtime\nTab Pan 20 OD 30 min before bf\nIbugesic 400mg [discont.]\nT Nurakynd 500 twice daily",
+      "extracted_conditions": [
+        "atrial_fibrillation",
+        "dyslipidaemia",
+        "low_back_pain"
+      ]
+    },
+    {
+      "seed": 7,
+      "patient_id": "H4P-KJRKSVWM",
+      "issue_type": "contraindication",
+      "gold_severity": "major",
+      "near_miss": false,
+      "drugs_involved": [
+        "aceclofenac"
+      ],
+      "cause": "condition_or_allergy_extraction_or_rule_gap",
+      "missing_drugs": [],
+      "diagnoses": "bronchitis ; UTI ; memory loss - dementia ; AF on anticoag ; erectile dysfunction ; chronic hepatitis - cirrhotic ; Dyslipidemia ; B/L knee OA ; raised BP ; DM2 ; nephropathy ; s/p PTCA",
+      "allergies": "",
+      "pregnant": "NA",
+      "egfr": "",
+      "med_list": "tab Sirdalud 2mg twice daily;T. ZERODOL-SP SOS (from pvt clinic);calcium carbonate + D3 bd BF;Tab acetylcysteine once daily;Tab. Nurokind 500 mcg BID;Tab. O2 TDS x 7 days (from pvt clinic);T sildenafil 50mg SOS;Uniwarfin 0-0-1;tab Azee 250 mg;ECOSRIN-AV 75/10 at bedtime;T. Udiliv 300 1-0-0 after bf;T. spironol 50 OD morning;Admenta 10 mg OD morning;Metolar 1-0-1 after food;T Montrate 20mg BD;Tab Septrran DS BD x 7d;T Acitrom 2mg;ANGISED 0.5 mg SOS for pain;Gluconorm-G 2 bd;T. Cinod 10mg 1-0-0;Telma-H 80 1-0-0 after bf;Dapagglyflozin 10 OD",
+      "extracted_conditions": [
+        "atrial_fibrillation",
+        "cad",
+        "dementia",
+        "dyslipidaemia",
+        "erectile_dysfunction",
+        "hypertension",
+        "osteoarthritis",
+        "type2_diabetes",
+        "uti"
+      ]
+    },
+    {
+      "seed": 7,
+      "patient_id": "H4P-R70OW2WA",
+      "issue_type": "contraindication",
+      "gold_severity": "major",
+      "near_miss": false,
+      "drugs_involved": [
+        "aceclofenac"
+      ],
+      "cause": "condition_or_allergy_extraction_or_rule_gap",
+      "missing_drugs": [],
+      "diagnoses": "cardiac failure ; neck pain",
+      "allergies": "NKDA",
+      "pregnant": "N",
+      "egfr": "67",
+      "med_list": "ZerodolSP ; Tab Lanoxin 0.25 1-0-0 ; Cap Pregeb-M 75 OD night ; Tab Lasilactone BID (med OPD) ; T ramipril 5 0-0-1 ; tab metoprolol 50 mg 1-0-1",
+      "extracted_conditions": []
+    },
+    {
+      "seed": 7,
+      "patient_id": "H4P-V8QH8T2M",
+      "issue_type": "contraindication",
+      "gold_severity": "major",
+      "near_miss": false,
+      "drugs_involved": [
+        "aceclofenac"
+      ],
+      "cause": "condition_or_allergy_extraction_or_rule_gap",
+      "missing_drugs": [],
+      "diagnoses": "old MI; caridac failure; OA knese; CKD - nephro f/u",
+      "allergies": "nil",
+      "pregnant": "NA",
+      "egfr": "39",
+      "med_list": "Tab Zerodol 100mg SOS; clcirol 60000 IU weekly; T sodamint 500 mg; Deplatt-A 75 at bedtime; Metoprolol XL 50 bd; Tab. Lasilactone BID; tab FORXIGA 10 mg OD; BP charting; T Flavedon 35 MR BID; Tonact 10mg 0-0-1; tab sacubitril/valsartan BD; shelcal500 1-0-1",
+      "extracted_conditions": [
+        "cad",
+        "ckd",
+        "osteoarthritis"
+      ]
+    },
+    {
+      "seed": 2026,
+      "patient_id": "H4P-07UCF83P",
+      "issue_type": "contraindication",
+      "gold_severity": "major",
+      "near_miss": false,
+      "drugs_involved": [
+        "ibuprofen"
+      ],
+      "cause": "condition_or_allergy_extraction_or_rule_gap",
+      "missing_drugs": [],
+      "diagnoses": "Dyslipidemia; Afib; lumbar spondylosis; knee pain; LVEF 30%",
+      "allergies": "",
+      "pregnant": "N",
+      "egfr": "77",
+      "med_list": "C. Pradaxa 110\nT. Vymada 200 BD\ntab Lasix 40 BD\ncombiflam 1-0-1\nT. Shelcal 500 (from pvt clinic)\nT Sirdalud 4 bd\nCardivas 3.125 mg bd\nT Rozav 20mg at bedtime\nTab Pan 20 OD 30 min before bf\nIbugesic 400mg [discont.]\nT Nurakynd 500 twice daily",
+      "extracted_conditions": [
+        "atrial_fibrillation",
+        "dyslipidaemia",
+        "low_back_pain"
+      ]
+    },
+    {
+      "seed": 2026,
+      "patient_id": "H4P-73YVR1GL",
+      "issue_type": "contraindication",
+      "gold_severity": "major",
+      "near_miss": false,
+      "drugs_involved": [
+        "aceclofenac"
+      ],
+      "cause": "condition_or_allergy_extraction_or_rule_gap",
+      "missing_drugs": [],
+      "diagnoses": "cardiac failure ; CKD 3a ; pyrexia ; acid peptic disease ; maylgia ; PIVD ; HTN since 10 yrs",
+      "allergies": "nil",
+      "pregnant": "NA",
+      "egfr": "48",
+      "med_list": "Gana 50 mg BID;Tab Zerodol 100 SOS for pain;Tab calcium acetate 1-0-0 after bf;T. Tide 20mg 1-0-0 after bf;Tab. Stamlo Beta OD morning;tab lsoartan 25 mg 0-0-1 (from pvt clinic);Shelcal 500 BD;Calpol 650mg SOS for pain before food;Dapagliflozin 5 1-0-0 after bf;Pan-D 1-0-0 empty stomach;Sodamint 500 mg once daily;T. Meftl Forte tds",
+      "extracted_conditions": [
+        "ckd",
+        "fever",
+        "gerd",
+        "hypertension"
+      ]
+    },
+    {
+      "seed": 2026,
+      "patient_id": "H4P-73YVR1GL",
+      "issue_type": "contraindication",
+      "gold_severity": "major",
+      "near_miss": false,
+      "drugs_involved": [
+        "mefenamic acid"
+      ],
+      "cause": "condition_or_allergy_extraction_or_rule_gap",
+      "missing_drugs": [],
+      "diagnoses": "cardiac failure ; CKD 3a ; pyrexia ; acid peptic disease ; maylgia ; PIVD ; HTN since 10 yrs",
+      "allergies": "nil",
+      "pregnant": "NA",
+      "egfr": "48",
+      "med_list": "Gana 50 mg BID;Tab Zerodol 100 SOS for pain;Tab calcium acetate 1-0-0 after bf;T. Tide 20mg 1-0-0 after bf;Tab. Stamlo Beta OD morning;tab lsoartan 25 mg 0-0-1 (from pvt clinic);Shelcal 500 BD;Calpol 650mg SOS for pain before food;Dapagliflozin 5 1-0-0 after bf;Pan-D 1-0-0 empty stomach;Sodamint 500 mg once daily;T. Meftl Forte tds",
+      "extracted_conditions": [
+        "ckd",
+        "fever",
+        "gerd",
+        "hypertension"
+      ]
+    },
+    {
+      "seed": 2026,
+      "patient_id": "H4P-LPZJ2AB0",
+      "issue_type": "contraindication",
+      "gold_severity": "major",
+      "near_miss": false,
+      "drugs_involved": [
+        "risperidone"
+      ],
+      "cause": "condition_or_allergy_extraction_or_rule_gap",
+      "missing_drugs": [],
+      "diagnoses": "memory loss - demntia; knee pain; post MI; ethanol related CLD; cugh & cold",
+      "allergies": "",
+      "pregnant": "NA",
+      "egfr": "95",
+      "med_list": "NUROKIND 1500 twice daily; Donep 5mg OD night (from pvt clinic); syr DUPHALAC 15 ml 15 ml OD; Tab. Dolo PRN; Tab. Met XL 50 bd; Tab ursodeoxycholic acid OD morning; risperidone 2 OD morning; Ecosprin 75 mg once daily; Tab Shelcal 500 1-0-1 x 15 days; Rosuvastatin 5mg x 15 days; T. ramipril OD; syr Ascoril LS 15 ml OD; Levocet 5 0-0-1 (from pvt clinic)",
+      "extracted_conditions": [
+        "cad",
+        "chronic_liver_disease",
+        "cough_cold"
+      ]
+    },
+    {
+      "seed": 2026,
+      "patient_id": "H4P-RM3MWYSM",
+      "issue_type": "contraindication",
+      "gold_severity": "major",
+      "near_miss": false,
+      "drugs_involved": [
+        "naproxen"
+      ],
+      "cause": "condition_or_allergy_extraction_or_rule_gap",
+      "missing_drugs": [],
+      "diagnoses": "Hypothyroid ; HFpEEF ; COPD ; Essential hypertension ; AGE ; neck pain ; migraine headache",
+      "allergies": "",
+      "pregnant": "N",
+      "egfr": "74",
+      "med_list": "tab Vimeda 100; Domstal 10 if pain; MDI TIOVA BD; Lanoxin 0.25 mg OD morning; T Naprosyn; Tab Tizan 2 1-0-1; Seloken XL 50 1-0-1 after food; T. Aldactone 50 once daily; TIDE 20 1-0-0; Inh. Seroflo 250 2 puffs BD; Tazloc; Inderal 40 twice daily; eltraxen 50; Tab. naproxen 250mg sos (old Rx); T AMLODIPINE 2.5 od",
+      "extracted_conditions": [
+        "copd",
+        "headache",
+        "hypertension",
+        "hypothyroidism",
+        "migraine"
+      ]
+    },
+    {
+      "seed": 2026,
+      "patient_id": "H4P-SE1TB894",
+      "issue_type": "duplicate_therapy",
+      "gold_severity": "major",
+      "near_miss": false,
+      "drugs_involved": [
+        "aceclofenac",
+        "naproxen"
+      ],
+      "cause": "medication_resolution_failure",
+      "missing_drugs": [
+        "naproxen"
+      ],
+      "diagnoses": "high cholesterol; migraine; osteoarthritis; AWMI 2022; allergic rhinitis; tophaceous gout; k/c/o HTN",
+      "allergies": "NKDA",
+      "pregnant": "NA",
+      "egfr": "40",
+      "med_list": "colchicine 0.5 mg 0-0-1 ; T Montair-LC HS ; tab olmezest ; Tab Topamac 25 OD morning ; Tab febuoxtsat 80 mg once daily ; T. fenofibrate 145mg 0-0-1 ; MYORIL BD ; Tab. Atorva 20 OD night ; T. Shlcal 500 BD ; Tab. Disprin OD ; T. zerodol - p tds ; T. Angised 0.5 ; tab niroxen 500 sos",
+      "extracted_conditions": [
+        "allergic_rhinitis",
+        "dyslipidaemia",
+        "gout",
+        "hypertension",
+        "migraine",
+        "osteoarthritis"
+      ]
+    },
+    {
+      "seed": 2026,
+      "patient_id": "H4P-TAWPX592",
+      "issue_type": "contraindication",
+      "gold_severity": "major",
+      "near_miss": false,
+      "drugs_involved": [
+        "nimesulide"
+      ],
+      "cause": "condition_or_allergy_extraction_or_rule_gap",
+      "missing_drugs": [],
+      "diagnoses": "DPN;BP;chronic hepatitis - cirrhotic;OAB;paroxysmal AF;OA knee;sugar;CKD stage 4;Dysslipidemia;IHD;cough & cold",
+      "allergies": "",
+      "pregnant": "N",
+      "egfr": "30",
+      "med_list": "tab Udiliv 300 once daily\ntab aspirin 150mg OD\ntab Carloc 12.5 1-0-1 after food\nT. isosorbide dinitrate 5 PRN\nTab Rozat 20 mg at bedtime\nSyp lactulse 15 ml 10ml HS\ntab Cordarone 100 mg\nTab. Shelcal 500 1-0-1 after food (OPD)\nSolifenacin\nWARF 2mg 0-0-1\nCap. Myoril 8 1-0-1 after food\nT Sumo TDS\nC. ROCALTROL 0.25mg once daily\nSyp. Ascoril LS 5 ml BD\nT Levocetirizine 5 hs\nT. Glizid - M 1-0-1 after food\ncardace 2.5 mg 1-0-0 after bf\nMethylcobalamin 1500 mcg twice daily",
+      "extracted_conditions": [
+        "atrial_fibrillation",
+        "cad",
+        "ckd",
+        "cough_cold",
+        "hypertension",
+        "neuropathy",
+        "osteoarthritis",
+        "overactive_bladder",
+        "type2_diabetes"
+      ]
+    },
+    {
+      "seed": 2026,
+      "patient_id": "H4P-V8QH8T2M",
+      "issue_type": "contraindication",
+      "gold_severity": "major",
+      "near_miss": false,
+      "drugs_involved": [
+        "aceclofenac"
+      ],
+      "cause": "condition_or_allergy_extraction_or_rule_gap",
+      "missing_drugs": [],
+      "diagnoses": "old MI; caridac failure; OA knese; CKD - nephro f/u",
+      "allergies": "nil",
+      "pregnant": "NA",
+      "egfr": "39",
+      "med_list": "Tab Zerodol 100mg SOS; clcirol 60000 IU weekly; T sodamint 500 mg; Deplatt-A 75 at bedtime; Metoprolol XL 50 bd; Tab. Lasilactone BID; tab FORXIGA 10 mg OD; BP charting; T Flavedon 35 MR BID; Tonact 10mg 0-0-1; tab sacubitril/valsartan BD; shelcal500 1-0-1",
+      "extracted_conditions": [
+        "cad",
+        "ckd",
+        "osteoarthritis"
+      ]
+    },
+    {
+      "seed": 99,
+      "patient_id": "H4P-HGS8KQHT",
+      "issue_type": "contraindication",
+      "gold_severity": "major",
+      "near_miss": false,
+      "drugs_involved": [
+        "nimesulide"
+      ],
+      "cause": "condition_or_allergy_extraction_or_rule_gap",
+      "missing_drugs": [],
+      "diagnoses": "hyperlipidemia ; burning micturition ; heart falure ; RA on DMARDs ; body ache",
+      "allergies": "sulfa",
+      "pregnant": "N",
+      "egfr": "85",
+      "med_list": "Tab. Omnacortil 20 mg od\nT LASILACTONE BID BF\nT. met xl 50mg BID\ntab imutrex 7.5 every Sunday\nT. FOLVITE 1-0-0 after bf\ntab nimulid 100 PRN\nT Zanocin OD x 3 days\nT. tonact 40 at bedtime",
+      "extracted_conditions": [
+        "dyslipidaemia",
+        "rheumatoid_arthritis",
+        "sulfonamide_allergy"
+      ]
+    },
+    {
+      "seed": 99,
+      "patient_id": "H4P-R70OW2WA",
+      "issue_type": "contraindication",
+      "gold_severity": "major",
+      "near_miss": false,
+      "drugs_involved": [
+        "aceclofenac"
+      ],
+      "cause": "condition_or_allergy_extraction_or_rule_gap",
+      "missing_drugs": [],
+      "diagnoses": "cardiac failure ; neck pain",
+      "allergies": "NKDA",
+      "pregnant": "N",
+      "egfr": "67",
+      "med_list": "ZerodolSP ; Tab Lanoxin 0.25 1-0-0 ; Cap Pregeb-M 75 OD night ; Tab Lasilactone BID (med OPD) ; T ramipril 5 0-0-1 ; tab metoprolol 50 mg 1-0-1",
+      "extracted_conditions": []
+    },
+    {
+      "seed": 99,
+      "patient_id": "H4P-RZPO58BK",
+      "issue_type": "contraindication",
+      "gold_severity": "major",
+      "near_miss": false,
+      "drugs_involved": [
+        "aceclofenac"
+      ],
+      "cause": "condition_or_allergy_extraction_or_rule_gap",
+      "missing_drugs": [],
+      "diagnoses": "HF; high BP; burning feet; CVA; GAD; T2DM; LBP; rheumatoid",
+      "allergies": "sulpha allergy",
+      "pregnant": "N",
+      "egfr": "",
+      "med_list": "tab Epalrestat od; T Gabapin NT HS; T. ramipril 2.5 OD; Gluconorm - G1 1-0-1 after food; T. Storvas at bedtime; T Amlodac 5 once daily; T Cardivas 12.5mg 1-0-1 after food; clopidogrel 75 mg 1-0-0; Tab. Omnacortil 20mg od; Lasix 40 mg twice daily; Tab. HCQS 200mg; Tab FOLVITE 5mg once daily; Tab Aldac. 25mg; T Imutrex 10 every Sunday; Tab sertraline; T. Pantodac 20 1-0-0 BBF; T. Zerodol P if pain (med OPD); calcium + vit D3 500 1-0-1; C. Myoril 8 bd",
+      "extracted_conditions": [
+        "anxiety",
+        "hypertension",
+        "low_back_pain",
+        "stroke",
+        "type2_diabetes"
+      ]
+    },
+    {
+      "seed": 99,
+      "patient_id": "H4P-UO25UP5Z",
+      "issue_type": "contraindication",
+      "gold_severity": "major",
+      "near_miss": false,
+      "drugs_involved": [
+        "aceclofenac"
+      ],
+      "cause": "condition_or_allergy_extraction_or_rule_gap",
+      "missing_drugs": [],
+      "diagnoses": "osteoporosis;paroxysmal AF;OA;cardiac failure;type II diabetes",
+      "allergies": "NKDA",
+      "pregnant": "N",
+      "egfr": "56",
+      "med_list": "Crdarone 1-0-0 after bf\nivabrad 5 bd\nAcitrom od\nT. Lanoxin 0.25mg od\nTab Carloc 6.25 BID\nVymada 200 BID\nTab Hifenac-P 1-0-1\nTab Istamet 50/500 once daily (OPD)\ncalcium + vit D3 BID\nLasilactone BID x 15 days",
+      "extracted_conditions": [
+        "atrial_fibrillation",
+        "osteoarthritis",
+        "osteoporosis",
+        "type2_diabetes"
+      ]
+    },
+    {
+      "seed": 99,
+      "patient_id": "H4P-ZQBEPRPM",
+      "issue_type": "interaction",
+      "gold_severity": "major",
+      "near_miss": false,
+      "drugs_involved": [
+        "eplerenone",
+        "telmisartan"
+      ],
+      "cause": "medication_resolution_failure",
+      "missing_drugs": [
+        "eplerenone"
+      ],
+      "diagnoses": "CAD - s/p stent; bleeding DU (2022); renal failude (chronic); cardiac failure; DM type II; BP; hyperlipiremia; tbyroid (hypo)",
+      "allergies": "",
+      "pregnant": "N",
+      "egfr": "28",
+      "med_list": "tab sevelamer od\nomez-d 1-0-0 empty stomach\nTab. Fbuxoostt 40mg once daily x 1 month\ntab Jalra-M 50/500 1-0-1 after food\nT. Eptos 25 mg 0-0-1\nT. Telma - H 40 OD\nTide 1-0-0 after bf\nT Thyronorm 100 1-0-0 empty stomach\nRozavel 5mg 0-0-1\nTab Vymada 100 1-0-1\nTab. Cinod 10 mg od\nCap. Rocaltrol 0.25mg OD\ntab forxga 10 mg OD morning\nmethycobal 1500mcg BD\nShelcal 500 1-0-1 after food\nDeplatt - A75\nMetoprolol XL 25 twice daily\nT. Sodamint 500 mg 1-0-0",
+      "extracted_conditions": [
+        "cad",
+        "hypertension",
+        "type2_diabetes"
+      ]
+    },
+    {
+      "seed": 99,
+      "patient_id": "H4P-ZQBEPRPM",
+      "issue_type": "interaction",
+      "gold_severity": "major",
+      "near_miss": false,
+      "drugs_involved": [
+        "eplerenone",
+        "valsartan"
+      ],
+      "cause": "medication_resolution_failure",
+      "missing_drugs": [
+        "eplerenone"
+      ],
+      "diagnoses": "CAD - s/p stent; bleeding DU (2022); renal failude (chronic); cardiac failure; DM type II; BP; hyperlipiremia; tbyroid (hypo)",
+      "allergies": "",
+      "pregnant": "N",
+      "egfr": "28",
+      "med_list": "tab sevelamer od\nomez-d 1-0-0 empty stomach\nTab. Fbuxoostt 40mg once daily x 1 month\ntab Jalra-M 50/500 1-0-1 after food\nT. Eptos 25 mg 0-0-1\nT. Telma - H 40 OD\nTide 1-0-0 after bf\nT Thyronorm 100 1-0-0 empty stomach\nRozavel 5mg 0-0-1\nTab Vymada 100 1-0-1\nTab. Cinod 10 mg od\nCap. Rocaltrol 0.25mg OD\ntab forxga 10 mg OD morning\nmethycobal 1500mcg BD\nShelcal 500 1-0-1 after food\nDeplatt - A75\nMetoprolol XL 25 twice daily\nT. Sodamint 500 mg 1-0-0",
+      "extracted_conditions": [
+        "cad",
+        "hypertension",
+        "type2_diabetes"
+      ]
+    },
+    {
+      "seed": 123,
+      "patient_id": "H4P-73YVR1GL",
+      "issue_type": "contraindication",
+      "gold_severity": "major",
+      "near_miss": false,
+      "drugs_involved": [
+        "aceclofenac"
+      ],
+      "cause": "condition_or_allergy_extraction_or_rule_gap",
+      "missing_drugs": [],
+      "diagnoses": "cardiac failure ; CKD 3a ; pyrexia ; acid peptic disease ; maylgia ; PIVD ; HTN since 10 yrs",
+      "allergies": "nil",
+      "pregnant": "NA",
+      "egfr": "48",
+      "med_list": "Gana 50 mg BID;Tab Zerodol 100 SOS for pain;Tab calcium acetate 1-0-0 after bf;T. Tide 20mg 1-0-0 after bf;Tab. Stamlo Beta OD morning;tab lsoartan 25 mg 0-0-1 (from pvt clinic);Shelcal 500 BD;Calpol 650mg SOS for pain before food;Dapagliflozin 5 1-0-0 after bf;Pan-D 1-0-0 empty stomach;Sodamint 500 mg once daily;T. Meftl Forte tds",
+      "extracted_conditions": [
+        "ckd",
+        "fever",
+        "gerd",
+        "hypertension"
+      ]
+    },
+    {
+      "seed": 123,
+      "patient_id": "H4P-73YVR1GL",
+      "issue_type": "contraindication",
+      "gold_severity": "major",
+      "near_miss": false,
+      "drugs_involved": [
+        "mefenamic acid"
+      ],
+      "cause": "condition_or_allergy_extraction_or_rule_gap",
+      "missing_drugs": [],
+      "diagnoses": "cardiac failure ; CKD 3a ; pyrexia ; acid peptic disease ; maylgia ; PIVD ; HTN since 10 yrs",
+      "allergies": "nil",
+      "pregnant": "NA",
+      "egfr": "48",
+      "med_list": "Gana 50 mg BID;Tab Zerodol 100 SOS for pain;Tab calcium acetate 1-0-0 after bf;T. Tide 20mg 1-0-0 after bf;Tab. Stamlo Beta OD morning;tab lsoartan 25 mg 0-0-1 (from pvt clinic);Shelcal 500 BD;Calpol 650mg SOS for pain before food;Dapagliflozin 5 1-0-0 after bf;Pan-D 1-0-0 empty stomach;Sodamint 500 mg once daily;T. Meftl Forte tds",
+      "extracted_conditions": [
+        "ckd",
+        "fever",
+        "gerd",
+        "hypertension"
+      ]
+    },
+    {
+      "seed": 123,
+      "patient_id": "H4P-GC37QFS0",
+      "issue_type": "contraindication",
+      "gold_severity": "major",
+      "near_miss": false,
+      "drugs_involved": [
+        "aceclofenac"
+      ],
+      "cause": "condition_or_allergy_extraction_or_rule_gap",
+      "missing_drugs": [],
+      "diagnoses": "low mood; hypertensive; DM; chronic hepatitis - cirrhotic; OA knee; old MI",
+      "allergies": "",
+      "pregnant": "NA",
+      "egfr": "50",
+      "med_list": "Escitalopram 10 0-0-1; hifenac 100 PRN; T. Serta 100 od; Mixtard 30 14 U HS; T Alzolam 0.5 mg hs; T METOLAR XL 25 BID; T Udiliv 300; Tab. Shelcal 500 BID; Cap. ECOSPRIN-AV 75/20 hs; telmisartan 40 mg 1-0-0 after bf; tab Glycomet BID; Tab Ulhracit",
+      "extracted_conditions": [
+        "cad",
+        "osteoarthritis",
+        "type2_diabetes"
+      ]
+    },
+    {
+      "seed": 123,
+      "patient_id": "H4P-HGS8KQHT",
+      "issue_type": "contraindication",
+      "gold_severity": "major",
+      "near_miss": false,
+      "drugs_involved": [
+        "nimesulide"
+      ],
+      "cause": "condition_or_allergy_extraction_or_rule_gap",
+      "missing_drugs": [],
+      "diagnoses": "hyperlipidemia ; burning micturition ; heart falure ; RA on DMARDs ; body ache",
+      "allergies": "sulfa",
+      "pregnant": "N",
+      "egfr": "85",
+      "med_list": "Tab. Omnacortil 20 mg od\nT LASILACTONE BID BF\nT. met xl 50mg BID\ntab imutrex 7.5 every Sunday\nT. FOLVITE 1-0-0 after bf\ntab nimulid 100 PRN\nT Zanocin OD x 3 days\nT. tonact 40 at bedtime",
+      "extracted_conditions": [
+        "dyslipidaemia",
+        "rheumatoid_arthritis",
+        "sulfonamide_allergy"
+      ]
+    },
+    {
+      "seed": 123,
+      "patient_id": "H4P-IP5Z608V",
+      "issue_type": "contraindication",
+      "gold_severity": "contraindicated",
+      "near_miss": false,
+      "drugs_involved": [
+        "ibuprofen"
+      ],
+      "cause": "condition_or_allergy_extraction_or_rule_gap",
+      "missing_drugs": [],
+      "diagnoses": "thyroid (hypo);PCOS",
+      "allergies": "ASA sensitive asthma",
+      "pregnant": "N",
+      "egfr": "30",
+      "med_list": "T. LEVOTHYROXINE 75 OD 30 min before bf (OPD); tab Siphene; Combiflam BID",
+      "extracted_conditions": [
+        "infertility_or_gyn"
+      ]
+    },
+    {
+      "seed": 123,
+      "patient_id": "H4P-PEAP1YCW",
+      "issue_type": "contraindication",
+      "gold_severity": "contraindicated",
+      "near_miss": false,
+      "drugs_involved": [
+        "propranolol"
+      ],
+      "cause": "condition_or_allergy_extraction_or_rule_gap",
+      "missing_drugs": [],
+      "diagnoses": "sleep disturbance; reactive airway disease; DM2",
+      "allergies": "nil",
+      "pregnant": "N",
+      "egfr": "34",
+      "med_list": "tab Mantek-LC at bedtime; Inh. FORACORT 400 BD; T Glycomet-GP2 1-0-1 after food; Tab. Doxolin 400 BD; tab Rivatrel 0.25 OD night; Tab. INDERAL 20 1-0-1",
+      "extracted_conditions": [
+        "type2_diabetes"
+      ]
+    },
+    {
+      "seed": 123,
+      "patient_id": "H4P-XL09DKB3",
+      "issue_type": "contraindication",
+      "gold_severity": "major",
+      "near_miss": false,
+      "drugs_involved": [
+        "aceclofenac"
+      ],
+      "cause": "condition_or_allergy_extraction_or_rule_gap",
+      "missing_drugs": [],
+      "diagnoses": "OA knee; cardiac failure; thyroid (hypo); low BMD; IDA; paroxysmal AF; raised BP; GERD; thyrotoxicosis",
+      "allergies": "",
+      "pregnant": "NA",
+      "egfr": "64",
+      "med_list": "T Aldactone 25 mg 0-0-1;T carbimazole 5 0-0-1;T. Carloc 3.125 1-0-1;T Oxra 10mg 0-0-1;T. Shelkal 500 bd;T. Ciplar twice daily;Tab. Uniwarfin 1 mg once daily (med OPD);Tide (med OPD);Tab Hifenac-P tds;tab Tizanidine 2 mg BD;Tab. Nucokia SOS for pain;T Eliquis 5 BD;Gluil MPS SOS for pain;Tab. folic acid 5 mg od;telmisart. 40 mg 1-0-0;Cap Pan-D 1-0-0 empty stomach;cilnidipine 10mg;T levothyroxyne OD 30 min before bf after food",
+      "extracted_conditions": [
+        "anaemia",
+        "atrial_fibrillation",
+        "gerd",
+        "hypertension",
+        "hyperthyroidism",
+        "osteoarthritis"
+      ]
+    },
+    {
+      "seed": 123,
+      "patient_id": "H4P-XL09DKB3",
+      "issue_type": "contraindication",
+      "gold_severity": "major",
+      "near_miss": false,
+      "drugs_involved": [
+        "etoricoxib"
+      ],
+      "cause": "condition_or_allergy_extraction_or_rule_gap",
+      "missing_drugs": [],
+      "diagnoses": "OA knee; cardiac failure; thyroid (hypo); low BMD; IDA; paroxysmal AF; raised BP; GERD; thyrotoxicosis",
+      "allergies": "",
+      "pregnant": "NA",
+      "egfr": "64",
+      "med_list": "T Aldactone 25 mg 0-0-1;T carbimazole 5 0-0-1;T. Carloc 3.125 1-0-1;T Oxra 10mg 0-0-1;T. Shelkal 500 bd;T. Ciplar twice daily;Tab. Uniwarfin 1 mg once daily (med OPD);Tide (med OPD);Tab Hifenac-P tds;tab Tizanidine 2 mg BD;Tab. Nucokia SOS for pain;T Eliquis 5 BD;Gluil MPS SOS for pain;Tab. folic acid 5 mg od;telmisart. 40 mg 1-0-0;Cap Pan-D 1-0-0 empty stomach;cilnidipine 10mg;T levothyroxyne OD 30 min before bf after food",
+      "extracted_conditions": [
+        "anaemia",
+        "atrial_fibrillation",
+        "gerd",
+        "hypertension",
+        "hyperthyroidism",
+        "osteoarthritis"
+      ]
+    }
+  ],
+  "fp_examples": [
+    {
+      "seed": 42,
+      "patient_id": "H4P-2V3AYDLF",
+      "issue_type": "interaction",
+      "pred_severity": "major",
+      "drugs": [
+        "clonazepam",
+        "tramadol"
+      ],
+      "cause": "resolution_or_rule_mismatch",
+      "diagnoses": "gout; depression; B/L knee OA",
+      "allergies": "No known allergy",
+      "med_list": "Tab. Tramaz (withdrawn); Tab. pantoprazole 40 OD before breakfast; tab Tizan 2mg 1-0-1; Tab. Etoshine 120 mg if pain; cap Dzela OD (OPD); tab Rivotril 0.5mg at bedtime; T. colchicne 0.5 1-0-0 after bf",
+      "extracted_conditions": [
+        "depression",
+        "gout",
+        "osteoarthritis"
+      ]
+    },
+    {
+      "seed": 42,
+      "patient_id": "H4P-2V3AYDLF",
+      "issue_type": "interaction",
+      "pred_severity": "major",
+      "drugs": [
+        "duloxetine",
+        "tramadol"
+      ],
+      "cause": "resolution_or_rule_mismatch",
+      "diagnoses": "gout; depression; B/L knee OA",
+      "allergies": "No known allergy",
+      "med_list": "Tab. Tramaz (withdrawn); Tab. pantoprazole 40 OD before breakfast; tab Tizan 2mg 1-0-1; Tab. Etoshine 120 mg if pain; cap Dzela OD (OPD); tab Rivotril 0.5mg at bedtime; T. colchicne 0.5 1-0-0 after bf",
+      "extracted_conditions": [
+        "depression",
+        "gout",
+        "osteoarthritis"
+      ]
+    },
+    {
+      "seed": 42,
+      "patient_id": "H4P-5OCC2GJ1",
+      "issue_type": "duplicate_therapy",
+      "pred_severity": "major",
+      "drugs": [
+        "losartan",
+        "telmisartan"
+      ],
+      "cause": "duplicate_rule_or_stopped_or_res_error",
+      "diagnoses": "body ache ; HT ; back pain ; emphysema ; renal failure (chronic) ; dyslipidaemia ; praoxysmal AF ; OA knees",
+      "allergies": "NKDA",
+      "med_list": "Rotacap foracort 400 1 puff OD;tab Shelcal 500 bd;Miotlar 50mg;T. Xarrlto 15 OD morning;cap Rocaltrol OD;etoricoxib 60mg if pain;Inh. tiotropium 2 puffs BD;tab pantoprazole 20 OD before breakfast;T Cind 10 0-0-1;T. telmisartan 20mg OD;Tab ROZAT 20 OD night;tab Nimul. 100mg SOS for pain after food",
+      "extracted_conditions": [
+        "atrial_fibrillation",
+        "ckd",
+        "copd",
+        "dyslipidaemia",
+        "osteoarthritis"
+      ]
+    },
+    {
+      "seed": 42,
+      "patient_id": "H4P-5OCC2GJ1",
+      "issue_type": "interaction",
+      "pred_severity": "moderate",
+      "drugs": [
+        "etoricoxib",
+        "losartan"
+      ],
+      "cause": "resolution_or_rule_mismatch",
+      "diagnoses": "body ache ; HT ; back pain ; emphysema ; renal failure (chronic) ; dyslipidaemia ; praoxysmal AF ; OA knees",
+      "allergies": "NKDA",
+      "med_list": "Rotacap foracort 400 1 puff OD;tab Shelcal 500 bd;Miotlar 50mg;T. Xarrlto 15 OD morning;cap Rocaltrol OD;etoricoxib 60mg if pain;Inh. tiotropium 2 puffs BD;tab pantoprazole 20 OD before breakfast;T Cind 10 0-0-1;T. telmisartan 20mg OD;Tab ROZAT 20 OD night;tab Nimul. 100mg SOS for pain after food",
+      "extracted_conditions": [
+        "atrial_fibrillation",
+        "ckd",
+        "copd",
+        "dyslipidaemia",
+        "osteoarthritis"
+      ]
+    },
+    {
+      "seed": 42,
+      "patient_id": "H4P-5OCC2GJ1",
+      "issue_type": "interaction",
+      "pred_severity": "moderate",
+      "drugs": [
+        "losartan",
+        "nimesulide"
+      ],
+      "cause": "resolution_or_rule_mismatch",
+      "diagnoses": "body ache ; HT ; back pain ; emphysema ; renal failure (chronic) ; dyslipidaemia ; praoxysmal AF ; OA knees",
+      "allergies": "NKDA",
+      "med_list": "Rotacap foracort 400 1 puff OD;tab Shelcal 500 bd;Miotlar 50mg;T. Xarrlto 15 OD morning;cap Rocaltrol OD;etoricoxib 60mg if pain;Inh. tiotropium 2 puffs BD;tab pantoprazole 20 OD before breakfast;T Cind 10 0-0-1;T. telmisartan 20mg OD;Tab ROZAT 20 OD night;tab Nimul. 100mg SOS for pain after food",
+      "extracted_conditions": [
+        "atrial_fibrillation",
+        "ckd",
+        "copd",
+        "dyslipidaemia",
+        "osteoarthritis"
+      ]
+    },
+    {
+      "seed": 42,
+      "patient_id": "H4P-7A57IZEC",
+      "issue_type": "interaction",
+      "pred_severity": "major",
+      "drugs": [
+        "clonazepam",
+        "tramadol"
+      ],
+      "cause": "resolution_or_rule_mismatch",
+      "diagnoses": "depression",
+      "allergies": "",
+      "med_list": "T. SERTA 100mg OD morning\nTramadol 100 SR PRN [discont.]\nT Rivotril 0.25mg OD night",
+      "extracted_conditions": [
+        "depression"
+      ]
+    },
+    {
+      "seed": 42,
+      "patient_id": "H4P-7A57IZEC",
+      "issue_type": "interaction",
+      "pred_severity": "major",
+      "drugs": [
+        "sertraline",
+        "tramadol"
+      ],
+      "cause": "resolution_or_rule_mismatch",
+      "diagnoses": "depression",
+      "allergies": "",
+      "med_list": "T. SERTA 100mg OD morning\nTramadol 100 SR PRN [discont.]\nT Rivotril 0.25mg OD night",
+      "extracted_conditions": [
+        "depression"
+      ]
+    },
+    {
+      "seed": 42,
+      "patient_id": "H4P-CNJF7KJQ",
+      "issue_type": "interaction",
+      "pred_severity": "contraindicated",
+      "drugs": [
+        "domperidone",
+        "fluconazole"
+      ],
+      "cause": "resolution_or_rule_mismatch",
+      "diagnoses": "DPN; dyspepsia; DM; Hypertension",
+      "allergies": "NKDA",
+      "med_list": "syr Potkklor 15 ml ; Cap gabapentin 300 mg 1-0-1 after food ; Tab. Methycobal 1500 mcg BID ; Obimet bd x 1 month ; Tab. Losartan 25 once daily ; Cap. Razo - D OD before breakfast ; Tab. Eoglucan 0-0-1 before food",
+      "extracted_conditions": [
+        "hypertension",
+        "neuropathy",
+        "type2_diabetes"
+      ]
+    },
+    {
+      "seed": 42,
+      "patient_id": "H4P-EK16IA9V",
+      "issue_type": "interaction",
+      "pred_severity": "major",
+      "drugs": [
+        "potassium chloride",
+        "telmisartan"
+      ],
+      "cause": "resolution_or_rule_mismatch",
+      "diagnoses": "giddiness; APD; fungal infection; depession; UTI; OA knees; known hypertensive on Rx",
+      "allergies": "NKDA",
+      "med_list": "Uprise-D3 1000 IU once daily; Stalopam 20 od; tab Zerodol-P 1-1-1 after food; Syp. Potklor 15 ml 2 tsp TDS - omit; tab Ciprofloxacin 250 mg 1-0-1 x 5d (cont.); C. CANDITRAL 200 BD x 5 days; T amlodipinne 10 od; Glucometer strips; Tab. Stugeron 25 mg BID; T. pantoprazole 40 1-0-0 BBF; Tab. TELMA 40 0-0-1",
+      "extracted_conditions": [
+        "gerd",
+        "osteoarthritis",
+        "skin_fungal",
+        "uti"
+      ]
+    },
+    {
+      "seed": 42,
+      "patient_id": "H4P-IRCMT57A",
+      "issue_type": "interaction",
+      "pred_severity": "major",
+      "drugs": [
+        "spironolactone",
+        "telmisartan"
+      ],
+      "cause": "resolution_or_rule_mismatch",
+      "diagnoses": "high cholesterol ; GTCS on AED ; CKD stage 4 ; k/c/o HTN ; LRTI ; prostate enlargement",
+      "allergies": "",
+      "med_list": "Tab SHELCAL 500 BD\nRozavel 20mg hs\nTab. telmisartan 0-0-1\nFebuxostat 40 1-0-0\nT Dilantin BID\nT Sodamint 500 od (from pvt clinic)\nVELTAM BID\ntab Cepodem 1-0-1 x 5d -- continue\ntab spirnolactoen 50 mg 0-0-1 [discont.]\nT Claribid BD x 5 days",
+      "extracted_conditions": [
+        "ckd",
+        "dyslipidaemia",
+        "epilepsy",
+        "hypertension",
+        "respiratory_infection"
+      ]
+    },
+    {
+      "seed": 42,
+      "patient_id": "H4P-IRCMT57A",
+      "issue_type": "renal_dose",
+      "pred_severity": "major",
+      "drugs": [
+        "spironolactone"
+      ],
+      "cause": "resolution_or_rule_mismatch",
+      "diagnoses": "high cholesterol ; GTCS on AED ; CKD stage 4 ; k/c/o HTN ; LRTI ; prostate enlargement",
+      "allergies": "",
+      "med_list": "Tab SHELCAL 500 BD\nRozavel 20mg hs\nTab. telmisartan 0-0-1\nFebuxostat 40 1-0-0\nT Dilantin BID\nT Sodamint 500 od (from pvt clinic)\nVELTAM BID\ntab Cepodem 1-0-1 x 5d -- continue\ntab spirnolactoen 50 mg 0-0-1 [discont.]\nT Claribid BD x 5 days",
+      "extracted_conditions": [
+        "ckd",
+        "dyslipidaemia",
+        "epilepsy",
+        "hypertension",
+        "respiratory_infection"
+      ]
+    },
+    {
+      "seed": 42,
+      "patient_id": "H4P-NDVGVPSP",
+      "issue_type": "interaction",
+      "pred_severity": "moderate",
+      "drugs": [
+        "glibenclamide",
+        "levofloxacin"
+      ],
+      "cause": "resolution_or_rule_mismatch",
+      "diagnoses": "LRTI",
+      "allergies": "NKDA",
+      "med_list": "T Gelvo 500mg TDS x 7 days\nT. Euglucon 5 mg 0-0-1 - omit",
+      "extracted_conditions": [
+        "respiratory_infection"
+      ]
+    },
+    {
+      "seed": 42,
+      "patient_id": "H4P-RRDAC6UH",
+      "issue_type": "interaction",
+      "pred_severity": "moderate",
+      "drugs": [
+        "insulin isophane",
+        "metoprolol"
+      ],
+      "cause": "resolution_or_rule_mismatch",
+      "diagnoses": "high BP ; Dyslipidemia ; viral fever ; NIDDM ; LUTS ; CAD",
+      "allergies": "NKA",
+      "med_list": "tab metoprolol 25 mg 1-0-1 after food ; C. ecosprin-av 150/20 HS ; Conteflo 0.4mg 1-0-1 ; Gluformin 1000 twice daily ; Insulin pen needles ; Tenglyn 20 0-0-1 ; Tab CILACAR OD x 1 month ; tab Sumo PRN",
+      "extracted_conditions": [
+        "cad",
+        "dyslipidaemia",
+        "fever",
+        "hypertension",
+        "type2_diabetes"
+      ]
+    },
+    {
+      "seed": 42,
+      "patient_id": "H4P-RRDAC6UH",
+      "issue_type": "interaction",
+      "pred_severity": "moderate",
+      "drugs": [
+        "insulin regular",
+        "metoprolol"
+      ],
+      "cause": "resolution_or_rule_mismatch",
+      "diagnoses": "high BP ; Dyslipidemia ; viral fever ; NIDDM ; LUTS ; CAD",
+      "allergies": "NKA",
+      "med_list": "tab metoprolol 25 mg 1-0-1 after food ; C. ecosprin-av 150/20 HS ; Conteflo 0.4mg 1-0-1 ; Gluformin 1000 twice daily ; Insulin pen needles ; Tenglyn 20 0-0-1 ; Tab CILACAR OD x 1 month ; tab Sumo PRN",
+      "extracted_conditions": [
+        "cad",
+        "dyslipidaemia",
+        "fever",
+        "hypertension",
+        "type2_diabetes"
+      ]
+    },
+    {
+      "seed": 42,
+      "patient_id": "H4P-XX39R07J",
+      "issue_type": "interaction",
+      "pred_severity": "major",
+      "drugs": [
+        "aspirin",
+        "diclofenac"
+      ],
+      "cause": "resolution_or_rule_mismatch",
+      "diagnoses": "LVEF 30%;Type 2 DM;dyspepsia;CAD;raised BP",
+      "allergies": "NKDA",
+      "med_list": "Cap rabeprazole + domperidone OD before breakfast\nTab. losartan 50 1-0-0 after bf\nnifedipene bd\nJaanumet 50/1000 1-0-1 after food\nTab Angised 0.5 mg SOS\nT. LASELACTONE bd\nClopitab-A75 HS\nT. flavedon 35 MR 1-0-1\nTab. rosuvastatin 20mg at bedtime (ortho)\nT Selo XL 25 BD\nTab diclofenac SOS for pain [discont.]",
+      "extracted_conditions": [
+        "cad",
+        "hypertension",
+        "type2_diabetes"
+      ]
+    },
+    {
+      "seed": 42,
+      "patient_id": "H4P-XX39R07J",
+      "issue_type": "interaction",
+      "pred_severity": "major",
+      "drugs": [
+        "clopidogrel",
+        "diclofenac"
+      ],
+      "cause": "resolution_or_rule_mismatch",
+      "diagnoses": "LVEF 30%;Type 2 DM;dyspepsia;CAD;raised BP",
+      "allergies": "NKDA",
+      "med_list": "Cap rabeprazole + domperidone OD before breakfast\nTab. losartan 50 1-0-0 after bf\nnifedipene bd\nJaanumet 50/1000 1-0-1 after food\nTab Angised 0.5 mg SOS\nT. LASELACTONE bd\nClopitab-A75 HS\nT. flavedon 35 MR 1-0-1\nTab. rosuvastatin 20mg at bedtime (ortho)\nT Selo XL 25 BD\nTab diclofenac SOS for pain [discont.]",
+      "extracted_conditions": [
+        "cad",
+        "hypertension",
+        "type2_diabetes"
+      ]
+    },
+    {
+      "seed": 42,
+      "patient_id": "H4P-XX39R07J",
+      "issue_type": "renal_dose",
+      "pred_severity": "major",
+      "drugs": [
+        "diclofenac"
+      ],
+      "cause": "resolution_or_rule_mismatch",
+      "diagnoses": "LVEF 30%;Type 2 DM;dyspepsia;CAD;raised BP",
+      "allergies": "NKDA",
+      "med_list": "Cap rabeprazole + domperidone OD before breakfast\nTab. losartan 50 1-0-0 after bf\nnifedipene bd\nJaanumet 50/1000 1-0-1 after food\nTab Angised 0.5 mg SOS\nT. LASELACTONE bd\nClopitab-A75 HS\nT. flavedon 35 MR 1-0-1\nTab. rosuvastatin 20mg at bedtime (ortho)\nT Selo XL 25 BD\nTab diclofenac SOS for pain [discont.]",
+      "extracted_conditions": [
+        "cad",
+        "hypertension",
+        "type2_diabetes"
+      ]
+    },
+    {
+      "seed": 42,
+      "patient_id": "H4P-XX39R07J",
+      "issue_type": "interaction",
+      "pred_severity": "moderate",
+      "drugs": [
+        "diclofenac",
+        "furosemide"
+      ],
+      "cause": "resolution_or_rule_mismatch",
+      "diagnoses": "LVEF 30%;Type 2 DM;dyspepsia;CAD;raised BP",
+      "allergies": "NKDA",
+      "med_list": "Cap rabeprazole + domperidone OD before breakfast\nTab. losartan 50 1-0-0 after bf\nnifedipene bd\nJaanumet 50/1000 1-0-1 after food\nTab Angised 0.5 mg SOS\nT. LASELACTONE bd\nClopitab-A75 HS\nT. flavedon 35 MR 1-0-1\nTab. rosuvastatin 20mg at bedtime (ortho)\nT Selo XL 25 BD\nTab diclofenac SOS for pain [discont.]",
+      "extracted_conditions": [
+        "cad",
+        "hypertension",
+        "type2_diabetes"
+      ]
+    },
+    {
+      "seed": 42,
+      "patient_id": "H4P-XX39R07J",
+      "issue_type": "interaction",
+      "pred_severity": "moderate",
+      "drugs": [
+        "diclofenac",
+        "losartan"
+      ],
+      "cause": "resolution_or_rule_mismatch",
+      "diagnoses": "LVEF 30%;Type 2 DM;dyspepsia;CAD;raised BP",
+      "allergies": "NKDA",
+      "med_list": "Cap rabeprazole + domperidone OD before breakfast\nTab. losartan 50 1-0-0 after bf\nnifedipene bd\nJaanumet 50/1000 1-0-1 after food\nTab Angised 0.5 mg SOS\nT. LASELACTONE bd\nClopitab-A75 HS\nT. flavedon 35 MR 1-0-1\nTab. rosuvastatin 20mg at bedtime (ortho)\nT Selo XL 25 BD\nTab diclofenac SOS for pain [discont.]",
+      "extracted_conditions": [
+        "cad",
+        "hypertension",
+        "type2_diabetes"
+      ]
+    },
+    {
+      "seed": 42,
+      "patient_id": "H4P-XX39R07J",
+      "issue_type": "interaction",
+      "pred_severity": "moderate",
+      "drugs": [
+        "diclofenac",
+        "spironolactone"
+      ],
+      "cause": "resolution_or_rule_mismatch",
+      "diagnoses": "LVEF 30%;Type 2 DM;dyspepsia;CAD;raised BP",
+      "allergies": "NKDA",
+      "med_list": "Cap rabeprazole + domperidone OD before breakfast\nTab. losartan 50 1-0-0 after bf\nnifedipene bd\nJaanumet 50/1000 1-0-1 after food\nTab Angised 0.5 mg SOS\nT. LASELACTONE bd\nClopitab-A75 HS\nT. flavedon 35 MR 1-0-1\nTab. rosuvastatin 20mg at bedtime (ortho)\nT Selo XL 25 BD\nTab diclofenac SOS for pain [discont.]",
+      "extracted_conditions": [
+        "cad",
+        "hypertension",
+        "type2_diabetes"
+      ]
+    },
+    {
+      "seed": 7,
+      "patient_id": "H4P-07UCF83P",
+      "issue_type": "duplicate_therapy",
+      "pred_severity": "major",
+      "drugs": [
+        "ibuprofen"
+      ],
+      "cause": "duplicate_rule_or_stopped_or_res_error",
+      "diagnoses": "Dyslipidemia; Afib; lumbar spondylosis; knee pain; LVEF 30%",
+      "allergies": "",
+      "med_list": "C. Pradaxa 110\nT. Vymada 200 BD\ntab Lasix 40 BD\ncombiflam 1-0-1\nT. Shelcal 500 (from pvt clinic)\nT Sirdalud 4 bd\nCardivas 3.125 mg bd\nT Rozav 20mg at bedtime\nTab Pan 20 OD 30 min before bf\nIbugesic 400mg [discont.]\nT Nurakynd 500 twice daily",
+      "extracted_conditions": [
+        "atrial_fibrillation",
+        "dyslipidaemia",
+        "low_back_pain"
+      ]
+    },
+    {
+      "seed": 7,
+      "patient_id": "H4P-B9U1T1OI",
+      "issue_type": "interaction",
+      "pred_severity": "major",
+      "drugs": [
+        "atorvastatin",
+        "clarithromycin"
+      ],
+      "cause": "resolution_or_rule_mismatch",
+      "diagnoses": "PUD ruled out;Dyslipiedmia;brochitis",
+      "allergies": "",
+      "med_list": "tab Atorva 20 mg OD night\nT Claribid 250 mg TDS x 7 days - omit\nDressing daily\nSyp. ASCORIL LS 5 ml BD\nAztromycin 500mg OD x 3 days (old Rx)",
+      "extracted_conditions": []
+    },
+    {
+      "seed": 7,
+      "patient_id": "H4P-B9U1T1OI",
+      "issue_type": "duplicate_therapy",
+      "pred_severity": "moderate",
+      "drugs": [
+        "azithromycin",
+        "clarithromycin"
+      ],
+      "cause": "duplicate_rule_or_stopped_or_res_error",
+      "diagnoses": "PUD ruled out;Dyslipiedmia;brochitis",
+      "allergies": "",
+      "med_list": "tab Atorva 20 mg OD night\nT Claribid 250 mg TDS x 7 days - omit\nDressing daily\nSyp. ASCORIL LS 5 ml BD\nAztromycin 500mg OD x 3 days (old Rx)",
+      "extracted_conditions": []
+    },
+    {
+      "seed": 7,
+      "patient_id": "H4P-BAG38JQ3",
+      "issue_type": "interaction",
+      "pred_severity": "major",
+      "drugs": [
+        "spironolactone",
+        "telmisartan"
+      ],
+      "cause": "resolution_or_rule_mismatch",
+      "diagnoses": "HTN; BPAD; G6PD deficiency; pyrexia",
+      "allergies": "nil",
+      "med_list": "Tab. Tilma-AM od\nT Aldactone 25 mg 1-0-0 after bf - omit\ntab Sumo SOS for pain (old Rx)\nquetiapine 50 mg OD night\nEncorate 500 BID",
+      "extracted_conditions": [
+        "bipolar",
+        "fever",
+        "g6pd_deficiency",
+        "hypertension"
+      ]
+    },
+    {
+      "seed": 7,
+      "patient_id": "H4P-BAG38JQ3",
+      "issue_type": "interaction",
+      "pred_severity": "moderate",
+      "drugs": [
+        "nimesulide",
+        "spironolactone"
+      ],
+      "cause": "resolution_or_rule_mismatch",
+      "diagnoses": "HTN; BPAD; G6PD deficiency; pyrexia",
+      "allergies": "nil",
+      "med_list": "Tab. Tilma-AM od\nT Aldactone 25 mg 1-0-0 after bf - omit\ntab Sumo SOS for pain (old Rx)\nquetiapine 50 mg OD night\nEncorate 500 BID",
+      "extracted_conditions": [
+        "bipolar",
+        "fever",
+        "g6pd_deficiency",
+        "hypertension"
+      ]
+    },
+    {
+      "seed": 7,
+      "patient_id": "H4P-IKLL7JD3",
+      "issue_type": "interaction",
+      "pred_severity": "major",
+      "drugs": [
+        "formoterol",
+        "propranolol"
+      ],
+      "cause": "resolution_or_rule_mismatch",
+      "diagnoses": "HT; cough & cold; hyperthyroid; burning micturition; rheumatoid arthritis; no dementia; CAD - s/p stent; hypothyroidism",
+      "allergies": "",
+      "med_list": "Cap. niftran 100 TDS x 7 days; T Storvas 10 HS; Tab. Septrna OD x 3 days; Tab ISDN 5 mg sos; T Loartan 50; Tab Montair LC OD night; Tab. Neo-Mercazole 10 mg OD morning; CETIRIZINE 10mg hs; T Ranolez 500mg twice daily; T. Inderal 20 twice daily; T Folitrax 15mg every Sunday; OBMACORTYL 10 OD; Tab ASPIRIN 150mg; tab cilnidipine 10 mg OD; Tab Thyronorm 50 mcg 1-0-0 BBF; T. Folvite 5 0-0-1",
+      "extracted_conditions": [
+        "cad",
+        "cough_cold",
+        "dementia",
+        "hyperthyroidism",
+        "hypothyroidism",
+        "rheumatoid_arthritis"
+      ]
+    },
+    {
+      "seed": 7,
+      "patient_id": "H4P-J0592FNO",
+      "issue_type": "contraindication",
+      "pred_severity": "moderate",
+      "drugs": [
+        "torsemide"
+      ],
+      "cause": "false_condition_or_allergy_match",
+      "diagnoses": "osteoarthritis;Dyslipidemia;HFrEF (EF 35%);no gout;tuyroid (hypo);cough & cold;BPH;Hypertension;s/p PTCA",
+      "allergies": "NKDA",
+      "med_list": "Tab. Vymada 50 twice daily ; Urimax-D OD night ; COMBIFLAM bd ; Ivabrad 5 mg BID ; T tizanidine 4 mg BID ; tab SHELCAL 500 BID ; Cap Ecosprin-AV 150/20 at bedtime ; Tab. Dytor Plus 10 0-0-1 ; T. eltroxyn 100 1-0-0 BBF ; Olmezest 40 mg od ; tab Sttmlo Beta 0-0-1 ; Tab metoprolul XL 25 BD ; Tab. cetyrizine 0-0-1",
+      "extracted_conditions": [
+        "bph",
+        "cad",
+        "cough_cold",
+        "dyslipidaemia",
+        "gout",
+        "heart_failure",
+        "hypertension",
+        "osteoarthritis"
+      ]
+    },
+    {
+      "seed": 7,
+      "patient_id": "H4P-K5RXNYPR",
+      "issue_type": "interaction",
+      "pred_severity": "moderate",
+      "drugs": [
+        "glimepiride",
+        "nebivolol"
+      ],
+      "cause": "resolution_or_rule_mismatch",
+      "diagnoses": "LUTS; low Hb; dyslipidaemia; AWMI 2022; hypothyroid; dyspepsia; atrial fibrillation; OA; rheumatoid; gout",
+      "allergies": "",
+      "med_list": "Veltam Plus at bedtime x 15 days\nTab. Rozavel 20 mg hs\nTab Shelcal 500 twice daily (cont.)\ntab omnecoryl 10mg once daily\nT. MTX 2.5 mg\nNebistar 5 mg OD\ntab xareltto 10 mg od\nTab Zetodlo-P SOS\nT. clopilet-a 75 at bedtime\nT. Folvite 5 mg OD\nT Livogen 1-0-1\nT. Zyloric 1-0-0 after bf\nOmeprazole 20mg 1-0-0 empty stomach\nThyronorm 50mcg 1-0-0 empty stomach\nT. colchicine 1-0-0\nT Gelusil MPS if pain",
+      "extracted_conditions": [
+        "atrial_fibrillation",
+        "dyslipidaemia",
+        "gout",
+        "hypothyroidism",
+        "osteoarthritis"
+      ]
+    },
+    {
+      "seed": 7,
+      "patient_id": "H4P-K5RXNYPR",
+      "issue_type": "renal_dose",
+      "pred_severity": "moderate",
+      "drugs": [
+        "glimepiride"
+      ],
+      "cause": "resolution_or_rule_mismatch",
+      "diagnoses": "LUTS; low Hb; dyslipidaemia; AWMI 2022; hypothyroid; dyspepsia; atrial fibrillation; OA; rheumatoid; gout",
+      "allergies": "",
+      "med_list": "Veltam Plus at bedtime x 15 days\nTab. Rozavel 20 mg hs\nTab Shelcal 500 twice daily (cont.)\ntab omnecoryl 10mg once daily\nT. MTX 2.5 mg\nNebistar 5 mg OD\ntab xareltto 10 mg od\nTab Zetodlo-P SOS\nT. clopilet-a 75 at bedtime\nT. Folvite 5 mg OD\nT Livogen 1-0-1\nT. Zyloric 1-0-0 after bf\nOmeprazole 20mg 1-0-0 empty stomach\nThyronorm 50mcg 1-0-0 empty stomach\nT. colchicine 1-0-0\nT Gelusil MPS if pain",
+      "extracted_conditions": [
+        "atrial_fibrillation",
+        "dyslipidaemia",
+        "gout",
+        "hypothyroidism",
+        "osteoarthritis"
+      ]
+    },
+    {
+      "seed": 7,
+      "patient_id": "H4P-NDVGVPSP",
+      "issue_type": "interaction",
+      "pred_severity": "moderate",
+      "drugs": [
+        "glibenclamide",
+        "levofloxacin"
+      ],
+      "cause": "resolution_or_rule_mismatch",
+      "diagnoses": "LRTI",
+      "allergies": "NKDA",
+      "med_list": "T Gelvo 500mg TDS x 7 days\nT. Euglucon 5 mg 0-0-1 - omit",
+      "extracted_conditions": [
+        "respiratory_infection"
+      ]
+    }
+  ],
+  "resolution_error_examples": [
+    {
+      "seed": 42,
+      "patient_id": "H4P-2LL5J91O",
+      "written_token": "tab monteleukast-LC",
+      "gold": [
+        "levocetirizine",
+        "montelukast"
+      ],
+      "pred": [
+        "montelukast"
+      ],
+      "method": "fuzzy",
+      "confidence": 0.92
+    },
+    {
+      "seed": 42,
+      "patient_id": "H4P-48T450YM",
+      "written_token": "C. Pracaa 150 1-0-1 after food",
+      "gold": [
+        "dabigatran"
+      ],
+      "pred": [
+        "pregabalin"
+      ],
+      "method": "ml_hybrid",
+      "confidence": 0.81
+    },
+    {
+      "seed": 42,
+      "patient_id": "H4P-5OCC2GJ1",
+      "written_token": "Miotlar 50mg",
+      "gold": [
+        "metoprolol"
+      ],
+      "pred": [
+        "losartan"
+      ],
+      "method": "ml_hybrid",
+      "confidence": 0.86
+    },
+    {
+      "seed": 42,
+      "patient_id": "H4P-A2IEXK36",
+      "written_token": "T monteleukast-LC HS",
+      "gold": [
+        "levocetirizine",
+        "montelukast"
+      ],
+      "pred": [
+        "montelukast"
+      ],
+      "method": "fuzzy",
+      "confidence": 0.92
+    },
+    {
+      "seed": 42,
+      "patient_id": "H4P-AYE5BBKT",
+      "written_token": "Tab. Ditr 10 0-0-1",
+      "gold": [
+        "torsemide"
+      ],
+      "pred": [
+        "cetirizine"
+      ],
+      "method": "ml_hybrid",
+      "confidence": 0.77
+    },
+    {
+      "seed": 42,
+      "patient_id": "H4P-CNJF7KJQ",
+      "written_token": "Tab. Eoglucan 0-0-1 before food",
+      "gold": [
+        "glibenclamide"
+      ],
+      "pred": [
+        "fluconazole"
+      ],
+      "method": "ml_hybrid",
+      "confidence": 0.86
+    },
+    {
+      "seed": 42,
+      "patient_id": "H4P-DQR8Z7KN",
+      "written_token": "Tab. monteleukast-LC 0-0-1",
+      "gold": [
+        "levocetirizine",
+        "montelukast"
+      ],
+      "pred": [
+        "montelukast"
+      ],
+      "method": "fuzzy",
+      "confidence": 0.92
+    },
+    {
+      "seed": 42,
+      "patient_id": "H4P-DYGLQLP5",
+      "written_token": "Insulin pen needles",
+      "gold": [],
+      "pred": [
+        "insulin isophane",
+        "insulin regular"
+      ],
+      "method": "fuzzy",
+      "confidence": 0.92
+    },
+    {
+      "seed": 42,
+      "patient_id": "H4P-EPTZECNR",
+      "written_token": "Tab. Contamel SOS for pain",
+      "gold": [
+        "tramadol"
+      ],
+      "pred": [
+        "paracetamol"
+      ],
+      "method": "ml_hybrid",
+      "confidence": 0.86
+    },
+    {
+      "seed": 42,
+      "patient_id": "H4P-QA154DB1",
+      "written_token": "T Tlnekind 80 0-0-1",
+      "gold": [
+        "telmisartan"
+      ],
+      "pred": [
+        "atorvastatin"
+      ],
+      "method": "ml_hybrid",
+      "confidence": 0.55
+    },
+    {
+      "seed": 42,
+      "patient_id": "H4P-RRDAC6UH",
+      "written_token": "Insulin pen needles",
+      "gold": [],
+      "pred": [
+        "insulin isophane",
+        "insulin regular"
+      ],
+      "method": "fuzzy",
+      "confidence": 0.92
+    },
+    {
+      "seed": 42,
+      "patient_id": "H4P-SE1WW2MJ",
+      "written_token": "Romelast 10 HS",
+      "gold": [
+        "montelukast"
+      ],
+      "pred": [
+        "rosuvastatin"
+      ],
+      "method": "ml_hybrid",
+      "confidence": 0.86
+    },
+    {
+      "seed": 42,
+      "patient_id": "H4P-SQ0KXMM0",
+      "written_token": "monteleukast-LC HS",
+      "gold": [
+        "levocetirizine",
+        "montelukast"
+      ],
+      "pred": [
+        "montelukast"
+      ],
+      "method": "fuzzy",
+      "confidence": 0.92
+    },
+    {
+      "seed": 7,
+      "patient_id": "H4P-2LL5J91O",
+      "written_token": "tab monteleukast-LC",
+      "gold": [
+        "levocetirizine",
+        "montelukast"
+      ],
+      "pred": [
+        "montelukast"
+      ],
+      "method": "fuzzy",
+      "confidence": 0.92
+    },
+    {
+      "seed": 7,
+      "patient_id": "H4P-4V9RTKE8",
+      "written_token": "Cap. Sylodl 4 1-0-1 after food",
+      "gold": [
+        "silodosin"
+      ],
+      "pred": [
+        "ferrous sulfate",
+        "folic acid"
+      ],
+      "method": "ml_hybrid",
+      "confidence": 0.87
+    },
+    {
+      "seed": 7,
+      "patient_id": "H4P-4V9RTKE8",
+      "written_token": "Cralok 3.125 BD",
+      "gold": [
+        "carvedilol"
+      ],
+      "pred": [
+        "fluticasone",
+        "salmeterol"
+      ],
+      "method": "ml_hybrid",
+      "confidence": 0.77
+    },
+    {
+      "seed": 7,
+      "patient_id": "H4P-7QZRKUCH",
+      "written_token": "T monteleukast-LC hs (old Rx)",
+      "gold": [
+        "levocetirizine",
+        "montelukast"
+      ],
+      "pred": [
+        "montelukast"
+      ],
+      "method": "fuzzy",
+      "confidence": 0.92
+    },
+    {
+      "seed": 7,
+      "patient_id": "H4P-9APK61F0",
+      "written_token": "Tab bisproleol 5 AF",
+      "gold": [
+        "bisoprolol"
+      ],
+      "pred": [
+        "metoprolol"
+      ],
+      "method": "ml_hybrid",
+      "confidence": 0.86
+    },
+    {
+      "seed": 7,
+      "patient_id": "H4P-IKLL7JD3",
+      "written_token": "OBMACORTYL 10 OD",
+      "gold": [
+        "prednisolone"
+      ],
+      "pred": [
+        "budesonide",
+        "formoterol"
+      ],
+      "method": "ml_hybrid",
+      "confidence": 0.8
+    },
+    {
+      "seed": 7,
+      "patient_id": "H4P-K5RXNYPR",
+      "written_token": "tab omnecoryl 10mg once daily",
+      "gold": [
+        "prednisolone"
+      ],
+      "pred": [
+        "glimepiride"
+      ],
+      "method": "ml_hybrid",
+      "confidence": 0.78
+    },
+    {
+      "seed": 7,
+      "patient_id": "H4P-PU08TKEN",
+      "written_token": "tab Serrenake 1.5mg 0-0-1",
+      "gold": [
+        "haloperidol"
+      ],
+      "pred": [
+        "ramipril"
+      ],
+      "method": "ml_hybrid",
+      "confidence": 0.86
+    },
+    {
+      "seed": 7,
+      "patient_id": "H4P-S068O8Z9",
+      "written_token": "L-dopa/carbidopa BD",
+      "gold": [
+        "carbidopa",
+        "levodopa"
+      ],
+      "pred": [
+        "carbidopa"
+      ],
+      "method": "ml_hybrid",
+      "confidence": 0.98
+    },
+    {
+      "seed": 7,
+      "patient_id": "H4P-SQ0KXMM0",
+      "written_token": "monteleukast-LC HS",
+      "gold": [
+        "levocetirizine",
+        "montelukast"
+      ],
+      "pred": [
+        "montelukast"
+      ],
+      "method": "fuzzy",
+      "confidence": 0.92
+    },
+    {
+      "seed": 7,
+      "patient_id": "H4P-ZZYYFAGV",
+      "written_token": "T. mafnorec SOS for pain",
+      "gold": [
+        "sildenafil"
+      ],
+      "pred": [
+        "paracetamol"
+      ],
+      "method": "ml_hybrid",
+      "confidence": 0.75
+    },
+    {
+      "seed": 2026,
+      "patient_id": "H4P-8TTOIWHB",
+      "written_token": "T. Dcloebac 50 mg sos",
+      "gold": [
+        "diclofenac"
+      ],
+      "pred": [
+        "aceclofenac"
+      ],
+      "method": "ml_hybrid",
+      "confidence": 0.78
+    },
+    {
+      "seed": 2026,
+      "patient_id": "H4P-95KDXCDH",
+      "written_token": "monteleukast-LC HS",
+      "gold": [
+        "levocetirizine",
+        "montelukast"
+      ],
+      "pred": [
+        "montelukast"
+      ],
+      "method": "fuzzy",
+      "confidence": 0.92
+    },
+    {
+      "seed": 2026,
+      "patient_id": "H4P-CNJF7KJQ",
+      "written_token": "Tab. Eoglucan 0-0-1 before food",
+      "gold": [
+        "glibenclamide"
+      ],
+      "pred": [
+        "fluconazole"
+      ],
+      "method": "ml_hybrid",
+      "confidence": 0.86
+    },
+    {
+      "seed": 2026,
+      "patient_id": "H4P-DQR8Z7KN",
+      "written_token": "Tab. monteleukast-LC 0-0-1",
+      "gold": [
+        "levocetirizine",
+        "montelukast"
+      ],
+      "pred": [
+        "montelukast"
+      ],
+      "method": "fuzzy",
+      "confidence": 0.92
+    },
+    {
+      "seed": 2026,
+      "patient_id": "H4P-K5RXNYPR",
+      "written_token": "tab omnecoryl 10mg once daily",
+      "gold": [
+        "prednisolone"
+      ],
+      "pred": [
+        "glimepiride"
+      ],
+      "method": "ml_hybrid",
+      "confidence": 0.78
+    },
+    {
+      "seed": 2026,
+      "patient_id": "H4P-OTXQHELL",
+      "written_token": "Insulin pen needles",
+      "gold": [],
+      "pred": [
+        "insulin isophane",
+        "insulin regular"
+      ],
+      "method": "fuzzy",
+      "confidence": 0.92
+    },
+    {
+      "seed": 2026,
+      "patient_id": "H4P-SE1TB894",
+      "written_token": "tab niroxen 500 sos",
+      "gold": [
+        "naproxen"
+      ],
+      "pred": [
+        "paracetamol"
+      ],
+      "method": "ml_hybrid",
+      "confidence": 0.8
+    },
+    {
+      "seed": 2026,
+      "patient_id": "H4P-ZZYYFAGV",
+      "written_token": "T. mafnorec SOS for pain",
+      "gold": [
+        "sildenafil"
+      ],
+      "pred": [
+        "ethambutol",
+        "isoniazid",
+        "pyrazinamide",
+        "rifampicin"
+      ],
+      "method": "ml_hybrid",
+      "confidence": 0.75
+    },
+    {
+      "seed": 99,
+      "patient_id": "H4P-57OHRP2T",
+      "written_token": "T. trezdne at bedtime",
+      "gold": [
+        "trazodone"
+      ],
+      "pred": [
+        "atorvastatin"
+      ],
+      "method": "ml_hybrid",
+      "confidence": 0.86
+    },
+    {
+      "seed": 99,
+      "patient_id": "H4P-7IEDR851",
+      "written_token": "T Arikipt OD night",
+      "gold": [
+        "donepezil"
+      ],
+      "pred": [
+        "atorvastatin"
+      ],
+      "method": "ml_hybrid",
+      "confidence": 0.81
+    },
+    {
+      "seed": 99,
+      "patient_id": "H4P-9APK61F0",
+      "written_token": "Tab bisproleol 5 AF",
+      "gold": [
+        "bisoprolol"
+      ],
+      "pred": [
+        "metoprolol"
+      ],
+      "method": "ml_hybrid",
+      "confidence": 0.86
+    },
+    {
+      "seed": 99,
+      "patient_id": "H4P-9R98JFEC",
+      "written_token": "amiasarane 200 mg 1-0-0",
+      "gold": [
+        "amiodarone"
+      ],
+      "pred": [
+        "cefixime"
+      ],
+      "method": "ml_hybrid",
+      "confidence": 0.8
+    },
+    {
+      "seed": 99,
+      "patient_id": "H4P-AYE5BBKT",
+      "written_token": "Tab. Ditr 10 0-0-1",
+      "gold": [
+        "torsemide"
+      ],
+      "pred": [
+        "cetirizine"
+      ],
+      "method": "ml_hybrid",
+      "confidence": 0.77
+    },
+    {
+      "seed": 99,
+      "patient_id": "H4P-CK9Y9CM9",
+      "written_token": "GABAPENT 100 mg BID",
+      "gold": [
+        "gabapentin"
+      ],
+      "pred": [
+        "gabapentin",
+        "nortriptyline"
+      ],
+      "method": "fuzzy",
+      "confidence": 0.96
+    },
+    {
+      "seed": 99,
+      "patient_id": "H4P-DSYJ6RD3",
+      "written_token": "Inj huminsulen 30/70 12U before bf",
+      "gold": [
+        "insulin isophane",
+        "insulin regular"
+      ],
+      "pred": [
+        "insulin isophane"
+      ],
+      "method": "fuzzy",
+      "confidence": 1.0
+    },
+    {
+      "seed": 99,
+      "patient_id": "H4P-HB5RWJGZ",
+      "written_token": "Insulin pen needles",
+      "gold": [],
+      "pred": [
+        "insulin isophane",
+        "insulin regular"
+      ],
+      "method": "fuzzy",
+      "confidence": 0.92
+    }
+  ],
+  "severity_mismatch_examples": []
+}
