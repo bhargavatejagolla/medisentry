@@ -248,7 +248,15 @@ def create_patient(
                     recorded_by=actor_id,
                 ))
 
-    for item in payload.get("identifiers", []):
+    identifiers_payload = payload.get("identifiers", [])
+    if not identifiers_payload and organization_id:
+        db.add(PatientIdentifierRow(
+            organization_id=organization_id,
+            patient_id=patient_row.id,
+            identifier_type="mrn",
+            identifier_value=f"MS-{patient_row.id[:8].upper()}",
+        ))
+    for item in identifiers_payload:
         identifier_type = str(item.get("type", "local")).strip().lower()
         identifier_value = str(item.get("value", "")).strip().upper()
         if not identifier_type or len(identifier_type) > 64:

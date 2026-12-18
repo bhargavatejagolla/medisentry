@@ -25,6 +25,9 @@ def reconcile(
     result = ReconciliationResult()
 
     for r in resolved:
+        status = inputs[r.input_index].status
+        if status not in (MedStatus.ACTIVE, MedStatus.UNKNOWN):
+            continue
         if r.med_id is None:
             result.unresolved.append(r)
         else:

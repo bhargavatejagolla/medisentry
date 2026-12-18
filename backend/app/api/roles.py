@@ -30,6 +30,8 @@ from ..db.models import (
     OperationalNotificationRow,
     OrganizationAccessRequestRow,
     OrganizationMembershipRow,
+    PatientAccessRow,
+    PatientIdentifierRow,
     PatientRow,
     PatientUserLinkRow,
     ProfileRow,
@@ -345,6 +347,42 @@ def approve_org_access_request(
                 date_of_birth=datetime.strptime(req.patient_dob, "%Y-%m-%d").date() if req.patient_dob else None,
             )
             db.add(pat)
+            db.flush()
+
+        existing_ident = db.scalar(
+            select(PatientIdentifierRow.id).where(
+                PatientIdentifierRow.patient_id == str(pat.id),
+                PatientIdentifierRow.organization_id == str(context.organization_id),
+            )
+        )
+        if existing_ident is None:
+            db.add(
+                PatientIdentifierRow(
+                    organization_id=str(context.organization_id),
+                    patient_id=str(pat.id),
+                    identifier_type="mrn",
+                    identifier_value=f"MS-{str(pat.id)[:8].upper()}",
+                )
+            )
+
+        existing_access = db.scalar(
+            select(PatientAccessRow.id).where(
+                PatientAccessRow.organization_id == str(context.organization_id),
+                PatientAccessRow.patient_id == str(pat.id),
+                PatientAccessRow.user_id == str(context.user_id),
+                PatientAccessRow.revoked_at.is_(None),
+            )
+        )
+        if existing_access is None:
+            db.add(
+                PatientAccessRow(
+                    organization_id=str(context.organization_id),
+                    patient_id=str(pat.id),
+                    user_id=str(context.user_id),
+                    granted_by=str(context.user_id),
+                    access_level="care_lead",
+                )
+            )
             db.flush()
 
         existing_link = db.scalar(

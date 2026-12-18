@@ -35,12 +35,12 @@ def run_assessment(
     rec = reconcile(patient.medications, resolved)
 
     alerts: list[Alert] = []
-    alerts += check_interactions(reference, patient, resolved)
-    alerts += check_renal(reference, patient, resolved)
-    alerts += check_contraindications(reference, patient, resolved)
+    alerts += check_interactions(reference, patient, rec.active_resolved)
+    alerts += check_renal(reference, patient, rec.active_resolved)
+    alerts += check_contraindications(reference, patient, rec.active_resolved)
     alerts += check_duplicates(reference, rec)
 
-    poly = review_polypharmacy(reference, patient, resolved, alerts)
+    poly = review_polypharmacy(reference, patient, rec.active_resolved, alerts)
 
     alerts = prioritize(alerts, patient)
     alerts = [explain(a, prose_formatter=prose_formatter) for a in alerts]
@@ -54,7 +54,7 @@ def run_assessment(
         review_recommended=sum(
             1 for a in alerts if a.severity == Severity.REVIEW_RECOMMENDED
         ),
-        unresolved_medications=len([r for r in resolved if r.med_id is None]),
+        unresolved_medications=len(rec.unresolved),
     )
 
     return AssessmentResponse(

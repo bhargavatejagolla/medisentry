@@ -1,0 +1,100 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 300" width="100%" height="300" role="img" aria-label="MediSentry — Clinical Medication Safety Intelligence Platform">
+  <defs>
+    <linearGradient id="bgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#06131C"/>
+      <stop offset="55%" stop-color="#0D2632"/>
+      <stop offset="100%" stop-color="#123C46"/>
+    </linearGradient>
+    <radialGradient id="aquaGlow" cx="78%" cy="48%" r="42%">
+      <stop offset="0%" stop-color="#22C7C0" stop-opacity="0.28"/>
+      <stop offset="55%" stop-color="#69D9F0" stop-opacity="0.08"/>
+      <stop offset="100%" stop-color="#06131C" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="violetGlow" cx="20%" cy="20%" r="45%">
+      <stop offset="0%" stop-color="#A99BFF" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#06131C" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="titleGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#E8F4F5"/>
+      <stop offset="55%" stop-color="#69D9F0"/>
+      <stop offset="100%" stop-color="#22C7C0"/>
+    </linearGradient>
+    <linearGradient id="lineGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#22C7C0" stop-opacity="0"/>
+      <stop offset="50%" stop-color="#22C7C0" stop-opacity="0.9"/>
+      <stop offset="100%" stop-color="#A99BFF" stop-opacity="0"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Background -->
+  <rect width="1200" height="300" rx="16" fill="url(#bgGrad)"/>
+  <rect width="1200" height="300" rx="16" fill="url(#aquaGlow)"/>
+  <rect width="1200" height="300" rx="16" fill="url(#violetGlow)"/>
+
+  <!-- Subtle clinical grid -->
+  <g stroke="#22C7C0" stroke-opacity="0.07" stroke-width="1">
+    <line x1="0" y1="60" x2="1200" y2="60"/>
+    <line x1="0" y1="120" x2="1200" y2="120"/>
+    <line x1="0" y1="180" x2="1200" y2="180"/>
+    <line x1="0" y1="240" x2="1200" y2="240"/>
+    <line x1="200" y1="0" x2="200" y2="300"/>
+    <line x1="400" y1="0" x2="400" y2="300"/>
+    <line x1="600" y1="0" x2="600" y2="300"/>
+    <line x1="800" y1="0" x2="800" y2="300"/>
+    <line x1="1000" y1="0" x2="1000" y2="300"/>
+  </g>
+
+  <!-- Animated Orbital Safety Shield & Molecular Nodes (Right) -->
+  <g transform="translate(955, 150)">
+    <circle r="98" fill="none" stroke="#22C7C0" stroke-opacity="0.22" stroke-width="1.2" stroke-dasharray="6 6">
+      <animateTransform attributeName="transform" type="rotate" from="0" to="360" dur="36s" repeatCount="indefinite"/>
+    </circle>
+    <circle r="72" fill="none" stroke="#69D9F0" stroke-opacity="0.32" stroke-width="1.4" stroke-dasharray="14 8">
+      <animateTransform attributeName="transform" type="rotate" from="360" to="0" dur="24s" repeatCount="indefinite"/>
+    </circle>
+    <circle r="44" fill="#0D2632" fill-opacity="0.85" stroke="#22C7C0" stroke-width="1.6">
+      <animate attributeName="r" values="42;46;42" dur="4s" repeatCount="indefinite"/>
+    </circle>
+
+    <!-- Pulse wave -->
+    <circle r="44" fill="none" stroke="#22C7C0" stroke-width="1.5" opacity="0.7">
+      <animate attributeName="r" values="44;106" dur="3.4s" repeatCount="indefinite"/>
+      <animate attributeName="opacity" values="0.65;0" dur="3.4s" repeatCount="indefinite"/>
+    </circle>
+
+    <!-- Shield icon -->
+    <path d="M0 -24 L20 -15 L20 2 C20 16 11 26 0 31 C-11 26 -20 16 -20 2 L-20 -15 Z" fill="none" stroke="#69D9F0" stroke-width="2.2" stroke-linejoin="round"/>
+    <path d="M-8 2 L-2 8 L10 -5" fill="none" stroke="#22C7C0" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+
+    <!-- Orbiting nodes -->
+    <g>
+      <animateTransform attributeName="transform" type="rotate" from="0" to="360" dur="14s" repeatCount="indefinite"/>
+      <circle cx="98" cy="0" r="5" fill="#22C7C0"/>
+      <circle cx="-98" cy="0" r="4" fill="#A99BFF"/>
+    </g>
+    <g>
+      <animateTransform attributeName="transform" type="rotate" from="120" to="480" dur="18s" repeatCount="indefinite"/>
+      <circle cx="72" cy="0" r="4.5" fill="#69D9F0"/>
+    </g>
+  </g>
+
+  <!-- Animated signal beam -->
+  <rect x="64" y="228" width="660" height="2" fill="url(#lineGrad)">
+    <animate attributeName="opacity" values="0.35;0.95;0.35" dur="3.5s" repeatCount="indefinite"/>
+  </rect>
+
+  <!-- Eyebrow pill -->
+  <rect x="64" y="46" width="334" height="28" rx="14" fill="#123C46" fill-opacity="0.7" stroke="#22C7C0" stroke-opacity="0.45"/>
+  <circle cx="82" cy="60" r="4" fill="#22C7C0">
+    <animate attributeName="opacity" values="1;0.3;1" dur="2s" repeatCount="indefinite"/>
+  </circle>
+  <text x="96" y="64" fill="#69D9F0" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="12" font-weight="600" letter-spacing="1.2">ZENITH '26 · HC-04 CLINICAL SAFETY</text>
+
+  <!-- Title & Subtitle -->
+  <text x="64" y="130" fill="url(#titleGrad)" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="54" font-weight="800" letter-spacing="-0.5">MediSentry</text>
+  <text x="64" y="168" fill="#E8F4F5" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="20" font-weight="500">The Medication Safety Second Pair of Eyes</text>
+  <text x="64" y="202" fill="#9EC3CA" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="14.5">Consolidated multi-doctor medication reconciliation · Deterministic clinical intelligence · Four-portal RBAC</text>
+
+  <!-- Bottom feature tags -->
+  <text x="64" y="258" fill="#69D9F0" font-family="Consolas, monospace" font-size="12.5">FastAPI · Next.js 16 · PostgreSQL RLS · PaddleOCR/Tesseract · Deterministic Safety Core</text>
+</svg>

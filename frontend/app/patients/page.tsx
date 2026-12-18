@@ -116,7 +116,6 @@ export default function PatientsPage() {
       </div>
 
       {q.isFetching && !q.isLoading && <p className="type-small text-[var(--foreground-muted)]" role="status">Updating patient results…</p>}
-      {q.isFetching && !q.isLoading && <p className="type-small text-[var(--foreground-muted)]" role="status">Updating patient results…</p>}
       {list.length === 0 ? (
         <Card><CardContent className="flex flex-col items-center py-12 text-center">
           <Users className="mb-3 h-8 w-8 text-[var(--foreground-subtle)]" />
@@ -133,7 +132,7 @@ export default function PatientsPage() {
             <TableBody>{list.map((p) => (
               <TableRow key={p.id}>
                 <TableCell><div className="font-medium">{p.preferred_name || p.display_name || `Patient ${p.id.slice(0, 8)}`}</div><div className="type-data text-xs text-[var(--foreground-muted)]">{p.display_name && p.preferred_name ? p.display_name : p.id.slice(0, 8)}</div></TableCell>
-                <TableCell className="type-data">{p.identifiers?.[0]?.value ?? "—"}</TableCell>
+                <TableCell className="type-data">{p.identifiers?.[0]?.value || `MS-${p.id.slice(0, 8).toUpperCase()}`}</TableCell>
                 <TableCell className="type-data">{p.age ?? "—"}</TableCell>
                 <TableCell className="type-data">{p.egfr ?? "—"}</TableCell>
                 <TableCell className="type-data">{p.medications.length}</TableCell>

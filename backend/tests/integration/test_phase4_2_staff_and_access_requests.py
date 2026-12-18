@@ -16,6 +16,8 @@ from app.db.models import (
     OrganizationAccessRequestRow,
     OrganizationMembershipRow,
     OrganizationRow,
+    PatientAccessRow,
+    PatientIdentifierRow,
     PermissionRow,
     ProfileRow,
     RolePermissionRow,
@@ -165,5 +167,71 @@ def test_phase4_2_staff_lifecycle_and_access_request_auditing() -> None:
             assert len(notifs) == 2
         finally:
             check_db.close()
+    finally:
+        app.dependency_overrides.clear()
+
+
+def test_phase4_2_patient_link_approval_grants_access_and_identifier() -> None:
+    session_factory = _setup_mem_db()
+    db = session_factory()
+
+    org_id = str(uuid4())
+    db.add(OrganizationRow(id=org_id, name="Chandrapuri Demo", slug="chandrapuri-patient-link", status="active"))
+
+    admin_role_id = str(uuid4())
+    db.add(RoleRow(id=admin_role_id, name="organization_administrator", description="Admin"))
+    perms = {c: str(uuid4()) for c in ("organization.manage", "membership.role.assign", "patient.read")}
+    for code, pid in perms.items():
+        db.add(PermissionRow(id=pid, code=code, description=code))
+    db.flush()
+    for pid in perms.values():
+        db.add(RolePermissionRow(role_id=admin_role_id, permission_id=pid))
+
+    admin_uid = str(uuid4())
+    patient_uid = str(uuid4())
+    db.add(ProfileRow(id=admin_uid, email="admin2@hosp.org", display_name="Admin", status="active"))
+    db.add(ProfileRow(id=patient_uid, email="charan@hosp.org", display_name="Charan Teja", status="active"))
+    db.add(OrganizationMembershipRow(id=str(uuid4()), organization_id=org_id, user_id=admin_uid, role_id=admin_role_id, status="active"))
+
+    req_id = str(uuid4())
+    db.add(
+        OrganizationAccessRequestRow(
+            id=req_id,
+            organization_id=org_id,
+            requester_user_id=patient_uid,
+            request_type="patient_link",
+            patient_display_name="Charan Teja",
+            status="pending",
+        )
+    )
+    db.commit()
+    db.close()
+
+    def override_db():
+        s = session_factory()
+        try:
+            yield s
+        finally:
+            s.close()
+
+    app.dependency_overrides[get_db] = override_db
+    app.dependency_overrides[get_current_user] = lambda: AuthenticatedUser(
+        id=UUID(admin_uid), email="admin2@hosp.org", role="authenticated"
+    )
+
+    try:
+        client = TestClient(app)
+        headers = {"X-Organization-ID": org_id}
+
+        approve_res = client.post(f"/roles/access-requests/{req_id}/approve", headers=headers, json={})
+        assert approve_res.status_code == 200, approve_res.text
+
+        patients_res = client.get("/patients", headers=headers)
+        assert patients_res.status_code == 200, patients_res.text
+        rows = patients_res.json()
+        assert len(rows) == 1
+        assert rows[0]["display_name"] == "Charan Teja"
+        assert rows[0]["identifiers"]
+        assert rows[0]["identifiers"][0]["value"].startswith("MS-")
     finally:
         app.dependency_overrides.clear()
