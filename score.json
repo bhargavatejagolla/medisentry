@@ -1,0 +1,76 @@
+{
+  "primary_score": 0.98481,
+  "score_range": "0 (worst) to 1 (best)",
+  "components": {
+    "serious_recall": 0.993415,
+    "near_miss_serious_recall": 1.0,
+    "precision_all": 0.988615,
+    "graded_recall_non_minor": 0.994654,
+    "resolution_accuracy": 0.99934,
+    "base_score": 0.994757,
+    "noise_alerts_per_patient": 0.02,
+    "alert_fatigue_multiplier": 0.99
+  },
+  "counts": {
+    "patients_scored": 1500,
+    "true_issues": 3241,
+    "true_serious": 1063,
+    "true_near_miss": 90,
+    "alerts_scored": 2635,
+    "alerts_matched": 2605,
+    "false_alerts": 30,
+    "alerts_on_minor_issues": 0,
+    "alerts_ignored_unknown_patient": 0,
+    "tokens_scored": 9087,
+    "tokens_without_prediction": 0,
+    "patients_without_resolution_rows": 0
+  },
+  "per_issue_type": {
+    "interaction": {
+      "serious_true": 582,
+      "serious_recall": 1.0,
+      "alerts": 1533,
+      "alerts_matched": 1521
+    },
+    "duplicate_therapy": {
+      "serious_true": 213,
+      "serious_recall": 1.0,
+      "alerts": 264,
+      "alerts_matched": 261
+    },
+    "renal_dose": {
+      "serious_true": 119,
+      "serious_recall": 1.0,
+      "alerts": 636,
+      "alerts_matched": 634
+    },
+    "contraindication": {
+      "serious_true": 149,
+      "serious_recall": 0.953,
+      "alerts": 202,
+      "alerts_matched": 189
+    }
+  },
+  "resolution_accuracy_misspelled": 0.996106,
+  "resolution_accuracy_by_token_kind": {
+    "abbreviation": 1.0,
+    "brand_variant": 1.0,
+    "exact_brand": 1.0,
+    "generic": 1.0,
+    "generic_combo": 1.0,
+    "misspelled_brand": 0.996,
+    "misspelled_generic": 1.0,
+    "misspelled_truncated": 0.9844,
+    "non_drug": 1.0,
+    "synonym": 1.0
+  },
+  "constants": {
+    "W_SERIOUS_RECALL": 0.4,
+    "W_NEAR_MISS_RECALL": 0.15,
+    "W_PRECISION": 0.15,
+    "W_GRADED_RECALL": 0.15,
+    "W_RESOLUTION": 0.15,
+    "NOISE_TOLERANCE": 2.0,
+    "MINOR_NOISE_WEIGHT": 0.25
+  }
+}

@@ -15,7 +15,7 @@ _CONDITION_SYNONYMS: dict[str, tuple[str, ...]] = {
     "dyslipidaemia": ("dyslipidaemia", "dyslipidemia", "hyperlipidemia", "hyperlipidaemia", "high cholesterol"),
     "ckd": ("ckd", "chronic kidney", "renal failure", "crf", "esrd", "kidney disease", "diabetic nephropathy"),
     "cad": ("cad", "coronary artery", "ihd", "ischemic heart", "ischaemic heart", "post mi", "mi", "angina", "acs", "cabg", "ptca", "pci"),
-    "heart_failure": ("chf", "ccf", "hf", "hfref", "hfpef", "hfpeef", "heart failure", "heart falure", "cardiac failure", "caridac failure", "lvf", "cardiomyopathy"),
+    "heart_failure": ("chf", "ccf", "hf", "hfref", "hfpef", "hfpeef", "heart failure", "heart falure", "cardiac failure", "caridac failure", "lvf", "cardiomyopathy", "dcmp"),
     "atrial_fibrillation": ("af", "afib", "a-fib", "atrial fibrillation"),
     "stroke": ("cva", "stroke", "tia", "cerebrovascular"),
     "dvt_pe": ("dvt", "pe", "pulmonary embolism", "deep vein thrombosis", "vte"),

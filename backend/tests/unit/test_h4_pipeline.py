@@ -344,5 +344,14 @@ def test_h4_adversarial_edge_cases(monkeypatch: pytest.MonkeyPatch) -> None:
     )
     assert any(a.issue_type == "duplicate_therapy" and a.drugs_involved == "metformin" for a in alerts_dup)
 
+    # Stop markers ([discont.], (withdrawn), omit) mark entry stopped while preserving resolved identity
+    for stopped_tok in ("Tab Metformin 500 [discont.]", "Tab Metformin (withdrawn)", "omit Tab Metformin"):
+        st = resolver.resolve_entry(stopped_tok)
+        assert st.is_stopped is True
+        assert st.generics == ("metformin",)
+
+    # DCMP maps to heart_failure
+    assert "heart_failure" in extract_active_conditions("DCMP; HTN", "NKDA", "N", ref)
+
 
 

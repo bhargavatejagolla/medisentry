@@ -100,8 +100,6 @@ H4P-0K2ICFW7,renal_dose,moderate,silodosin,Reduce silodosin to 4 mg/day,0.99
 H4P-0KA8SRND,duplicate_therapy,major,paracetamol,Paracetamol from two products - risk of exceeding 4 g/day (liver toxicity); keep one source,0.96
 H4P-0KA8SRND,interaction,moderate,furosemide;mefenamic acid,"Avoid regular NSAID; monitor renal function, BP and fluid status",0.99
 H4P-0KA8SRND,renal_dose,moderate,mefenamic acid,Avoid prolonged use; lowest dose for shortest time; monitor creatinine and potassium,0.99
-H4P-0LRX7FCW,interaction,major,atorvastatin;clarithromycin,Limit atorvastatin to 20 mg/day or suspend during course,0.99
-H4P-0LRX7FCW,renal_dose,moderate,clarithromycin,Halve the clarithromycin dose,0.99
 H4P-0LRX7FCW,renal_dose,moderate,tramadol,Increase tramadol interval to every 12 h; max 200 mg/day,0.99
 H4P-0M0NPVKH,contraindication,contraindicated,isotretinoin,Avoid isotretinoin in pregnancy (Category X teratogen risk).,0.95
 H4P-0M0NPVKH,contraindication,major,doxycycline,Avoid doxycycline in pregnancy if safer alternative exists (Category D).,0.99
@@ -291,8 +289,6 @@ H4P-1RW7QVXP,interaction,moderate,diclofenac;valsartan,Avoid regular NSAID; if n
 H4P-1RW7QVXP,renal_dose,moderate,diclofenac,Avoid prolonged use; lowest dose for shortest time; monitor creatinine and potassium,0.99
 H4P-1SOCDE9P,duplicate_therapy,major,paracetamol,Paracetamol from two products - risk of exceeding 4 g/day (liver toxicity); keep one source,0.99
 H4P-1SOCDE9P,interaction,moderate,ibuprofen;telmisartan,Avoid regular NSAID; if needed short course with renal monitoring,0.99
-H4P-1SOGYDW2,interaction,moderate,chlorthalidone;ibuprofen,"Avoid regular NSAID; monitor renal function, BP and fluid status",0.86
-H4P-1SOGYDW2,interaction,moderate,ibuprofen;losartan,Avoid regular NSAID; if needed short course with renal monitoring,0.99
 H4P-1T889YYO,contraindication,major,ibuprofen,Avoid NSAIDs in cirrhosis; paracetamol up to 2 g/day,0.99
 H4P-1T889YYO,contraindication,major,nimesulide,Avoid NSAIDs in cirrhosis; paracetamol up to 2 g/day,0.99
 H4P-1T889YYO,duplicate_therapy,major,ibuprofen;nimesulide,"Stop one NSAID - never combine two NSAIDs (GI bleed, AKI)",0.99
@@ -334,7 +330,6 @@ H4P-1Y0KL6HL,duplicate_therapy,moderate,domperidone;itopride,Two prokinetics / d
 H4P-20IAP8DH,interaction,major,aceclofenac;aspirin,Avoid regular NSAID; if needed take aspirin first and add PPI,0.94
 H4P-20IAP8DH,interaction,major,aceclofenac;clopidogrel,Avoid NSAID if possible; if needed use shortest course with a PPI,0.94
 H4P-23CPYV82,contraindication,major,ibuprofen,Avoid NSAIDs with peptic ulcer/previous GI bleed; if unavoidable use with a PPI after specialist review,0.99
-H4P-23CPYV82,interaction,major,losartan;potassium chloride,Avoid routine potassium supplements; check serum potassium,0.99
 H4P-23CPYV82,interaction,moderate,ibuprofen;losartan,Avoid regular NSAID; if needed short course with renal monitoring,0.99
 H4P-25XAMZ9J,interaction,major,aceclofenac;aspirin,Avoid regular NSAID; if needed take aspirin first and add PPI,0.99
 H4P-25XAMZ9J,interaction,moderate,aceclofenac;losartan,Avoid regular NSAID; if needed short course with renal monitoring,0.99
@@ -428,7 +423,6 @@ H4P-2RXW7ICV,interaction,moderate,digoxin;torsemide,Monitor potassium and digoxi
 H4P-2RXW7ICV,renal_dose,moderate,digoxin,"Reduce digoxin dose and monitor serum level, potassium and heart rate",0.99
 H4P-2SAO69H1,interaction,moderate,calcium carbonate;ciprofloxacin,Separate doses (antibiotic 2 h before or 6 h after),0.99
 H4P-2TAXHEIR,duplicate_therapy,moderate,alprazolam;clonazepam,"Two benzodiazepines / duplicated - keep one (sedation, falls, respiratory depression)",0.99
-H4P-2X26HIZE,duplicate_therapy,major,ibuprofen,"Stop one NSAID - never combine two NSAIDs (GI bleed, AKI)",0.99
 H4P-2X26HIZE,interaction,major,ibuprofen;lithium,Avoid; if unavoidable monitor lithium levels closely,0.86
 H4P-2X26HIZE,interaction,major,lithium;losartan,Avoid or monitor lithium levels closely,0.86
 H4P-2X26HIZE,interaction,moderate,alendronate;calcium carbonate,Take bisphosphonate fasting; separate by >= 30-60 min,0.99
@@ -489,7 +483,6 @@ H4P-351YK3T2,renal_dose,moderate,metformin,"Do not initiate; if already taking, 
 H4P-36E6I8MG,interaction,moderate,calcium carbonate;levothyroxine,Separate by at least 4 hours; recheck TSH,0.99
 H4P-37EMAP00,interaction,major,aspirin;etoricoxib,Avoid regular NSAID; if needed take aspirin first and add PPI,0.99
 H4P-37EMAP00,interaction,moderate,etoricoxib;losartan,Avoid regular NSAID; if needed short course with renal monitoring,0.99
-H4P-38NMXFB8,interaction,major,etoricoxib;rivaroxaban,Avoid the NSAID; use paracetamol,0.8
 H4P-38NMXFB8,interaction,moderate,atorvastatin;diltiazem,Monitor for myopathy; use lower dose,0.86
 H4P-39HROIRX,interaction,moderate,calcium carbonate;levothyroxine,Separate by at least 4 hours; recheck TSH,0.99
 H4P-39HROIRX,renal_dose,moderate,metformin,"Do not initiate; if already taking, review and limit to max 1000 mg/day",1.0
@@ -515,7 +508,6 @@ H4P-3A7J8EOO,interaction,major,escitalopram;tramadol,Avoid; choose a non-seroton
 H4P-3ASKRBQQ,duplicate_therapy,moderate,clonazepam;etizolam,"Two benzodiazepines / duplicated - keep one (sedation, falls, respiratory depression)",0.99
 H4P-3BUWCB0G,renal_dose,moderate,glimepiride,Start at 1 mg/day and titrate cautiously (hypoglycaemia risk in CKD),0.99
 H4P-3C2LLT6L,contraindication,major,clonazepam,Avoid clonazepam in pregnancy if safer alternative exists (Category D).,0.99
-H4P-3CP02EZL,interaction,moderate,ibuprofen;telmisartan,Avoid regular NSAID; if needed short course with renal monitoring,0.99
 H4P-3DEQPX9W,duplicate_therapy,major,dabigatran;rivaroxaban,Two anticoagulants - confirm whether this is a planned bridge; otherwise stop one (bleeding),0.83
 H4P-3DEQPX9W,renal_dose,major,dabigatran,Avoid dabigatran at CrCl < 30 (contraindicated in EU labelling; bleeding),0.99
 H4P-3DEQPX9W,renal_dose,major,rivaroxaban,Avoid rivaroxaban at CrCl < 15,0.83
@@ -639,8 +631,6 @@ H4P-3NLO0R78,renal_dose,moderate,domperidone,Reduce domperidone dosing to once o
 H4P-3NLO0R78,renal_dose,moderate,hydrochlorothiazide,Thiazide ineffective at eGFR < 30 - consider a loop diuretic,0.86
 H4P-3NLO0R78,renal_dose,moderate,sitagliptin,Reduce sitagliptin to 25 mg once daily,0.99
 H4P-3NMJTDZU,interaction,major,aceclofenac;aspirin,Avoid regular NSAID; if needed take aspirin first and add PPI,0.99
-H4P-3NMJTDZU,interaction,major,atorvastatin;clarithromycin,Limit atorvastatin to 20 mg/day or suspend during course,0.86
-H4P-3NMJTDZU,interaction,major,clarithromycin;ondansetron,"Avoid combination if possible; if needed check ECG (QTc), potassium and magnesium",0.86
 H4P-3NMJTDZU,renal_dose,moderate,aceclofenac,Avoid prolonged use; lowest dose for shortest time; monitor creatinine and potassium,0.99
 H4P-3OZ4QNSS,interaction,major,fenofibrate;rosuvastatin,Use only if benefit justifies; lower statin dose; monitor CK and muscle symptoms,0.86
 H4P-3OZ4QNSS,contraindication,moderate,rosuvastatin,Review statin: avoid if decompensated; monitor LFTs,0.86
@@ -732,7 +722,6 @@ H4P-45ILVNER,interaction,major,enalapril;lithium,Avoid or monitor lithium levels
 H4P-45ILVNER,interaction,major,enalapril;telmisartan,Avoid combination; use one agent,0.8
 H4P-45ILVNER,interaction,major,hydrochlorothiazide;lithium,Avoid; if essential reduce lithium dose and monitor levels,0.86
 H4P-45ILVNER,interaction,major,lithium;telmisartan,Avoid or monitor lithium levels closely,0.86
-H4P-46NTOYEO,interaction,major,enalapril;spironolactone,"Avoid or monitor potassium and creatinine closely (only with specialist indication, e.g. HFrEF)",0.99
 H4P-479QXRTP,interaction,moderate,aspirin;escitalopram,Monitor for bleeding; consider gastroprotection,0.94
 H4P-479QXRTP,interaction,moderate,clopidogrel;escitalopram,Monitor for bleeding; consider gastroprotection,0.94
 H4P-48PI9P15,interaction,major,aceclofenac;methotrexate,Avoid with high-dose MTX; with low-dose weekly MTX use only with monitoring of FBC and renal function,0.99
@@ -829,7 +818,7 @@ H4P-4TQLRKAT,interaction,contraindicated,clarithromycin;domperidone,Contraindica
 H4P-4TQLRKAT,interaction,major,atorvastatin;clarithromycin,Limit atorvastatin to 20 mg/day or suspend during course,0.99
 H4P-4TQLRKAT,interaction,moderate,ibuprofen;telmisartan,Avoid regular NSAID; if needed short course with renal monitoring,0.99
 H4P-4U9Z3BM3,interaction,moderate,aspirin;sertraline,Monitor for bleeding; consider gastroprotection,0.99
-H4P-4UXDIMDJ,contraindication,major,aceclofenac,Avoid NSAIDs with peptic ulcer/previous GI bleed; if unavoidable use with a PPI after specialist review,0.97
+H4P-4UXDIMDJ,contraindication,major,aceclofenac,Avoid NSAIDs in heart failure; use paracetamol or topical agents,0.97
 H4P-4UXDIMDJ,interaction,major,aceclofenac;methotrexate,Avoid with high-dose MTX; with low-dose weekly MTX use only with monitoring of FBC and renal function,0.97
 H4P-4UXDIMDJ,interaction,moderate,aceclofenac;ramipril,Avoid regular NSAID; if needed short course with renal monitoring,0.97
 H4P-4UXDIMDJ,interaction,moderate,aceclofenac;torsemide,"Avoid regular NSAID; monitor renal function, BP and fluid status",0.97
@@ -1079,7 +1068,6 @@ H4P-6NH5D8H3,interaction,major,clopidogrel;omeprazole,Switch to pantoprazole (or
 H4P-6OA22C00,interaction,moderate,aspirin;escitalopram,Monitor for bleeding; consider gastroprotection,0.99
 H4P-6OA22C00,interaction,moderate,clopidogrel;escitalopram,Monitor for bleeding; consider gastroprotection,0.99
 H4P-6PBBRDTU,contraindication,moderate,hydrochlorothiazide,Review need for diuretic; consider alternative antihypertensive (e.g. losartan),0.99
-H4P-6QGRN7OK,interaction,major,spironolactone;telmisartan,"Avoid or monitor potassium and creatinine closely (only with specialist indication, e.g. HFrEF)",0.99
 H4P-6QM6O57I,duplicate_therapy,major,paracetamol,Paracetamol from two products - risk of exceeding 4 g/day (liver toxicity); keep one source,0.99
 H4P-6QM6O57I,interaction,major,clopidogrel;nimesulide,Avoid NSAID if possible; if needed use shortest course with a PPI,0.99
 H4P-6QM9LKDH,interaction,moderate,diclofenac;losartan,Avoid regular NSAID; if needed short course with renal monitoring,0.89
@@ -1218,7 +1206,6 @@ H4P-7LKNLPJB,interaction,major,mefenamic acid;warfarin,"Avoid the NSAID; use par
 H4P-7LUZOQ34,interaction,major,acenocoumarol;metronidazole,Avoid or reduce VKA dose with close INR monitoring,0.79
 H4P-7LUZOQ34,interaction,moderate,acenocoumarol;levothyroxine,Monitor INR closely when starting/stopping; adjust dose,0.99
 H4P-7MJPZN4N,interaction,major,aspirin;ibuprofen,Avoid regular NSAID; if needed take aspirin first and add PPI,0.99
-H4P-7MJPZN4N,interaction,major,losartan;potassium chloride,Avoid routine potassium supplements; check serum potassium,0.99
 H4P-7MJPZN4N,interaction,moderate,hydrochlorothiazide;ibuprofen,"Avoid regular NSAID; monitor renal function, BP and fluid status",0.99
 H4P-7MJPZN4N,interaction,moderate,ibuprofen;losartan,Avoid regular NSAID; if needed short course with renal monitoring,0.99
 H4P-7MNBQ9U8,interaction,moderate,escitalopram;sumatriptan,Monitor; educate patient on symptoms,0.99
@@ -2599,7 +2586,6 @@ H4P-EV5MEWAT,interaction,moderate,acenocoumarol;sertraline,Monitor for bleeding 
 H4P-EV5MEWAT,interaction,moderate,amiodarone;metoprolol,Use only with ECG/heart-rate monitoring; reduce beta-blocker dose,0.9
 H4P-EV5MEWAT,interaction,moderate,rivaroxaban;sertraline,Monitor for bleeding (and INR if on warfarin/acenocoumarol); consider PPI,0.99
 H4P-EVKKUXL9,interaction,major,aspirin;ibuprofen,Avoid regular NSAID; if needed take aspirin first and add PPI,0.99
-H4P-EVZEOULR,interaction,major,atorvastatin;clarithromycin,Limit atorvastatin to 20 mg/day or suspend during course,0.99
 H4P-EWSBCW7F,contraindication,moderate,hydrochlorothiazide,Review need for diuretic; consider alternative antihypertensive (e.g. losartan),0.99
 H4P-EWSBCW7F,interaction,moderate,aceclofenac;hydrochlorothiazide,"Avoid regular NSAID; monitor renal function, BP and fluid status",0.99
 H4P-EWSBCW7F,interaction,moderate,aceclofenac;telmisartan,Avoid regular NSAID; if needed short course with renal monitoring,0.99
@@ -2814,12 +2800,8 @@ H4P-GNAXGBIY,interaction,moderate,calcium carbonate;levothyroxine,Separate by at
 H4P-GOQPBZM5,contraindication,moderate,hydrochlorothiazide,Review need for diuretic; consider alternative antihypertensive (e.g. losartan),0.99
 H4P-GOQPBZM5,interaction,moderate,carvedilol;glimepiride,Educate on hypoglycaemia (sweating may be the only sign); monitor glucose; cardioselective agents preferred,0.94
 H4P-GP96DVS5,interaction,moderate,ferrous fumarate;norfloxacin,Separate doses (antibiotic 2 h before or 6 h after),0.99
-H4P-GQTI4AQC,duplicate_therapy,major,etoricoxib;ibuprofen,"Stop one NSAID - never combine two NSAIDs (GI bleed, AKI)",0.86
-H4P-GQTI4AQC,interaction,major,aspirin;etoricoxib,Avoid regular NSAID; if needed take aspirin first and add PPI,0.99
 H4P-GQTI4AQC,interaction,major,aspirin;ibuprofen,Avoid regular NSAID; if needed take aspirin first and add PPI,0.86
-H4P-GQTI4AQC,interaction,major,clopidogrel;etoricoxib,Avoid NSAID if possible; if needed use shortest course with a PPI,0.99
 H4P-GQTI4AQC,interaction,major,clopidogrel;ibuprofen,Avoid NSAID if possible; if needed use shortest course with a PPI,0.86
-H4P-GQTI4AQC,interaction,moderate,etoricoxib;losartan,Avoid regular NSAID; if needed short course with renal monitoring,0.99
 H4P-GQTI4AQC,interaction,moderate,ibuprofen;losartan,Avoid regular NSAID; if needed short course with renal monitoring,0.86
 H4P-GR809LAN,duplicate_therapy,major,telmisartan;valsartan,"Two ARBs / same ARB twice - keep one (hypotension, hyperkalaemia, AKI)",0.99
 H4P-GR809LAN,interaction,major,potassium chloride;spironolactone,Avoid potassium supplements with potassium-sparing diuretics,0.86
@@ -3069,7 +3051,6 @@ H4P-I9DWOV13,interaction,major,aceclofenac;aspirin,Avoid regular NSAID; if neede
 H4P-I9DWOV13,interaction,moderate,aceclofenac;telmisartan,Avoid regular NSAID; if needed short course with renal monitoring,0.86
 H4P-I9DWOV13,renal_dose,moderate,aceclofenac,Avoid prolonged use; lowest dose for shortest time; monitor creatinine and potassium,0.86
 H4P-I9J49J7T,contraindication,contraindicated,propranolol,"Stop; use a cardioselective beta-blocker only if essential, or another drug class",0.99
-H4P-I9J49J7T,interaction,major,aspirin;diclofenac,Avoid regular NSAID; if needed take aspirin first and add PPI,0.99
 H4P-I9J49J7T,interaction,major,propranolol;salmeterol,Avoid; use a cardioselective beta-blocker if one is essential,0.99
 H4P-IAV3EKAD,interaction,major,aspirin;ibuprofen,Avoid regular NSAID; if needed take aspirin first and add PPI,0.99
 H4P-IAV3EKAD,interaction,major,ibuprofen;ticagrelor,Avoid NSAID if possible; if needed use shortest course with a PPI,0.99
@@ -3160,6 +3141,7 @@ H4P-IVAM133O,interaction,moderate,acenocoumarol;paracetamol,Monitor INR closely 
 H4P-IWJ4SNS9,duplicate_therapy,major,paracetamol,Paracetamol from two products - risk of exceeding 4 g/day (liver toxicity); keep one source,0.99
 H4P-IWJ4SNS9,interaction,moderate,calcium carbonate;doxycycline,Separate doses (antibiotic 2 h before or 6 h after),0.96
 H4P-IWJ4SNS9,interaction,moderate,calcium carbonate;levothyroxine,Separate by at least 4 hours; recheck TSH,0.96
+H4P-IX6KOJXU,contraindication,major,aceclofenac,Avoid NSAIDs in heart failure; use paracetamol or topical agents,0.86
 H4P-IX6KOJXU,duplicate_therapy,major,telmisartan;valsartan,"Two ARBs / same ARB twice - keep one (hypotension, hyperkalaemia, AKI)",0.99
 H4P-IX6KOJXU,interaction,major,aceclofenac;aspirin,Avoid regular NSAID; if needed take aspirin first and add PPI,0.86
 H4P-IX6KOJXU,interaction,major,aceclofenac;clopidogrel,Avoid NSAID if possible; if needed use shortest course with a PPI,0.86
@@ -3187,7 +3169,6 @@ H4P-IY36TAAK,renal_dose,moderate,rosuvastatin,Start rosuvastatin 5 mg; max 10 mg
 H4P-IY36TAAK,renal_dose,moderate,sitagliptin,Reduce sitagliptin to 25 mg once daily,0.99
 H4P-IZ945SSY,interaction,moderate,methotrexate;rabeprazole,Monitor; consider H2 blocker with high-dose MTX,0.99
 H4P-IZ945SSY,renal_dose,moderate,methotrexate,Reduce methotrexate dose (~50%) and monitor blood counts/LFT/creatinine,0.99
-H4P-IZ9JAY14,interaction,moderate,amlodipine;clarithromycin,Prefer azithromycin; monitor BP,0.86
 H4P-IZS4WZ9R,interaction,moderate,aspirin;sertraline,Monitor for bleeding; consider gastroprotection,0.99
 H4P-IZS4WZ9R,interaction,moderate,nortriptyline;sertraline,Use lower TCA dose; monitor,0.99
 H4P-IZYDRHGS,contraindication,moderate,atorvastatin,Review statin: avoid if decompensated; monitor LFTs,0.99
@@ -3265,7 +3246,6 @@ H4P-JM9TBE2F,interaction,moderate,diclofenac;telmisartan,Avoid regular NSAID; if
 H4P-JN230IUO,interaction,major,fenofibrate;rosuvastatin,Use only if benefit justifies; lower statin dose; monitor CK and muscle symptoms,0.86
 H4P-JRQT8KY1,contraindication,major,aceclofenac,Avoid NSAIDs in heart failure; use paracetamol or topical agents,0.97
 H4P-JRQT8KY1,duplicate_therapy,major,paracetamol,Paracetamol from two products - risk of exceeding 4 g/day (liver toxicity); keep one source,0.97
-H4P-JRQT8KY1,duplicate_therapy,major,spironolactone,Duplicated potassium-sparing diuretic - keep one (hyperkalaemia),0.99
 H4P-JRQT8KY1,interaction,major,atorvastatin;clarithromycin,Limit atorvastatin to 20 mg/day or suspend during course,0.99
 H4P-JRQT8KY1,interaction,major,perindopril;spironolactone,"Avoid or monitor potassium and creatinine closely (only with specialist indication, e.g. HFrEF)",0.92
 H4P-JRQT8KY1,renal_dose,major,aceclofenac,Avoid NSAIDs at eGFR < 30 (risk of acute kidney injury); use paracetamol / topical options,0.97
@@ -3286,9 +3266,6 @@ H4P-JTF1I556,interaction,moderate,amitriptyline;escitalopram,Use lower TCA dose;
 H4P-JTF1I556,interaction,moderate,escitalopram;naproxen,Monitor for bleeding; consider gastroprotection,0.99
 H4P-JUCO9CEO,interaction,major,potassium chloride;ramipril,Avoid routine potassium supplements; check serum potassium,0.99
 H4P-JUCO9CEO,interaction,moderate,glimepiride;metoprolol,Educate on hypoglycaemia (sweating may be the only sign); monitor glucose; cardioselective agents preferred,0.86
-H4P-JUIK18QJ,interaction,major,atorvastatin;clarithromycin,Limit atorvastatin to 20 mg/day or suspend during course,0.99
-H4P-JUIK18QJ,interaction,moderate,amlodipine;clarithromycin,Prefer azithromycin; monitor BP,0.99
-H4P-JUIK18QJ,interaction,moderate,clarithromycin;glimepiride,Monitor glucose closely; consider dose reduction,0.86
 H4P-JUIK18QJ,renal_dose,moderate,glimepiride,Start at 1 mg/day and titrate cautiously (hypoglycaemia risk in CKD),0.86
 H4P-JUIK18QJ,renal_dose,moderate,metformin,"Do not initiate; if already taking, review and limit to max 1000 mg/day",0.86
 H4P-JUNXI5MT,contraindication,contraindicated,thiocolchicoside,Avoid thiocolchicoside in pregnancy (Category X teratogen risk).,0.8
@@ -3388,11 +3365,8 @@ H4P-KHHCVY8K,interaction,major,ciprofloxacin;domperidone,"Avoid combination if p
 H4P-KIDGM17G,interaction,major,spironolactone;telmisartan,"Avoid or monitor potassium and creatinine closely (only with specialist indication, e.g. HFrEF)",0.99
 H4P-KIFFN609,interaction,moderate,ferrous ascorbate;levothyroxine,Separate by at least 4 hours; recheck TSH,0.99
 H4P-KJM3A3F9,interaction,moderate,ferrous ascorbate;levothyroxine,Separate by at least 4 hours; recheck TSH,0.99
-H4P-KJMKJMQN,duplicate_therapy,major,diclofenac;nimesulide,"Stop one NSAID - never combine two NSAIDs (GI bleed, AKI)",0.99
-H4P-KJMKJMQN,interaction,major,acenocoumarol;diclofenac,"Avoid the NSAID; use paracetamol. If unavoidable: shortest course, add PPI, monitor INR",0.93
 H4P-KJMKJMQN,interaction,major,acenocoumarol;nimesulide,"Avoid the NSAID; use paracetamol. If unavoidable: shortest course, add PPI, monitor INR",0.93
 H4P-KJMKJMQN,interaction,moderate,acenocoumarol;paracetamol,Monitor INR closely when starting/stopping; adjust dose,0.93
-H4P-KJMKJMQN,interaction,moderate,diclofenac;ramipril,Avoid regular NSAID; if needed short course with renal monitoring,0.86
 H4P-KJMKJMQN,interaction,moderate,nimesulide;ramipril,Avoid regular NSAID; if needed short course with renal monitoring,0.86
 H4P-KK1TK5P5,duplicate_therapy,major,aceclofenac;etoricoxib,"Stop one NSAID - never combine two NSAIDs (GI bleed, AKI)",0.86
 H4P-KK1TK5P5,interaction,major,aceclofenac;aspirin,Avoid regular NSAID; if needed take aspirin first and add PPI,0.86
@@ -3763,8 +3737,6 @@ H4P-M6QK1IJ5,interaction,moderate,aceclofenac;hydrochlorothiazide,"Avoid regular
 H4P-M6QK1IJ5,interaction,moderate,aceclofenac;telmisartan,Avoid regular NSAID; if needed short course with renal monitoring,0.99
 H4P-M86WZCIC,duplicate_therapy,moderate,alprazolam;clonazepam,"Two benzodiazepines / duplicated - keep one (sedation, falls, respiratory depression)",0.99
 H4P-M86WZCIC,interaction,moderate,fluoxetine;sumatriptan,Monitor; educate patient on symptoms,0.9
-H4P-M88XIC1P,interaction,major,atorvastatin;clarithromycin,Limit atorvastatin to 20 mg/day or suspend during course,0.99
-H4P-M88XIC1P,interaction,moderate,clarithromycin;nifedipine,Prefer azithromycin; monitor BP,0.99
 H4P-M8E1LVJQ,interaction,major,aspirin;nimesulide,Avoid regular NSAID; if needed take aspirin first and add PPI,0.99
 H4P-M8E1LVJQ,interaction,moderate,ferrous ascorbate;levothyroxine,Separate by at least 4 hours; recheck TSH,0.86
 H4P-M8E1LVJQ,interaction,moderate,hydrochlorothiazide;nimesulide,"Avoid regular NSAID; monitor renal function, BP and fluid status",0.86
@@ -3798,7 +3770,6 @@ H4P-MAKC2SXW,renal_dose,moderate,methotrexate,Reduce methotrexate dose (~50%) an
 H4P-MAKC2SXW,renal_dose,moderate,perindopril,Start perindopril at 2 mg/day; max 8 mg/day,0.99
 H4P-MAKC2SXW,renal_dose,moderate,trimetazidine,Reduce trimetazidine to 35 mg once daily,0.99
 H4P-MAR9YQ4J,contraindication,major,aceclofenac,Avoid NSAIDs with peptic ulcer/previous GI bleed; if unavoidable use with a PPI after specialist review,0.95
-H4P-MAR9YQ4J,interaction,moderate,amlodipine;clarithromycin,Prefer azithromycin; monitor BP,0.86
 H4P-MAR9YQ4J,renal_dose,moderate,aceclofenac,Avoid prolonged use; lowest dose for shortest time; monitor creatinine and potassium,0.95
 H4P-MCTECKHY,interaction,contraindicated,ramipril;sacubitril,Contraindicated: stop ACE inhibitor >= 36 h before starting sacubitril/valsartan,0.94
 H4P-MCTECKHY,interaction,major,ramipril;spironolactone,"Avoid or monitor potassium and creatinine closely (only with specialist indication, e.g. HFrEF)",0.99
@@ -3955,7 +3926,6 @@ H4P-MW4LNSR4,interaction,moderate,aspirin;sertraline,Monitor for bleeding; consi
 H4P-MWWGIU3A,interaction,moderate,duloxetine;naproxen,Monitor for bleeding; consider gastroprotection,0.99
 H4P-MWWGIU3A,interaction,moderate,losartan;naproxen,Avoid regular NSAID; if needed short course with renal monitoring,0.99
 H4P-N07YIVI3,interaction,moderate,ibuprofen;telmisartan,Avoid regular NSAID; if needed short course with renal monitoring,0.99
-H4P-N0BZOZB7,interaction,major,spironolactone;telmisartan,"Avoid or monitor potassium and creatinine closely (only with specialist indication, e.g. HFrEF)",0.99
 H4P-N0ENQM6Z,renal_dose,moderate,metformin,"Do not initiate; if already taking, review and limit to max 1000 mg/day",0.99
 H4P-N0ENQM6Z,renal_dose,moderate,ramipril,Start ramipril at 1.25 mg/day; max 5 mg/day; monitor potassium and creatinine,0.99
 H4P-N0ENQM6Z,renal_dose,moderate,vildagliptin,Reduce vildagliptin to 50 mg once daily,1.0
@@ -4288,10 +4258,6 @@ H4P-PO38E0KW,interaction,major,aspirin;ibuprofen,Avoid regular NSAID; if needed 
 H4P-PO38E0KW,interaction,major,clopidogrel;ibuprofen,Avoid NSAID if possible; if needed use shortest course with a PPI,0.99
 H4P-PO38E0KW,interaction,moderate,ibuprofen;telmisartan,Avoid regular NSAID; if needed short course with renal monitoring,0.99
 H4P-PO38E0KW,renal_dose,moderate,ibuprofen,Avoid prolonged use; lowest dose for shortest time; monitor creatinine and potassium,0.99
-H4P-PO5ENI12,interaction,major,atorvastatin;clarithromycin,Limit atorvastatin to 20 mg/day or suspend during course,0.99
-H4P-PO5ENI12,interaction,major,clarithromycin;hydroxychloroquine,"Avoid combination if possible; if needed check ECG (QTc), potassium and magnesium",0.98
-H4P-PO5ENI12,interaction,moderate,amlodipine;clarithromycin,Prefer azithromycin; monitor BP,0.86
-H4P-PO5ENI12,interaction,moderate,clarithromycin;glimepiride,Monitor glucose closely; consider dose reduction,0.94
 H4P-PO5ENI12,interaction,moderate,methotrexate;pantoprazole,Monitor; consider H2 blocker with high-dose MTX,0.99
 H4P-PO5ENI12,renal_dose,moderate,glimepiride,Start at 1 mg/day and titrate cautiously (hypoglycaemia risk in CKD),0.94
 H4P-PO5ENI12,renal_dose,moderate,metformin,"Do not initiate; if already taking, review and limit to max 1000 mg/day",0.94
@@ -4569,8 +4535,6 @@ H4P-RJ7BGZ1Z,interaction,major,acenocoumarol;ibuprofen,"Avoid the NSAID; use par
 H4P-RJ7BGZ1Z,interaction,moderate,acenocoumarol;paracetamol,Monitor INR closely when starting/stopping; adjust dose,0.99
 H4P-RJVJX4B9,duplicate_therapy,major,glimepiride,Two sulfonylureas / same sulfonylurea twice - keep one (severe hypoglycaemia),0.99
 H4P-RJVJX4B9,interaction,moderate,glimepiride;sulfamethoxazole,Monitor glucose closely; consider dose reduction,0.99
-H4P-RKOBWBCM,interaction,major,aspirin;ibuprofen,Avoid regular NSAID; if needed take aspirin first and add PPI,0.99
-H4P-RKOBWBCM,interaction,major,clopidogrel;ibuprofen,Avoid NSAID if possible; if needed use shortest course with a PPI,0.99
 H4P-RKOBWBCM,interaction,moderate,amlodipine;clarithromycin,Prefer azithromycin; monitor BP,0.99
 H4P-RMJM7MH6,interaction,moderate,ibuprofen;ramipril,Avoid regular NSAID; if needed short course with renal monitoring,0.99
 H4P-RO2991Q9,duplicate_therapy,major,paracetamol,Paracetamol from two products - risk of exceeding 4 g/day (liver toxicity); keep one source,0.86
@@ -4618,7 +4582,6 @@ H4P-RSUTLOXL,interaction,moderate,escitalopram;nimesulide,Monitor for bleeding; 
 H4P-RSUTLOXL,interaction,moderate,nimesulide;torsemide,"Avoid regular NSAID; monitor renal function, BP and fluid status",0.97
 H4P-RSUTLOXL,renal_dose,moderate,nimesulide,Avoid prolonged use; lowest dose for shortest time; monitor creatinine and potassium,0.99
 H4P-RU9ZXE93,interaction,major,colchicine;rosuvastatin,Monitor for muscle symptoms; consider dose reduction,0.86
-H4P-RU9ZXE93,interaction,major,losartan;spironolactone,"Avoid or monitor potassium and creatinine closely (only with specialist indication, e.g. HFrEF)",0.91
 H4P-RWGEDV9B,duplicate_therapy,major,paracetamol,Paracetamol from two products - risk of exceeding 4 g/day (liver toxicity); keep one source,0.99
 H4P-RWGEDV9B,interaction,moderate,aceclofenac;enalapril,Avoid regular NSAID; if needed short course with renal monitoring,0.99
 H4P-RXFYYY35,interaction,moderate,etoricoxib;telmisartan,Avoid regular NSAID; if needed short course with renal monitoring,0.99
@@ -4660,7 +4623,6 @@ H4P-S748LU3D,duplicate_therapy,major,clopidogrel,Two P2Y12 inhibitors / clopidog
 H4P-S748LU3D,interaction,major,apixaban;aspirin,Avoid unless clear indication; cardiology review; add PPI,0.99
 H4P-S748LU3D,interaction,major,apixaban;clopidogrel,Confirm indication and duration of combined therapy; add PPI,0.99
 H4P-S8JZXAGE,duplicate_therapy,major,mefenamic acid;naproxen,"Stop one NSAID - never combine two NSAIDs (GI bleed, AKI)",0.99
-H4P-S9KXKG40,interaction,major,sertraline;tramadol,Avoid; choose a non-serotonergic analgesic,0.97
 H4P-SAJIZRLO,interaction,major,potassium chloride;telmisartan,Avoid routine potassium supplements; check serum potassium,0.99
 H4P-SAJIZRLO,interaction,moderate,prazosin;sildenafil,Start lowest PDE5 dose; patient stable on alpha-blocker first,0.99
 H4P-SBBXZ8CP,interaction,major,clopidogrel;etoricoxib,Avoid NSAID if possible; if needed use shortest course with a PPI,0.86
@@ -4699,7 +4661,6 @@ H4P-SEV6J5U1,interaction,moderate,escitalopram;nimesulide,Monitor for bleeding; 
 H4P-SFK2Y516,duplicate_therapy,major,paracetamol,Paracetamol from two products - risk of exceeding 4 g/day (liver toxicity); keep one source,0.99
 H4P-SFK2Y516,interaction,major,duloxetine;tramadol,Avoid; choose a non-serotonergic analgesic,0.99
 H4P-SGEC7PVZ,contraindication,contraindicated,amoxicillin,Stop; use a non-penicillin alternative,0.91
-H4P-SH2Y3ZTH,interaction,moderate,glibenclamide;sulfamethoxazole,Monitor glucose closely; consider dose reduction,0.99
 H4P-SH7THPMY,renal_dose,moderate,glimepiride,Start at 1 mg/day and titrate cautiously (hypoglycaemia risk in CKD),0.91
 H4P-SHLTHAY9,interaction,major,nimesulide;warfarin,"Avoid the NSAID; use paracetamol. If unavoidable: shortest course, add PPI, monitor INR",0.99
 H4P-SHLTHAY9,interaction,moderate,paracetamol;warfarin,Monitor INR closely when starting/stopping; adjust dose,0.99
@@ -4863,6 +4824,7 @@ H4P-TJ1ZJ6CI,interaction,moderate,ibuprofen;telmisartan,Avoid regular NSAID; if 
 H4P-TMU1ZVXK,contraindication,contraindicated,amoxicillin,Stop; use a non-penicillin alternative,0.99
 H4P-TMY4597H,duplicate_therapy,major,paracetamol,Paracetamol from two products - risk of exceeding 4 g/day (liver toxicity); keep one source,0.99
 H4P-TMY4597H,renal_dose,moderate,trimetazidine,Reduce trimetazidine to 35 mg once daily,1.0
+H4P-TNMBGQ5P,contraindication,major,aceclofenac,Avoid NSAIDs in heart failure; use paracetamol or topical agents,0.99
 H4P-TNMBGQ5P,duplicate_therapy,major,paracetamol,Paracetamol from two products - risk of exceeding 4 g/day (liver toxicity); keep one source,0.97
 H4P-TNMBGQ5P,interaction,major,spironolactone;valsartan,"Avoid or monitor potassium and creatinine closely (only with specialist indication, e.g. HFrEF)",0.94
 H4P-TNMBGQ5P,interaction,moderate,aceclofenac;sertraline,Monitor for bleeding; consider gastroprotection,0.99
@@ -4908,7 +4870,7 @@ H4P-TXP8U9HG,interaction,major,atorvastatin;fenofibrate,Use only if benefit just
 H4P-TXP8U9HG,interaction,moderate,aceclofenac;telmisartan,Avoid regular NSAID; if needed short course with renal monitoring,0.99
 H4P-TXP8U9HG,renal_dose,moderate,aceclofenac,Avoid prolonged use; lowest dose for shortest time; monitor creatinine and potassium,0.99
 H4P-TXP8U9HG,renal_dose,moderate,fenofibrate,Use the lowest fenofibrate dose and monitor creatinine,0.99
-H4P-TXZKA3O4,interaction,major,aspirin;diclofenac,Avoid regular NSAID; if needed take aspirin first and add PPI,0.99
+H4P-TXZKA3O4,contraindication,major,diclofenac,Avoid NSAIDs in heart failure; use paracetamol or topical agents,0.99
 H4P-TXZKA3O4,interaction,moderate,diclofenac;furosemide,"Avoid regular NSAID; monitor renal function, BP and fluid status",0.99
 H4P-TXZKA3O4,interaction,moderate,diclofenac;spironolactone,Avoid NSAID; monitor potassium/creatinine,0.99
 H4P-TXZKA3O4,renal_dose,moderate,diclofenac,Avoid prolonged use; lowest dose for shortest time; monitor creatinine and potassium,0.99
@@ -4995,17 +4957,12 @@ H4P-UF72E4LI,renal_dose,moderate,aceclofenac,Avoid prolonged use; lowest dose fo
 H4P-UF72E4LI,renal_dose,moderate,gabapentin,Reduce gabapentin dose (CrCl 30-59: 400-1400 mg/day in 2 doses),0.99
 H4P-UF72E4LI,renal_dose,moderate,glimepiride,Start at 1 mg/day and titrate cautiously (hypoglycaemia risk in CKD),0.98
 H4P-UF72E4LI,renal_dose,moderate,metformin,"Do not initiate; if already taking, review and limit to max 1000 mg/day",0.99
-H4P-UFK46TB0,interaction,major,potassium chloride;ramipril,Avoid routine potassium supplements; check serum potassium,0.99
 H4P-UFK46TB0,interaction,moderate,aceclofenac;ramipril,Avoid regular NSAID; if needed short course with renal monitoring,0.99
 H4P-UFUGBJ3J,duplicate_therapy,major,gliclazide;glimepiride,Two sulfonylureas / same sulfonylurea twice - keep one (severe hypoglycaemia),0.99
 H4P-UFXMYMRU,interaction,major,atorvastatin;itraconazole,Limit atorvastatin to 20 mg/day or suspend during course,0.99
-H4P-UJ8AB7AV,duplicate_therapy,major,diclofenac;etoricoxib,"Stop one NSAID - never combine two NSAIDs (GI bleed, AKI)",0.99
-H4P-UJ8AB7AV,interaction,major,aspirin;diclofenac,Avoid regular NSAID; if needed take aspirin first and add PPI,0.99
 H4P-UJ8AB7AV,interaction,major,aspirin;etoricoxib,Avoid regular NSAID; if needed take aspirin first and add PPI,0.99
-H4P-UJ8AB7AV,interaction,major,clopidogrel;diclofenac,Avoid NSAID if possible; if needed use shortest course with a PPI,0.99
 H4P-UJ8AB7AV,interaction,major,clopidogrel;etoricoxib,Avoid NSAID if possible; if needed use shortest course with a PPI,0.99
 H4P-UJ8AB7AV,interaction,major,clopidogrel;omeprazole,Switch to pantoprazole (or rabeprazole),0.99
-H4P-UJ8AB7AV,renal_dose,moderate,diclofenac,Avoid prolonged use; lowest dose for shortest time; monitor creatinine and potassium,0.99
 H4P-UJ8AB7AV,renal_dose,moderate,etoricoxib,Avoid prolonged use; lowest dose for shortest time; monitor creatinine and potassium,1.0
 H4P-UJJCBWHZ,interaction,moderate,aceclofenac;chlorthalidone,"Avoid regular NSAID; monitor renal function, BP and fluid status",0.86
 H4P-UJJCBWHZ,interaction,moderate,aceclofenac;losartan,Avoid regular NSAID; if needed short course with renal monitoring,0.86
@@ -5420,6 +5377,8 @@ H4P-X7NMNQVX,interaction,moderate,aceclofenac;lisinopril,Avoid regular NSAID; if
 H4P-X7NMNQVX,interaction,moderate,aceclofenac;spironolactone,Avoid NSAID; monitor potassium/creatinine,0.99
 H4P-X7NMNQVX,interaction,moderate,aceclofenac;torsemide,"Avoid regular NSAID; monitor renal function, BP and fluid status",0.99
 H4P-X7NMNQVX,renal_dose,moderate,aceclofenac,Avoid prolonged use; lowest dose for shortest time; monitor creatinine and potassium,0.99
+H4P-X9OJBYE9,contraindication,major,nimesulide,Avoid NSAIDs in heart failure; use paracetamol or topical agents,0.99
+H4P-X9OJBYE9,contraindication,major,pioglitazone,Stop pioglitazone; choose another antidiabetic (e.g. SGLT2 inhibitor/DPP-4 inhibitor),0.99
 H4P-X9OJBYE9,duplicate_therapy,major,losartan;valsartan,"Two ARBs / same ARB twice - keep one (hypotension, hyperkalaemia, AKI)",0.86
 H4P-X9OJBYE9,duplicate_therapy,major,paracetamol,Paracetamol from two products - risk of exceeding 4 g/day (liver toxicity); keep one source,0.99
 H4P-X9OJBYE9,interaction,major,losartan;spironolactone,"Avoid or monitor potassium and creatinine closely (only with specialist indication, e.g. HFrEF)",0.86
@@ -5518,21 +5477,13 @@ H4P-XWSJPPFK,interaction,moderate,amiodarone;dabigatran,Consider dose reduction 
 H4P-XWSJPPFK,interaction,moderate,diclofenac;telmisartan,Avoid regular NSAID; if needed short course with renal monitoring,0.86
 H4P-XWSJPPFK,interaction,moderate,nimesulide;telmisartan,Avoid regular NSAID; if needed short course with renal monitoring,0.86
 H4P-XWYUHOK0,duplicate_therapy,moderate,domperidone;itopride,Two prokinetics / duplicated domperidone - keep one (extrapyramidal and QT risk),0.99
-H4P-XYPVQFBB,contraindication,major,etoricoxib,Avoid NSAIDs in heart failure; use paracetamol or topical agents,0.99
 H4P-XYPVQFBB,duplicate_therapy,major,losartan;valsartan,"Two ARBs / same ARB twice - keep one (hypotension, hyperkalaemia, AKI)",0.99
-H4P-XYPVQFBB,interaction,major,aspirin;etoricoxib,Avoid regular NSAID; if needed take aspirin first and add PPI,0.99
 H4P-XYPVQFBB,interaction,major,aspirin;rivaroxaban,Avoid unless clear indication; cardiology review; add PPI,0.9
-H4P-XYPVQFBB,interaction,major,etoricoxib;rivaroxaban,Avoid the NSAID; use paracetamol,0.9
 H4P-XYPVQFBB,interaction,major,losartan;spironolactone,"Avoid or monitor potassium and creatinine closely (only with specialist indication, e.g. HFrEF)",0.99
 H4P-XYPVQFBB,interaction,major,spironolactone;valsartan,"Avoid or monitor potassium and creatinine closely (only with specialist indication, e.g. HFrEF)",0.99
-H4P-XYPVQFBB,renal_dose,major,etoricoxib,Avoid NSAIDs at eGFR < 30 (risk of acute kidney injury); use paracetamol / topical options,0.99
 H4P-XYPVQFBB,renal_dose,major,rivaroxaban,Avoid rivaroxaban at CrCl < 15,0.9
 H4P-XYPVQFBB,renal_dose,major,spironolactone,Avoid spironolactone at eGFR < 30 (hyperkalaemia),0.99
 H4P-XYPVQFBB,interaction,moderate,alendronate;calcium carbonate,Take bisphosphonate fasting; separate by >= 30-60 min,0.99
-H4P-XYPVQFBB,interaction,moderate,etoricoxib;losartan,Avoid regular NSAID; if needed short course with renal monitoring,0.99
-H4P-XYPVQFBB,interaction,moderate,etoricoxib;spironolactone,Avoid NSAID; monitor potassium/creatinine,0.99
-H4P-XYPVQFBB,interaction,moderate,etoricoxib;torsemide,"Avoid regular NSAID; monitor renal function, BP and fluid status",0.86
-H4P-XYPVQFBB,interaction,moderate,etoricoxib;valsartan,Avoid regular NSAID; if needed short course with renal monitoring,0.99
 H4P-XYPVQFBB,renal_dose,moderate,alendronate,Alendronate not recommended at CrCl < 35,1.0
 H4P-XYPVQFBB,renal_dose,moderate,dapagliflozin,Do not initiate below eGFR 25; little glucose-lowering effect - review indication,0.99
 H4P-XYPVQFBB,renal_dose,moderate,sacubitril,Start sacubitril/valsartan at 24/26 mg twice daily; monitor potassium,0.99
@@ -5785,9 +5736,7 @@ H4P-ZISSQI84,interaction,major,clopidogrel;diclofenac,Avoid NSAID if possible; i
 H4P-ZISSQI84,interaction,moderate,diclofenac;hydrochlorothiazide,"Avoid regular NSAID; monitor renal function, BP and fluid status",0.98
 H4P-ZISSQI84,interaction,moderate,diclofenac;telmisartan,Avoid regular NSAID; if needed short course with renal monitoring,0.98
 H4P-ZIXAASFT,interaction,major,atorvastatin;itraconazole,Limit atorvastatin to 20 mg/day or suspend during course,0.99
-H4P-ZK5OEDCR,interaction,major,losartan;spironolactone,"Avoid or monitor potassium and creatinine closely (only with specialist indication, e.g. HFrEF)",0.99
 H4P-ZK5OEDCR,renal_dose,major,metformin,Stop metformin (contraindicated at eGFR < 30: lactic acidosis risk),0.99
-H4P-ZK5OEDCR,renal_dose,major,spironolactone,Avoid spironolactone at eGFR < 30 (hyperkalaemia),0.99
 H4P-ZK5OEDCR,duplicate_therapy,moderate,isosorbide dinitrate;isosorbide mononitrate,"Two long-acting nitrates - keep one (hypotension, headache, tolerance)",0.99
 H4P-ZK5OEDCR,renal_dose,moderate,febuxostat,Limit febuxostat to 40 mg/day (CrCl 15-29),0.9
 H4P-ZK810M2L,renal_dose,moderate,gabapentin,Reduce gabapentin dose (CrCl 30-59: 400-1400 mg/day in 2 doses),0.99
@@ -5833,6 +5782,7 @@ H4P-ZWQQDKBL,renal_dose,moderate,aceclofenac,Avoid prolonged use; lowest dose fo
 H4P-ZWQQDKBL,renal_dose,moderate,glimepiride,Start at 1 mg/day and titrate cautiously (hypoglycaemia risk in CKD),0.94
 H4P-ZWQQDKBL,renal_dose,moderate,metformin,"Do not initiate; if already taking, review and limit to max 1000 mg/day",0.94
 H4P-ZWQQDKBL,renal_dose,moderate,methotrexate,Reduce methotrexate dose (~50%) and monitor blood counts/LFT/creatinine,0.99
+H4P-ZXSLAU00,contraindication,major,ibuprofen,Avoid NSAIDs in heart failure; use paracetamol or topical agents,0.99
 H4P-ZXSLAU00,interaction,moderate,alendronate;calcium carbonate,Take bisphosphonate fasting; separate by >= 30-60 min,0.91
 H4P-ZXSLAU00,interaction,moderate,alendronate;ferrous sulfate,Take bisphosphonate fasting; separate by >= 30-60 min,0.86
 H4P-ZXSLAU00,interaction,moderate,furosemide;ibuprofen,"Avoid regular NSAID; monitor renal function, BP and fluid status",0.99

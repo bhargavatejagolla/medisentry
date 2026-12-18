@@ -27,7 +27,7 @@ _STOP_WORDS = {
 }
 
 _STOPPED_RE = re.compile(
-    r"\b(?:stopped|discontinued|stop\b|d/c|withheld|hold\b|omitted)\b",
+    r"\b(?:stopped|discontinued|discont\.?|stop\b|d/c|withheld|withdrawn|hold\b|omit(?:ted)?\b)",
     re.IGNORECASE,
 )
 
@@ -182,9 +182,9 @@ class H4MedicationResolver:
             return ResolvedEntry(entry, (), 1.0, "non_drug", is_stopped=is_stopped)
 
         # Strip leading/trailing stopped/discontinued markers before resolving the drug name
-        clean_entry = re.sub(r"^\s*(?:x|stop(?:ped)?|d/c|hold)\s+", "", entry, flags=re.IGNORECASE)
+        clean_entry = re.sub(r"^\s*(?:x|stop(?:ped)?|d/c|hold|omit(?:ted)?)\s+", "", entry, flags=re.IGNORECASE)
         if is_stopped:
-            clean_entry = _STOPPED_RE.split(clean_entry, maxsplit=1)[0].strip(" -,(;")
+            clean_entry = _STOPPED_RE.split(clean_entry, maxsplit=1)[0].strip(" -,(;[")
         if not clean_entry:
             clean_entry = entry
 

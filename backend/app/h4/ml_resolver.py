@@ -17,10 +17,10 @@ import numpy as np
 
 _ARTIFACT_PATH = Path(__file__).resolve().parent / "artifacts" / "h4_ml_resolver.joblib"
 
-_NOISE_PREFIX_RE = re.compile(r"^\s*(?:x|stop(?:ped)?|d/c|hold)\s+", re.IGNORECASE)
+_NOISE_PREFIX_RE = re.compile(r"^\s*(?:x|stop(?:ped)?|d/c|hold|omit(?:ted)?)\s+", re.IGNORECASE)
 _DOSE_TAIL_RE = re.compile(
     r"\b\d+(?:\.\d+)?\s*(?:mg|mcg|g|gm|ml|iu|u|%)?(?:/\d+(?:\.\d+)?\s*(?:mg|mcg|ml))?\b"
-    r"|\b\d+-\d+-\d+\b|\b(?:od|bd|tds|qid|hs|sos|prn|bid|tid|bbf|abf|sr|xr|er|cr|ds|tab|tabs|cap|caps|inj|syp|syr|mdi|rotacap|inh|puff|puffs|night|morning|daily|weekly|continue|cont|stopped|stop|hold|d/c|discontinued|omitted|withheld)\b",
+    r"|\b\d+-\d+-\d+\b|\b(?:od|bd|tds|qid|hs|sos|prn|bid|tid|bbf|abf|sr|xr|er|cr|ds|tab|tabs|cap|caps|inj|syp|syr|mdi|rotacap|inh|puff|puffs|night|morning|daily|weekly|continue|cont|stopped|stop|hold|d/c|discontinued|discont\.?|omitted|omit|withheld|withdrawn)\b",
     re.IGNORECASE,
 )
 
