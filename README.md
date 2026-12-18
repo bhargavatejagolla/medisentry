@@ -210,6 +210,16 @@ npm run build
 | **Precision / Graded Recall** | `0.9677` / `0.9725` | **`0.9684` / `0.9828`** | Alert-fatigue multiplier: `0.9720` |
 | **Unseen 20% Patient Holdout (ML Only)** | — | **`0.9893` Acc** | `300` unseen patients (`1,771` entries) · ECE `0.0045` · Brier `0.0085` |
 
+> [!TIP]
+> **Why Neuro-Symbolic AI Wins Here:** On noisy prescription strings (`"T Arikipt OD night"` → `donepezil`, `"Tab. Psntap"` → `pantoprazole`), character n-gram TF-IDF + `LinearSVC` + Platt calibration resolves unseen misspellings at **98.93%** accuracy in milliseconds with **0.45% ECE**, while deterministic clinical rules guarantee **100% near-miss recall** and **zero hallucinated alerts**.
+
+### 3-Minute Judge Walkthrough
+1. **Reproduce HC-04 Benchmark (`0.9540`)**: Run `run_h4.py --split train` + `evaluate.py` above to verify `0.9981` misspelled resolution and `1.0000` near-miss recall.
+2. **Patient Portal (`/portal`)**: Inspect verified vs patient-reported provenance and upload a prescription for OCR extraction.
+3. **Pharmacist Workspace (`/pharmacy`, `/medications`)**: Review OCR drafts, resolve brand/generic & combination products, and escalate concerns.
+4. **Clinician Workspace (`/clinical`, `/patients`, `/safety`, `/assessments/[id]`)**: Run a deterministic assessment, inspect 6-dimension prioritized alerts & `RelationshipGraph`, and review/resolve with optimistic concurrency.
+5. **Administrator Workspace (`/settings`)**: Approve `patient_link` / staff requests (auto-provisioning `MS-...` MRNs), inspect live PostgreSQL RBAC (`9 roles · 24 permissions`), and review audit trails.
+
 ---
 
 ## 🤖 AI Usage, Open-Source & Originality Declaration
