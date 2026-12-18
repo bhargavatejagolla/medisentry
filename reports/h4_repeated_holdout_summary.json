@@ -1,0 +1,126 @@
+{
+  "seeds": [
+    42,
+    7,
+    2026,
+    99,
+    123
+  ],
+  "per_seed": [
+    {
+      "seed": 42,
+      "holdout_patients": 300,
+      "near_misses_in_split": 13,
+      "primary_score": 0.944187,
+      "resolution_accuracy": 0.99266,
+      "serious_recall": 0.966981,
+      "near_miss_recall": 1.0,
+      "precision_all": 0.961759,
+      "graded_recall": 0.978599,
+      "alert_fatigue_multiplier": 0.966667,
+      "noise_per_patient": 0.066667
+    },
+    {
+      "seed": 7,
+      "holdout_patients": 300,
+      "near_misses_in_split": 20,
+      "primary_score": 0.9673,
+      "resolution_accuracy": 0.994092,
+      "serious_recall": 0.983871,
+      "near_miss_recall": 1.0,
+      "precision_all": 0.979592,
+      "graded_recall": 0.982935,
+      "alert_fatigue_multiplier": 0.98,
+      "noise_per_patient": 0.04
+    },
+    {
+      "seed": 2026,
+      "holdout_patients": 300,
+      "near_misses_in_split": 14,
+      "primary_score": 0.91679,
+      "resolution_accuracy": 0.99557,
+      "serious_recall": 0.958525,
+      "near_miss_recall": 0.928571,
+      "precision_all": 0.951087,
+      "graded_recall": 0.968635,
+      "alert_fatigue_multiplier": 0.955,
+      "noise_per_patient": 0.09
+    },
+    {
+      "seed": 99,
+      "holdout_patients": 300,
+      "near_misses_in_split": 18,
+      "primary_score": 0.94048,
+      "resolution_accuracy": 0.992126,
+      "serious_recall": 0.965347,
+      "near_miss_recall": 0.944444,
+      "precision_all": 0.964876,
+      "graded_recall": 0.976987,
+      "alert_fatigue_multiplier": 0.971667,
+      "noise_per_patient": 0.056667
+    },
+    {
+      "seed": 123,
+      "holdout_patients": 300,
+      "near_misses_in_split": 19,
+      "primary_score": 0.926083,
+      "resolution_accuracy": 0.995197,
+      "serious_recall": 0.963636,
+      "near_miss_recall": 1.0,
+      "precision_all": 0.949389,
+      "graded_recall": 0.973166,
+      "alert_fatigue_multiplier": 0.951667,
+      "noise_per_patient": 0.096667
+    }
+  ],
+  "aggregate": {
+    "primary_score": {
+      "mean": 0.939,
+      "std": 0.0173,
+      "min": 0.9168,
+      "max": 0.9673
+    },
+    "resolution_accuracy": {
+      "mean": 0.9939,
+      "std": 0.0014,
+      "min": 0.9921,
+      "max": 0.9956
+    },
+    "serious_recall": {
+      "mean": 0.9677,
+      "std": 0.0086,
+      "min": 0.9585,
+      "max": 0.9839
+    },
+    "near_miss_recall": {
+      "mean": 0.9746,
+      "std": 0.0315,
+      "min": 0.9286,
+      "max": 1.0
+    },
+    "precision_all": {
+      "mean": 0.9613,
+      "std": 0.0109,
+      "min": 0.9494,
+      "max": 0.9796
+    },
+    "graded_recall": {
+      "mean": 0.9761,
+      "std": 0.0049,
+      "min": 0.9686,
+      "max": 0.9829
+    },
+    "alert_fatigue_multiplier": {
+      "mean": 0.965,
+      "std": 0.0105,
+      "min": 0.9517,
+      "max": 0.98
+    },
+    "noise_per_patient": {
+      "mean": 0.07,
+      "std": 0.021,
+      "min": 0.04,
+      "max": 0.0967
+    }
+  }
+}

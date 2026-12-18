@@ -25,8 +25,8 @@
 
 | Pillar | What MediSentry Delivers | Verified Evidence |
 |---|---|---|
-| **HC-04 Benchmark Performance** | Hybrid Calibrated ML + Deterministic Clinical Rules | **`0.9540`** Primary Score · **`1.0000`** Near-Miss Recall · **`0.9981`** Misspelled Resolution |
-| **Unseen-Patient ML Generalization** | 80/20 `GroupShuffleSplit` + 5-fold `GroupKFold(patient_id)` + Platt Scaling | **`0.9893`** Unseen Holdout Accuracy · **`0.0045`** ECE · **`0.0085`** Brier |
+| **Unseen-Patient End-to-End Holdout** | 5-seed repeated 1,200/300 `GroupShuffleSplit` (`eval_h4_holdout.py`) | **`0.9390 ± 0.0173`** Primary (`0.9168–0.9673`) · **`0.9939`** Resolution · **`0.9746`** Near-Miss |
+| **Unseen-Patient ML-Only Holdout** | 80/20 `GroupShuffleSplit` + 5-fold `GroupKFold` + Platt Scaling | **`0.9893`** Exact Resolution · **`0.0045`** ECE · **`0.0085`** Brier |
 | **Multi-Tenant Clinical Security** | 4 Role-Based Portals · 9 Roles · 24 Permissions · PostgreSQL RLS | `patient_access_exists` + `NOBYPASSRLS` isolation tests |
 | **Engineering Quality** | Strict separation of Interface, Core Logic, Data + AI, and Tests | `mypy app` (`189` files, 0 issues) · `tsc` + `next build` (`17/17` static pages) |
 
@@ -214,18 +214,27 @@ npm run typecheck
 npm run build
 ```
 
-### Measured HC-04 Benchmark Performance (`train`, 1,500 patients / 9,087 entries)
-| Metric | Rules-Only Baseline | Fine-Tuned ML + Rules | Notes |
-|---|---:|---:|---|
-| **Primary Score** | `0.9423` | **`0.9540`** | Official `evaluate.py` composite score |
-| **Resolution Accuracy** | `0.9882` | **`0.9981`** | `0.9981` on misspelled entries |
-| **Serious-Issue Recall** | `0.9595` | **`0.9727`** | Weight `0.40` |
-| **Near-Miss Recall** | `0.9778` | **`1.0000`** | 90 / 90 seeded near-misses caught |
-| **Precision / Graded Recall** | `0.9677` / `0.9725` | **`0.9684` / `0.9828`** | Alert-fatigue multiplier: `0.9720` |
-| **Unseen 20% Patient Holdout (ML Only)** | — | **`0.9893` Acc** | `300` unseen patients (`1,771` entries) · ECE `0.0045` · Brier `0.0085` |
+### Measured HC-04 Benchmark Performance
+
+| Evaluation Split | Primary Score | Resolution Acc | Serious Recall | Near-Miss Recall | Precision | Graded Recall | Alert-Fatigue Mult |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| **5-Seed Unseen 300-Patient Holdout (Mean ± Std)** | **`0.9390 ± 0.0173`** | **`0.9939 ± 0.0014`** | **`0.9677 ± 0.0086`** | **`0.9746 ± 0.0315`** | **`0.9613 ± 0.0109`** | **`0.9761 ± 0.0049`** | **`0.9650 ± 0.0105`** |
+| **5-Seed Unseen Holdout (Min – Max Range)** | `0.9168 – 0.9673` | `0.9921 – 0.9956` | `0.9585 – 0.9839` | `0.9286 – 1.0000` | `0.9494 – 0.9796` | `0.9686 – 0.9829` | `0.9517 – 0.9800` |
+| **Full 1,500-Patient Train Split** *(in-sample upper bound)* | `0.9540` | `0.9981` | `0.9727` | `1.0000` *(90/90)* | `0.9684` | `0.9828` | `0.9720` |
+| **Unseen 300-Patient ML-Only Holdout (seed 42)** | — | **`0.9893`** | — | — | — | — | — *(ECE `0.0045`, Brier `0.0085`)* |
 
 > [!TIP]
-> **Why Neuro-Symbolic AI Wins Here:** On noisy prescription strings (`"T Arikipt OD night"` → `donepezil`, `"Tab. Psntap"` → `pantoprazole`), character n-gram TF-IDF + `LinearSVC` + Platt calibration resolves unseen misspellings at **98.93%** accuracy in milliseconds with **0.45% ECE**, while deterministic clinical rules guarantee **100% near-miss recall** and **zero hallucinated alerts**.
+> **Why Neuro-Symbolic AI Wins Here:** On noisy prescription strings (`"T Arikipt OD night"` → `donepezil`, `"Tab. Psntap"` → `pantoprazole`), character n-gram TF-IDF + `LinearSVC` + Platt calibration resolves unseen misspellings at **98.93%** accuracy in milliseconds with **0.45% ECE**, while deterministic, reference-table-driven clinical rules (with no LLM-generated safety alerts) achieve **97.46% ± 3.15%** near-miss recall across 5 unseen-patient splits and **100%** (90/90) on the training set.
+
+### Reproduce the 5-Seed End-to-End Holdout Evaluation (`0.9390 ± 0.0173`)
+```bash
+python3 -u backend/scripts/eval_h4_holdout.py --seeds 42 7 2026 99 123
+```
+
+### Reproducible Environment (`uv`)
+```bash
+cd backend && uv sync --frozen
+```
 
 ### 3-Minute Judge Walkthrough
 1. **Reproduce HC-04 Benchmark (`0.9540`)**: Run `run_h4.py --split train` + `evaluate.py` above to verify `0.9981` misspelled resolution and `1.0000` near-miss recall.
